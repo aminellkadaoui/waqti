@@ -128,6 +128,8 @@ struct MainView: View {
               let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: a[i + 1]))
+        // A snapshot run is a second copy of the app: quit so only the normal one stays open.
+        exit(0)
     }
 
     /// Once per launch, while there are no prayer times for today (and not during onboarding).

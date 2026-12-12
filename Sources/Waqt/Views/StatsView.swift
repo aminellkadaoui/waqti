@@ -147,17 +147,31 @@ struct StatsView: View {
     @Environment(ActivityTracker.self) private var tracker
     @Environment(CalendarSync.self) private var calendar
     @State private var hoverDay: String?
-    @State private var hoverHour: Int?
+    @State private var hoverHour: Double?
     @State private var hoverBar: Date?
+    @State private var hoverAppHour: String?
+    @State private var hoverApp: String?
 
-    enum ChartUnit: String, CaseIterable { case hour = "ساعة", day = "يوم"
-        var title: String { self == .hour ? String(localized: "ساعة") : String(localized: "يوم") }
+    /// How the per-app card splits the time: the whole period, per day, or per hour of the day.
+    enum ChartUnit: String, CaseIterable { case all, day, hour
+        var title: String {
+            switch self {
+            case .all: String(localized: "الكل")
+            case .day: String(localized: "يوم")
+            case .hour: String(localized: "ساعة")
+            }
+        }
     }
 
     @State private var range = DateRangePreset.last7.range()
     @State private var data = StatsData()
     @State private var loadedRevision = 0
-    @State private var unit: ChartUnit = .day
+    /// `--chart-unit day|hour` (hidden launch argument) opens the per-app card on that split, for screenshots.
+    @State private var unit: ChartUnit = {
+        let a = CommandLine.arguments
+        if let i = a.firstIndex(of: "--chart-unit"), i + 1 < a.count, let u = ChartUnit(rawValue: a[i + 1]) { return u }
+        return .all
+    }()
 
     var body: some View {
         Group {
@@ -175,10 +189,7 @@ struct StatsView: View {
             ToolbarItem(placement: .principal) { DateRangeControl(range: $range) }
         }
         .onAppear(perform: reload)
-        .onChange(of: range) {
-            unit = Stats.dayCount(range) <= 1 ? .hour : .day
-            reload()
-        }
+        .onChange(of: range) { reload() }
         .onChange(of: tracker.revision) {
             if range.contains(.now), abs(tracker.revision - loadedRevision) >= 30 { reload() }
         }
@@ -218,9 +229,9 @@ struct StatsView: View {
                 perAppChart.frame(maxWidth: .infinity)
             }
             HStack(alignment: .top, spacing: 12) {
-                StatsDonutCard(title: "التطبيقات", symbol: "app", donut: data.appsDonut, list: data.appsList, isApp: true)
-                StatsDonutCard(title: "المواقع", symbol: "globe", donut: data.sitesDonut, list: data.sitesList, isApp: false,
-                               emptyText: tracker.trackBrowserURLs ? "لا توجد مواقع في هذه الفترة" : "تتبع المواقع متوقف. شغّله من الإعدادات.")
+                StatsRankCard(title: "التطبيقات", symbol: "app", list: data.appsList, total: data.total, isApp: true)
+                StatsRankCard(title: "المواقع", symbol: "globe", list: data.sitesList, total: data.sitesTotal, isApp: false,
+                              emptyText: tracker.trackBrowserURLs ? "لا توجد مواقع في هذه الفترة" : "تتبع المواقع متوقف. شغّله من الإعدادات.")
             }
         }
     }
@@ -229,55 +240,92 @@ struct StatsView: View {
         StatsTile(title: "الوقت على الجهاز") {
             Text(durationText(data.total)).font(.system(size: 28, weight: .semibold)).monospacedDigit()
             Text("\(durationText(data.total / Double(data.days))) لكل يوم").foregroundStyle(.secondary)
+            if data.activeDays < data.days {
+                Text("سُجّل نشاط في \(data.activeDays) من \(data.days) أيام").font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 
+    /// Seven columns (the week, left to right), the busiest day in full colour and named above.
     private var weekdayTile: some View {
         StatsTile(title: "أكثر الأيام") {
             if data.days < 7 {
                 StatsTileEmpty(text: "اختر 7 أيام على الأقل ليظهر هذا الرسم")
             } else {
+                let peak = data.weekdays.max { $0.duration < $1.duration }
+                if let peak, peak.duration > 0 {
+                    Text("\(fullWeekday(peak.weekday)) · \(durationText(peak.duration))").font(.caption.weight(.semibold))
+                }
                 Chart {
                     ForEach(data.weekdays, id: \.weekday) { d in
-                        BarMark(x: .value("اليوم", d.label), y: .value("ساعات", d.duration / 3600))
-                            .foregroundStyle(Color.accentColor)
+                        BarMark(x: .value("اليوم", d.label), y: .value("ساعات", d.duration / 3600), width: .ratio(0.62))
+                            .foregroundStyle(ChartPalette.primary.opacity(d.weekday == peak?.weekday ? 1 : 0.4))
+                            .cornerRadius(3)
                     }
                     if let sel = hoverDay, let d = data.weekdays.first(where: { $0.label == sel }) {
-                        hoverRule(sel, HoverCard(title: sel, rows: [(.accentColor, String(localized: "على الجهاز"), durationText(d.duration))]))
+                        hoverRule(sel, HoverCard(title: fullWeekday(d.weekday), rows: [(ChartPalette.primary, String(localized: "على الجهاز"), durationText(d.duration))]))
                     }
                 }
                 .chartXSelection(value: $hoverDay)
                 .chartYAxis(.hidden)
                 .chartXAxis { AxisMarks { AxisValueLabel().font(.caption2) } }
+                .environment(\.layoutDirection, .leftToRight)
+                if data.activeDays <= 1 {
+                    Text("بيانات يوم واحد فقط حتى الآن").font(.caption2).foregroundStyle(.secondary)
+                }
             }
         }
     }
 
+    /// 24 columns, 0 → 23 left to right, the peak hour in full colour and named above.
     private var hoursTile: some View {
         StatsTile(title: "أكثر الساعات") {
+            let peak = data.hours.indices.max { data.hours[$0] < data.hours[$1] }
+            if let peak, data.hours[peak] > 0 {
+                Text("\(hourRange(peak)) · \(durationText(data.hours[peak]))").font(.caption.weight(.semibold)).monospacedDigit()
+            }
+            // Numeric x (hour h spans h…h+1) so the 0/6/12/18 labels are never squeezed into one thin column.
             Chart {
-                ForEach(Array(data.hours.enumerated()), id: \.offset) { h in
-                    BarMark(x: .value("الساعة", h.offset), y: .value("ساعات", h.element / 3600))
-                        .foregroundStyle(Color.accentColor)
+                RuleMark(y: .value("ساعات", 0)).foregroundStyle(Color.secondary.opacity(0.3)).lineStyle(StrokeStyle(lineWidth: 1))
+                ForEach(hourColumns(peak: peak)) { c in
+                    RectangleMark(xStart: .value("الساعة", c.x0), xEnd: .value("الساعة", c.x1), yStart: .value("ساعات", 0.0), yEnd: .value("ساعات", c.hours))
+                        .foregroundStyle(c.color)
+                        .cornerRadius(2)
                 }
-                if let sel = hoverHour, data.hours.indices.contains(sel) {
-                    hoverRule(sel, HoverCard(title: String(format: "%02d:00–%02d:00", sel, (sel + 1) % 24),
-                                             rows: [(.accentColor, String(localized: "على الجهاز"), durationText(data.hours[sel]))]))
+                if let sel = hoverHour, data.hours.indices.contains(Int(sel)) {
+                    let h = Int(sel)
+                    hoverRule(Double(h) + 0.5, HoverCard(title: hourRange(h), rows: [(ChartPalette.primary, String(localized: "على الجهاز"), durationText(data.hours[h]))]))
                 }
             }
             .chartXSelection(value: $hoverHour)
-            .chartXScale(domain: 0...23)
+            .chartXScale(domain: 0...24)
             .chartYAxis(.hidden)
-            .chartXAxis { AxisMarks(values: [0, 6, 12, 18]) { AxisValueLabel().font(.caption2) } }
+            .chartXAxis {
+                AxisMarks(values: [0.5, 6.5, 12.5, 18.5]) { v in
+                    AxisValueLabel { Text(verbatim: "\(Int(v.as(Double.self) ?? 0))").font(.caption2).monospacedDigit() }
+                }
+            }
+            .environment(\.layoutDirection, .leftToRight)
         }
     }
+
+    struct HourColumn: Identifiable { var id: Int; var x0: Double; var x1: Double; var hours: Double; var color: Color }
+    private func hourColumns(peak: Int?) -> [HourColumn] {
+        (0..<24).filter { data.hours[$0] > 0 }.map { h in
+            HourColumn(id: h, x0: Double(h) + 0.15, x1: Double(h) + 0.85, hours: data.hours[h] / 3600,
+                       color: ChartPalette.primary.opacity(h == peak ? 1 : 0.4))
+        }
+    }
+
+    /// "12:00–13:00", kept left to right inside Arabic text.
+    private func hourRange(_ h: Int) -> String { "\u{2066}" + String(format: "%02d:00–%02d:00", h, (h + 1) % 24) + "\u{2069}" }
 
     private var focusTile: some View {
         StatsTile(title: "أطول جلسة تركيز") {
             if let s = data.longest, s.duration >= 60 {
                 Text(durationText(s.duration)).font(.system(size: 28, weight: .semibold)).monospacedDigit()
                 Text(s.appName).lineLimit(1)
-                Text("\(dayLabel(s.start)) \(clockFormatter.string(from: s.start))–\(clockFormatter.string(from: s.end))")
+                Text("\(dayLabel(s.start)) \("\u{2066}" + clockFormatter.string(from: s.start) + "–" + clockFormatter.string(from: s.end) + "\u{2069}")")
                     .font(.caption).foregroundStyle(.secondary).monospacedDigit()
             } else {
                 Text("—").font(.system(size: 28, weight: .semibold))
@@ -309,46 +357,147 @@ struct StatsView: View {
         }
     }
 
+    // MARK: Per-app card
+
+    /// With one day of data, a per-day chart is one meaningless block: show that day's ranking instead.
+    private var effectiveUnit: ChartUnit { unit == .day && data.activeDays <= 1 ? .all : unit }
+
     private var perAppChart: some View {
-        let bars = unit == .hour ? data.barsHour : data.barsDay
-        let legend = data.legend
-        return VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("الوقت لكل تطبيق").font(.headline)
                 Spacer()
-                Text("لكل").foregroundStyle(.secondary)
-                Picker("لكل", selection: $unit) {
+                Picker("التقسيم", selection: $unit) {
                     ForEach(ChartUnit.allCases, id: \.self) { Text($0.title) }
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
-                .frame(width: 120)
+                .frame(width: 170)
             }
+            Group {
+                if unit == .day && data.activeDays <= 1 {
+                    Label("بيانات يوم واحد فقط حتى الآن، فهذا ترتيب التطبيقات في ذلك اليوم.", systemImage: "info.circle")
+                } else {
+                    switch effectiveUnit {
+                    case .all: Text("مجموع الوقت لكل تطبيق في الفترة")
+                    case .day: Text("الوقت في كل يوم، مقسّمًا حسب التطبيق")
+                    case .hour: Text(data.days > 1 ? "الوقت في كل ساعة من اليوم (مجموع أيام الفترة)" : "الوقت في كل ساعة، مقسّمًا حسب التطبيق")
+                    }
+                }
+            }
+            .font(.caption).foregroundStyle(.secondary)
+            switch effectiveUnit {
+            case .all: rankedAppsChart
+            case .day: perDayChart
+            case .hour: perHourChart
+            }
+        }
+        .padding(12)
+        .frame(height: 312, alignment: .top)
+        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    /// Horizontal ranked bars, the value written at the end of each bar.
+    private var rankedAppsChart: some View {
+        let total = max(1, data.total)
+        return Chart {
+            ForEach(Array(data.ranked.enumerated()), id: \.element.key) { i, s in
+                BarMark(x: .value("ساعات", s.duration / 3600), y: .value("التطبيق", s.label), height: .ratio(0.62))
+                    .foregroundStyle(s.key == Stats.otherLabel ? ChartPalette.other : ChartPalette.color(rank: i))
+                    .cornerRadius(3)
+                    .opacity(hoverApp == nil || hoverApp == s.label ? 1 : 0.45)
+                    .annotation(position: .trailing, spacing: 6) {
+                        Text("\(durationText(s.duration)) · \(Text(s.duration / total, format: .percent.precision(.fractionLength(0))))")
+                            .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    }
+            }
+        }
+        .chartYSelection(value: $hoverApp)
+        .chartXAxis(.hidden)
+        .chartXScale(domain: 0...(data.ranked.map(\.duration).max() ?? 1) / 3600 * 1.3)
+        .chartYAxis { AxisMarks { AxisValueLabel().font(.callout) } }
+        .frame(maxHeight: .infinity)
+    }
+
+    private var legendGrid: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 8, alignment: .leading)], alignment: .leading, spacing: 4) {
+            ForEach(data.legend, id: \.label) { l in LegendChip(color: l.color, label: l.label, value: durationText(l.total)) }
+        }
+    }
+
+    /// Columns per day (the whole period on the axis), stacked by the top apps + «غير ذلك», total on top.
+    private var perDayChart: some View {
+        let colors = data.legend
+        let cal = Calendar.current
+        return VStack(alignment: .leading, spacing: 6) {
             Chart {
-                ForEach(bars) { b in
-                    BarMark(x: .value("الوقت", b.bucket, unit: unit == .hour ? .hour : .day),
-                            y: .value("ساعات", b.duration / 3600))
+                ForEach(data.barsDay) { b in
+                    BarMark(x: .value("اليوم", b.bucket, unit: .day), y: .value("ساعات", b.duration / 3600), width: .ratio(0.6))
                         .foregroundStyle(by: .value("التطبيق", b.label))
                 }
+                ForEach(data.dayTotals, id: \.day) { t in
+                    PointMark(x: .value("اليوم", t.day, unit: .day), y: .value("ساعات", t.total / 3600))
+                        .opacity(0)
+                        .annotation(position: .top, spacing: 2) {
+                            Text(durationText(t.total)).font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+                        }
+                }
                 if let sel = hoverBar {
-                    let cal = Calendar.current
-                    let same = bars.filter { unit == .hour ? cal.isDate($0.bucket, equalTo: sel, toGranularity: .hour) : cal.isDate($0.bucket, inSameDayAs: sel) }
-                        .sorted { $0.duration > $1.duration }
+                    let same = data.barsDay.filter { cal.isDate($0.bucket, inSameDayAs: sel) }.sorted { $0.duration > $1.duration }
                     if let first = same.first {
-                        hoverRule(first.bucket, HoverCard(title: unit == .hour ? clockFormatter.string(from: first.bucket) : relativeDay(first.bucket, time: false),
-                                                           rows: same.prefix(6).map { b in (legend.first(where: { l in l.label == b.label })?.color ?? .secondary, b.label, durationText(b.duration)) }))
+                        hoverRule(first.bucket, HoverCard(title: relativeDay(first.bucket, time: false),
+                                                          rows: same.map { b in (colors.first { $0.label == b.label }?.color ?? .secondary, b.label, durationText(b.duration)) },
+                                                          note: String(localized: "المجموع: \(durationText(same.reduce(0) { $0 + $1.duration }))")))
                     }
                 }
             }
             .chartXSelection(value: $hoverBar)
-            .chartForegroundStyleScale(domain: legend.map(\.label), range: legend.map(\.color))
-            .chartLegend(position: .bottom, alignment: .leading)
-            .chartYAxisLabel("ساعات")
-            .frame(minHeight: 240)
+            .chartXScale(domain: data.range.start...data.range.end)
+            .chartXAxis {
+                AxisMarks(values: .stride(by: .day, count: max(1, data.days / 7))) { v in
+                    AxisValueLabel {
+                        if let d = v.as(Date.self) {
+                            Text(data.days <= 8 ? "\(shortWeekday(cal.component(.weekday, from: d))) \(cal.component(.day, from: d))" : "\(cal.component(.day, from: d))/\(cal.component(.month, from: d))")
+                                .font(.caption2)
+                        }
+                    }
+                }
+            }
+            .chartYAxis { hoursAxis() }
+            .chartForegroundStyleScale(domain: colors.map(\.label), range: colors.map(\.color))
+            .chartLegend(.hidden)
+            .environment(\.layoutDirection, .leftToRight)
+            legendGrid
         }
-        .padding(12)
-        .frame(height: 312)
-        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    /// 24 columns (0 → 23, left to right) stacked by app.
+    private var perHourChart: some View {
+        let colors = data.legend
+        return VStack(alignment: .leading, spacing: 6) {
+            Chart {
+                ForEach(data.hourApps) { b in
+                    BarMark(x: .value("الساعة", String(b.hour)), y: .value("ساعات", b.duration / 3600), width: .ratio(0.7))
+                        .foregroundStyle(by: .value("التطبيق", b.label))
+                }
+                if let sel = hoverAppHour, let h = Int(sel) {
+                    let same = data.hourApps.filter { $0.hour == h }.sorted { $0.duration > $1.duration }
+                    if !same.isEmpty {
+                        hoverRule(sel, HoverCard(title: hourRange(h),
+                                                 rows: same.map { b in (colors.first { $0.label == b.label }?.color ?? .secondary, b.label, durationText(b.duration)) },
+                                                 note: String(localized: "المجموع: \(durationText(same.reduce(0) { $0 + $1.duration }))")))
+                    }
+                }
+            }
+            .chartXSelection(value: $hoverAppHour)
+            .chartXScale(domain: (0..<24).map(String.init))
+            .chartXAxis { AxisMarks(values: ["0", "3", "6", "9", "12", "15", "18", "21"]) { AxisTick(); AxisValueLabel().font(.caption2) } }
+            .chartYAxis { hoursAxis() }
+            .chartForegroundStyleScale(domain: colors.map(\.label), range: colors.map(\.color))
+            .chartLegend(.hidden)
+            .environment(\.layoutDirection, .leftToRight)
+            legendGrid
+        }
     }
 
     private func dayLabel(_ d: Date) -> String {
@@ -363,49 +512,67 @@ struct StatsView: View {
 /// Everything the dashboard shows, computed once per reload.
 struct StatsData {
     struct Weekday { var weekday: Int; var label: String; var duration: TimeInterval }
-    struct LegendItem { var label: String; var color: Color }
+    struct LegendItem { var key: String; var label: String; var color: Color; var total: TimeInterval }
+    struct HourApp: Identifiable { var hour: Int; var key: String; var label: String; var duration: TimeInterval; var id: String { "\(hour)|\(key)" } }
 
+    var range = DateInterval()
     var total: TimeInterval = 0
     var days = 1
+    /// Days in the range that have any tracked time.
+    var activeDays = 0
     var weekdays: [Weekday] = []
     var hours: [TimeInterval] = Array(repeating: 0, count: 24)
     var longest: Stats.Session?
     var coverage: Double?
     var calendarAuthorized = false
     var appCount = 0
-    var barsHour: [Stats.Bar] = []
+    /// Top apps + «غير ذلك», in rank order (the colours of every per-app chart come from this order).
+    var ranked: [Stats.Slice] = []
     var barsDay: [Stats.Bar] = []
+    var dayTotals: [(day: Date, total: TimeInterval)] = []
+    var hourApps: [HourApp] = []
     var legend: [LegendItem] = []
-    var appsDonut: [Stats.Slice] = []
     var appsList: [Stats.Slice] = []
-    var sitesDonut: [Stats.Slice] = []
     var sitesList: [Stats.Slice] = []
+    var sitesTotal: TimeInterval = 0
 
     init() {}
 
     init(events: [ActivityEvent], range: DateInterval, planned: [DateInterval], calendarAuthorized: Bool, calendar: Calendar = .current) {
+        self.range = range
         total = Stats.total(events)
         days = Stats.dayCount(range, calendar: calendar)
         let byDay = Stats.byWeekday(events, calendar: calendar)
-        let f = DateFormatter(); f.locale = AppLanguage.locale
-        let names = f.shortWeekdaySymbols ?? []
         weekdays = Stats.orderedWeekdays(calendar: calendar).map {
-            Weekday(weekday: $0, label: names.indices.contains($0 - 1) ? names[$0 - 1] : "\($0)", duration: byDay[$0] ?? 0)
+            Weekday(weekday: $0, label: shortWeekday($0), duration: byDay[$0] ?? 0)
         }
         hours = Stats.byHour(events, calendar: calendar)
         longest = Stats.longestSession(events)
         self.calendarAuthorized = calendarAuthorized
         coverage = calendarAuthorized ? Stats.plannedCoverage(planned: planned, tracked: events) : nil
         appCount = Set(events.map(\.bundleID)).count
-        barsHour = Stats.perApp(events, unit: .hour, calendar: calendar)
-        barsDay = Stats.perApp(events, unit: .day, calendar: calendar)
-        legend = Stats.topApps(events, top: 6).map {
-            LegendItem(label: $0.label, color: $0.key == Stats.otherLabel ? Color.secondary : appColor($0.key))
+
+        let top = ChartPalette.named
+        ranked = Stats.topApps(events, top: top)
+        let rank = Dictionary(uniqueKeysWithValues: ranked.enumerated().map { ($0.element.key, $0.offset) })
+        legend = ranked.enumerated().map { i, s in
+            LegendItem(key: s.key, label: s.label, color: s.key == Stats.otherLabel ? ChartPalette.other : ChartPalette.color(rank: i), total: s.duration)
         }
-        appsDonut = Stats.topApps(events, top: 8)
+        // Biggest app at the bottom of each stack, «غير ذلك» on top.
+        let order: (Stats.Bar, Stats.Bar) -> Bool = { a, b in (rank[a.key] ?? 99) < (rank[b.key] ?? 99) }
+        barsDay = Stats.perApp(events, unit: .day, top: top, calendar: calendar).sorted { $0.bucket != $1.bucket ? $0.bucket < $1.bucket : order($0, $1) }
+        dayTotals = Dictionary(grouping: barsDay, by: \.bucket).map { ($0.key, $0.value.reduce(0) { $0 + $1.duration }) }.sorted { $0.0 < $1.0 }
+        activeDays = dayTotals.filter { $0.total >= 60 }.count
+        var perHour: [String: HourApp] = [:]
+        for b in Stats.perApp(events, unit: .hour, top: top, calendar: calendar) {
+            let h = calendar.component(.hour, from: b.bucket)
+            perHour["\(h)|\(b.key)", default: HourApp(hour: h, key: b.key, label: b.label, duration: 0)].duration += b.duration
+        }
+        hourApps = perHour.values.sorted { $0.hour != $1.hour ? $0.hour < $1.hour : (rank[$0.key] ?? 99) < (rank[$1.key] ?? 99) }
+
         appsList = Stats.topApps(events, top: 50)
-        sitesDonut = Stats.topSites(events, top: 8)
         sitesList = Stats.topSites(events, top: 50)
+        sitesTotal = sitesList.reduce(0) { $0 + $1.duration }
     }
 }
 
@@ -437,72 +604,72 @@ private struct StatsTileEmpty: View {
     }
 }
 
-/// Donut + ranked list (Timing's Applications / Projects cards).
-private struct StatsDonutCard: View {
+/// Ranked list with a bar per row: name · bar · time · share. Apps keep the colours of the per-app chart
+/// (top five), the rest are grey; sites are one colour (there is nothing to tell apart).
+private struct StatsRankCard: View {
     let title: LocalizedStringKey
     let symbol: String
-    let donut: [Stats.Slice]
     let list: [Stats.Slice]
+    let total: TimeInterval
     let isApp: Bool
     var emptyText: LocalizedStringKey = "لا شيء"
+    @State private var hover: String?
 
-    private func color(_ s: Stats.Slice) -> Color { s.key == Stats.otherLabel ? .secondary : appColor(s.key) }
-    @State private var hoverSlice: Double?
-    /// The slice under the mouse (angle selection gives a running total).
-    private var selectedSlice: Stats.Slice? {
-        guard let v = hoverSlice else { return nil }
-        var acc = 0.0
-        for s in donut { acc += s.duration; if v <= acc { return s } }
-        return nil
+    private func color(_ i: Int, _ s: Stats.Slice) -> Color {
+        guard isApp else { return ChartPalette.primary }
+        return s.key == Stats.otherLabel ? ChartPalette.other : ChartPalette.color(rank: i)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(title, systemImage: symbol).font(.headline)
+            HStack {
+                Label(title, systemImage: symbol).font(.headline)
+                Spacer()
+                if !list.isEmpty {
+                    Text(verbatim: "\(list.count) · \(durationText(total))").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                }
+            }
             if list.isEmpty {
                 StatsTileEmpty(text: emptyText)
             } else {
-                HStack(alignment: .top, spacing: 16) {
-                    Chart(donut) { s in
-                        SectorMark(angle: .value("المدة", s.duration), innerRadius: .ratio(0.62), angularInset: 1)
-                            .foregroundStyle(color(s))
-                            .opacity(hoverSlice == nil || selectedSlice?.id == s.id ? 1 : 0.4)
-                    }
-                    .chartAngleSelection(value: $hoverSlice)
-                    .chartBackground { _ in
-                        if let s = selectedSlice {
-                            VStack(spacing: 1) {
-                                Text(s.label).font(.caption2.weight(.semibold)).lineLimit(1)
-                                Text(durationText(s.duration)).font(.caption).monospacedDigit()
-                                Text("\(Int(s.duration / max(1, donut.reduce(0) { $0 + $1.duration }) * 100))%").font(.caption2).foregroundStyle(.secondary)
-                            }
-                            .frame(width: 80)
-                        }
-                    }
-                    .frame(width: 140, height: 140)
-                    ScrollView {
-                        VStack(spacing: 6) {
-                            ForEach(list) { s in row(s) }
+                let maxD = max(1, list.first?.duration ?? 1)
+                ScrollView {
+                    VStack(spacing: 2) {
+                        ForEach(Array(list.enumerated()), id: \.element.id) { i, s in
+                            row(s, color: color(i, s), share: s.duration / max(1, total), width: s.duration / maxD)
                         }
                     }
                 }
             }
         }
         .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 220, maxHeight: 220, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 260, maxHeight: 260, alignment: .topLeading)
         .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
     }
 
-    private func row(_ s: Stats.Slice) -> some View {
+    private func row(_ s: Stats.Slice, color: Color, share: Double, width: Double) -> some View {
         HStack(spacing: 8) {
-            RoundedRectangle(cornerRadius: 2).fill(color(s)).frame(width: 9, height: 9)
-            if isApp, s.key != Stats.otherLabel, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: s.key) {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 16, height: 16)
+            Group {
+                if isApp, s.key != Stats.otherLabel { AppIcon(bundleID: s.key, size: 16) }
+                else if !isApp { SiteIcon(domain: s.key, size: 16) }
+                else { Color.clear }
             }
-            Text(s.label).lineLimit(1)
-            Spacer()
-            Text(durationText(s.duration)).monospacedDigit().foregroundStyle(.secondary)
+            .frame(width: 16, height: 16)
+            Text(s.label).lineLimit(1).frame(width: 150, alignment: .leading)
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.quaternary.opacity(0.5))
+                    Capsule().fill(color).frame(width: max(3, g.size.width * width))
+                }
+            }
+            .frame(height: 6)
+            Text(durationText(s.duration)).monospacedDigit().frame(width: 62, alignment: .trailing)
+            Text(share, format: .percent.precision(.fractionLength(0))).monospacedDigit().foregroundStyle(.secondary)
+                .frame(width: 40, alignment: .trailing)
         }
         .font(.callout)
+        .padding(.vertical, 3).padding(.horizontal, 4)
+        .background(hover == s.id ? Color.primary.opacity(0.07) : .clear, in: RoundedRectangle(cornerRadius: 5))
+        .onHover { hover = $0 ? s.id : (hover == s.id ? nil : hover) }
     }
 }

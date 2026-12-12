@@ -808,3 +808,16 @@
 "الاستعداد يبدأ %@" = "Préparation dès %@";
 "لا توجد مواقيت قادمة." = "Aucun horaire à venir.";
 "بعد %@" = "dans %@";
+"التقسيم" = "Répartition";
+"السهم يقارن هذه الفترة بالفترة السابقة. مرّر الفأرة على الرسم لترى القيم." = "La flèche compare cette période à la précédente. Survolez le graphique pour voir les valeurs.";
+"المجموع: %@" = "Total : %@";
+"الوقت في كل ساعة من اليوم (مجموع أيام الفترة)" = "Temps à chaque heure de la journée (somme des jours de la période)";
+"الوقت في كل ساعة، مقسّمًا حسب التطبيق" = "Temps à chaque heure, par app";
+"الوقت في كل يوم، مقسّمًا حسب التطبيق" = "Temps chaque jour, par app";
+"باقي الوقت على الجهاز" = "Reste du temps sur le Mac";
+"بيانات يوم واحد فقط حتى الآن" = "Un seul jour de données pour l’instant";
+"بيانات يوم واحد فقط حتى الآن، فهذا ترتيب التطبيقات في ذلك اليوم." = "Un seul jour de données pour l’instant : voici le classement des apps ce jour-là.";
+"سُجّل نشاط في %lld من %lld أيام" = "Activité sur %1$lld jours sur %2$lld";
+"صلوات في وقتها (عدد)" = "Prières à l’heure (nombre)";
+"طول العمود = كل الوقت على الجهاز" = "Hauteur de la barre = tout le temps sur le Mac";
+"مجموع الوقت لكل تطبيق في الفترة" = "Temps total par app sur la période";

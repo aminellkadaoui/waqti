@@ -30,7 +30,7 @@ struct PeriodReportView: View {
             case .prayers: String(localized: "صلوات في وقتها")
             }
         }
-        var color: Color { switch self { case .device: .blue; case .focus: .green; case .distraction: .red; case .away: .gray; case .prayers: .purple } }
+        var color: Color { switch self { case .device: ChartPalette.primary; case .focus: ChartPalette.focus; case .distraction: ChartPalette.distraction; case .away: ChartPalette.other; case .prayers: ChartPalette.prayer } }
         func value(_ b: Bucket) -> Double {
             switch self {
             case .device: b.device / 3600; case .focus: b.focus / 3600; case .distraction: b.distraction / 3600
@@ -74,6 +74,7 @@ struct PeriodReportView: View {
     @State private var hoverHours: String?
     @State private var hoverTrend: String?
     @State private var hoverFocus: String?
+    @State private var hoverPrayers: String?
 
     private var interval: DateInterval { Calendar.current.dateInterval(of: period.component, for: anchor)! }
 
@@ -158,29 +159,50 @@ struct PeriodReportView: View {
 
     // MARK: Charts
 
+    /// Thinner bars when there are few of them, so a week doesn't turn into seven big blocks.
+    private var barRatio: Double { now.buckets.count <= 7 ? 0.4 : 0.6 }
+
+    /// Labels shown under the bars: all of them for a week, fewer for 24 hours or a month.
+    private var axisLabels: [String] {
+        let labels = now.buckets.map(\.label)
+        return period.unit == .hour ? labels.enumerated().filter { $0.offset % 3 == 0 }.map(\.element) : thinnedLabels(labels, max: 10)
+    }
+
+    /// Each bar is the time on the device: its focus part in green, the rest in blue (stacked, so the top is the total).
     private var chartCard: some View {
-        GroupBox {
-            Chart {
-                ForEach(now.buckets) { b in
-                    BarMark(x: .value("الفترة", b.label), y: .value("ساعات", b.device / 3600))
-                        .foregroundStyle(by: .value("النوع", String(localized: "على الجهاز")))
-                    BarMark(x: .value("الفترة", b.label), y: .value("ساعات", b.focus / 3600))
-                        .foregroundStyle(by: .value("النوع", String(localized: "تركيز")))
+        let rest = String(localized: "باقي الوقت على الجهاز"), focusName = String(localized: "تركيز")
+        let totalFocus = now.buckets.reduce(0) { $0 + $1.focus }
+        return GroupBox {
+            VStack(alignment: .leading, spacing: 8) {
+                Chart {
+                    ForEach(now.buckets) { b in
+                        BarMark(x: .value("الفترة", b.label), y: .value("ساعات", min(b.focus, b.device) / 3600), width: .ratio(barRatio))
+                            .foregroundStyle(by: .value("النوع", focusName))
+                        BarMark(x: .value("الفترة", b.label), y: .value("ساعات", max(0, b.device - b.focus) / 3600), width: .ratio(barRatio))
+                            .foregroundStyle(by: .value("النوع", rest))
+                    }
+                    if let sel = hoverHours, let b = now.buckets.first(where: { $0.label == sel }) {
+                        hoverRule(sel, HoverCard(title: hoverTitle(b), rows: [
+                            (ChartPalette.primary, String(localized: "على الجهاز"), durationText(b.device)),
+                            (ChartPalette.focus, String(localized: "تركيز"), durationText(b.focus)),
+                            (ChartPalette.distraction, String(localized: "تشتت"), durationText(b.distraction)),
+                        ], note: b.focusPct.map { String(localized: "نسبة التركيز في الجلسات: \(Int($0))%") }))
+                    }
                 }
-                if let sel = hoverHours, let b = now.buckets.first(where: { $0.label == sel }) {
-                    hoverRule(sel, HoverCard(title: sel, rows: [
-                        (.blue, String(localized: "على الجهاز"), durationText(b.device)),
-                        (.green, String(localized: "تركيز"), durationText(b.focus)),
-                        (.red, String(localized: "تشتت"), durationText(b.distraction)),
-                    ], note: b.focusPct.map { String(localized: "نسبة التركيز في الجلسات: \(Int($0))%") }))
+                .chartXSelection(value: $hoverHours)
+                .chartXScale(domain: now.buckets.map(\.label))
+                .chartXAxis { AxisMarks(values: axisLabels) { AxisValueLabel().font(.caption) } }
+                .chartYAxis { hoursAxis() }
+                .chartForegroundStyleScale(domain: [focusName, rest], range: [ChartPalette.focus, ChartPalette.primary.opacity(0.55)])
+                .chartLegend(.hidden)
+                .frame(height: 220)
+                .environment(\.layoutDirection, .leftToRight)
+                HStack(spacing: 16) {
+                    LegendChip(color: ChartPalette.focus, label: focusName, value: durationText(totalFocus))
+                    LegendChip(color: ChartPalette.primary.opacity(0.55), label: rest, value: durationText(max(0, now.device - totalFocus)))
+                    Text("طول العمود = كل الوقت على الجهاز").font(.caption).foregroundStyle(.secondary)
                 }
             }
-            .chartXSelection(value: $hoverHours)
-            .chartXScale(domain: now.buckets.map(\.label))
-            .chartForegroundStyleScale([String(localized: "على الجهاز"): Color.blue.opacity(0.35), String(localized: "تركيز"): Color.green])
-            .chartYAxisLabel(String(localized: "ساعات"))
-            .frame(height: 220)
-            .environment(\.layoutDirection, .leftToRight)
         } label: { Text("الساعات في كل \(unitName)").font(.headline) }
     }
 
@@ -232,6 +254,7 @@ struct PeriodReportView: View {
     private var trendInMinutes: Bool {
         let hourSeries = series.filter { $0 != .prayers }
         guard !hourSeries.isEmpty else { return false }
+        // (prayers are counted, not timed: they have their own chart below the lines)
         let mx = now.buckets.flatMap { b in hourSeries.map { $0.value(b) } }.max() ?? 0
         return mx < 1
     }
@@ -258,8 +281,9 @@ struct PeriodReportView: View {
                         .buttonStyle(.plain)
                     }
                 }
+                if !lineSeries.isEmpty {
                 Chart {
-                    ForEach(Series.allCases.filter { series.contains($0) }) { s in
+                    ForEach(lineSeries) { s in
                         ForEach(now.buckets) { b in
                             LineMark(x: .value("الفترة", b.label), y: .value("القيمة", plotValue(s, b)), series: .value("السلسلة", s.title))
                                 .foregroundStyle(s.color).interpolationMethod(.monotone)
@@ -268,19 +292,60 @@ struct PeriodReportView: View {
                     }
                     // Drawn after the data so the hovered day never becomes the first category on the axis.
                     if let sel = hoverTrend, let b = now.buckets.first(where: { $0.label == sel }) {
-                        hoverRule(sel, HoverCard(title: sel, rows: Series.allCases.filter { series.contains($0) }.map { s in
-                            (s.color, s.title, s == .prayers ? "\(b.prayersOnTime)/\(b.prayersTotal)" : durationText(s.value(b) * 3600))
-                        }))
+                        hoverRule(sel, HoverCard(title: hoverTitle(b), rows: lineSeries.map { s in (s.color, s.title, durationText(s.value(b) * 3600)) }))
                     }
                 }
                 .chartXScale(domain: now.buckets.map(\.label))
-                .chartYAxisLabel(series == [.prayers] ? String(localized: "صلوات") : (trendInMinutes ? String(localized: "دقائق") : String(localized: "ساعات")))
+                .chartXAxis { AxisMarks(values: axisLabels) { AxisValueLabel().font(.caption) } }
+                .chartYAxis {
+                    AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { v in
+                        AxisGridLine().foregroundStyle(Color.secondary.opacity(0.18))
+                        AxisValueLabel { Text(axisHours((v.as(Double.self) ?? 0) / (trendInMinutes ? 60 : 1))).font(.caption2).monospacedDigit() }
+                    }
+                }
                 .chartXSelection(value: $hoverTrend)
                 .frame(height: 220)
                 .environment(\.layoutDirection, .leftToRight)
-                Text("الصلوات بعدد المرات، والباقي بالساعات. السهم يقارن هذه الفترة بالفترة السابقة.").font(.caption).foregroundStyle(.secondary)
+                }
+                if series.contains(.prayers) { prayersChart }
+                Text("السهم يقارن هذه الفترة بالفترة السابقة. مرّر الفأرة على الرسم لترى القيم.").font(.caption).foregroundStyle(.secondary)
             }
         } label: { Text("الاتجاهات: هل تتحسن؟").font(.headline) }
+    }
+
+    /// Hover-card title: the full day name for a week ("الاثنين 8"), the hour range for a day, else the bar label.
+    private func hoverTitle(_ b: Bucket) -> String {
+        let cal = Calendar.current
+        switch period.unit {
+        case .hour: return String(format: "%02d:00–%02d:00", cal.component(.hour, from: b.start), (cal.component(.hour, from: b.start) + 1) % 24)
+        case .day: return relativeDay(b.start, time: false)
+        default: return b.label
+        }
+    }
+
+    private var lineSeries: [Series] { Series.allCases.filter { series.contains($0) && $0 != .prayers } }
+
+    /// Prayers on time per bar, as a count (own chart: a count can't share the hours axis).
+    private var prayersChart: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("صلوات في وقتها (عدد)").font(.subheadline.weight(.semibold))
+            Chart {
+                ForEach(now.buckets) { b in
+                    BarMark(x: .value("الفترة", b.label), y: .value("صلوات", b.prayersOnTime), width: .ratio(barRatio))
+                        .foregroundStyle(ChartPalette.prayer)
+                        .cornerRadius(3)
+                }
+                if let sel = hoverPrayers, let b = now.buckets.first(where: { $0.label == sel }) {
+                    hoverRule(sel, HoverCard(title: hoverTitle(b), rows: [(ChartPalette.prayer, String(localized: "في وقتها"), "\(b.prayersOnTime)/\(b.prayersTotal)")]))
+                }
+            }
+            .chartXSelection(value: $hoverPrayers)
+            .chartXScale(domain: now.buckets.map(\.label))
+            .chartXAxis { AxisMarks(values: axisLabels) { AxisValueLabel().font(.caption) } }
+            .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { AxisGridLine().foregroundStyle(Color.secondary.opacity(0.18)); AxisValueLabel().font(.caption2) } }
+            .frame(height: 110)
+            .environment(\.layoutDirection, .leftToRight)
+        }
     }
 
     /// ▲ / ▼ versus the previous period (for distraction and away, going down is good).
@@ -307,7 +372,7 @@ struct PeriodReportView: View {
                         PointMark(x: .value("الفترة", b.label), y: .value("التركيز", b.focusPct ?? 0))
                     }
                     if let sel = hoverFocus, let b = pts.first(where: { $0.label == sel }) {
-                        hoverRule(sel, HoverCard(title: sel, rows: [
+                        hoverRule(sel, HoverCard(title: hoverTitle(b), rows: [
                             (.green, String(localized: "التركيز"), "\(Int(b.focusPct ?? 0))%"),
                             (.green, String(localized: "وقت التركيز"), durationText(b.focus)),
                             (.red, String(localized: "تشتت"), durationText(b.distraction)),
@@ -316,8 +381,9 @@ struct PeriodReportView: View {
                 }
                 .chartXSelection(value: $hoverFocus)
                 .chartXScale(domain: pts.map(\.label))
+                .chartXAxis { AxisMarks(values: thinnedLabels(pts.map(\.label), max: 10)) { AxisValueLabel().font(.caption) } }
                 .chartYScale(domain: 0...100)
-                .foregroundStyle(.green)
+                .foregroundStyle(ChartPalette.focus)
                 .chartYAxis {
                     AxisMarks(position: .leading, values: [0, 25, 50, 75, 100]) { v in
                         AxisGridLine()
@@ -386,10 +452,10 @@ struct PeriodReportView: View {
         guard buckets else { return s }
         let cal = Calendar.current
         var t = cal.dateInterval(of: period.unit, for: i.start)?.start ?? i.start
-        let f = DateFormatter()
+        let f = DateFormatter(); f.locale = AppLanguage.locale
         switch period.unit {
-        case .hour: f.dateFormat = "HH"
-        case .day: f.dateFormat = period == .week ? "EEE" : "d"
+        case .hour: f.dateFormat = "H"
+        case .day: f.dateFormat = "d"
         case .weekOfYear: f.dateFormat = "d MMM"
         default: f.dateFormat = "MMM"
         }
@@ -410,7 +476,8 @@ struct PeriodReportView: View {
             let occ = prayers.occurrences().filter { $0.date >= t && $0.date < next && $0.date <= Date() }
             let checks = occ.map { prayerLog.check($0, events: evs) }
             let onTime = checks.filter { c in c.manual == true || (c.manual == nil && { if case .onTime = c.status { return true }; return false }()) }.count
-            var b = Bucket(start: t, label: f.string(from: t), device: ActivitySummary.total(part), focus: on,
+            let label = period == .week ? shortWeekday(cal.component(.weekday, from: t)) : f.string(from: t)
+            var b = Bucket(start: t, label: label, device: ActivitySummary.total(part), focus: on,
                            focusPct: on + off > 0 ? on / (on + off) * 100 : nil)
             b.distraction = off; b.away = away; b.prayersOnTime = onTime; b.prayersTotal = checks.filter { $0.prayed != nil }.count
             s.buckets.append(b)

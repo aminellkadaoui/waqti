@@ -104,13 +104,16 @@ struct PrayerLogView: View {
                 Text("هذا الأسبوع").font(.headline).padding(.top, 8)
                 Chart {
                     ForEach(week, id: \.name) { w in
-                        BarMark(x: .value("الصلاة", w.name), y: .value("في وقتها", w.total > 0 ? Double(w.onTime) / Double(w.total) * 100 : 0))
-                            .foregroundStyle(.green)
-                            .annotation(position: .top) { Text("\(w.onTime)/\(w.total)").font(.caption) }
+                        BarMark(x: .value("الصلاة", w.name), y: .value("في وقتها", w.total > 0 ? Double(w.onTime) / Double(w.total) * 100 : 0), width: .ratio(0.5))
+                            .foregroundStyle(ChartPalette.prayer)
+                            .cornerRadius(3)
+                            .annotation(position: .top) {
+                                Text(w.total > 0 ? "\(w.onTime)/\(w.total)" : "—").font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(.secondary)
+                            }
                     }
                     if let sel = hoverPrayer, let w = week.first(where: { $0.name == sel }) {
                         hoverRule(sel, HoverCard(title: sel, rows: [
-                            (.green, String(localized: "في وقتها"), "\(w.onTime)/\(w.total)"),
+                            (ChartPalette.prayer, String(localized: "في وقتها"), "\(w.onTime)/\(w.total)"),
                             (.secondary, String(localized: "متوسط القيام بعد الأذان"), "\(Int(w.avgDelay / 60)) د"),
                         ]))
                     }
@@ -124,16 +127,23 @@ struct PrayerLogView: View {
                     }
                 }
                 .chartYAxisLabel("% في وقتها")
+                .chartXScale(domain: week.map(\.name))
                 .frame(height: 180)
+                // Prayers follow the day: Fajr on the left, Isha on the right, like every time axis.
+                .environment(\.layoutDirection, .leftToRight)
                 HStack {
                     ForEach(week, id: \.name) { w in
-                        VStack(alignment: .leading) {
+                        VStack {
                             Text(w.name).font(.caption).foregroundStyle(.secondary)
                             Text(w.total > 0 ? "متوسط القيام بعد \(Int(w.avgDelay / 60)) د" : "—").font(.callout)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .multilineTextAlignment(.center)
+                        .environment(\.layoutDirection, AppLanguage.direction)
+                        .frame(maxWidth: .infinity)
                     }
                 }
+                .padding(.leading, 40)   // under the bars, past the % axis
+                .environment(\.layoutDirection, .leftToRight)
                 Text("كيف يعمل: عندما تقوم عن الجهاز \(log.minAwayMinutes) دقائق أو أكثر بعد الأذان وداخل المهلة، تُحسب الصلاة «في وقتها». يمكنك دائمًا التأكيد أو التصحيح بنفسك.")
                     .font(.caption).foregroundStyle(.secondary)
             }

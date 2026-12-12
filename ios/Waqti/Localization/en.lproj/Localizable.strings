@@ -808,6 +808,19 @@
 "الاستعداد يبدأ %@" = "Get ready from %@";
 "لا توجد مواقيت قادمة." = "No upcoming prayer times.";
 "بعد %@" = "in %@";
+"التقسيم" = "Split";
+"السهم يقارن هذه الفترة بالفترة السابقة. مرّر الفأرة على الرسم لترى القيم." = "The arrow compares this period with the previous one. Hover over the chart to see the values.";
+"المجموع: %@" = "Total: %@";
+"الوقت في كل ساعة من اليوم (مجموع أيام الفترة)" = "Time in each hour of the day (all days of the period added up)";
+"الوقت في كل ساعة، مقسّمًا حسب التطبيق" = "Time in each hour, split by app";
+"الوقت في كل يوم، مقسّمًا حسب التطبيق" = "Time each day, split by app";
+"باقي الوقت على الجهاز" = "Other time on Mac";
+"بيانات يوم واحد فقط حتى الآن" = "Only one day of data so far";
+"بيانات يوم واحد فقط حتى الآن، فهذا ترتيب التطبيقات في ذلك اليوم." = "Only one day of data so far, so this is how your apps ranked that day.";
+"سُجّل نشاط في %lld من %lld أيام" = "Activity on %1$lld of %2$lld days";
+"صلوات في وقتها (عدد)" = "Prayers on time (count)";
+"طول العمود = كل الوقت على الجهاز" = "Bar height = all time on Mac";
+"مجموع الوقت لكل تطبيق في الفترة" = "Total time per app in this period";
 
 /* iPhone app (ios/scripts/ios_strings.py) */
 "%@ · %@" = "%1$@ · %2$@";

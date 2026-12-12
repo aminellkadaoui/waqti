@@ -813,4 +813,18 @@ T = [
     ('الاستعداد يبدأ %@', 'Get ready from %@', 'Préparation dès %@', 'Prepárate desde las %@'),
     ('لا توجد مواقيت قادمة.', 'No upcoming prayer times.', 'Aucun horaire à venir.', 'No hay horarios próximos.'),
     ('بعد %@', 'in %@', 'dans %@', 'en %@'),
+    # Charts (Stats / Reports)
+    ('التقسيم', 'Split', 'Répartition', 'División'),
+    ('السهم يقارن هذه الفترة بالفترة السابقة. مرّر الفأرة على الرسم لترى القيم.', 'The arrow compares this period with the previous one. Hover over the chart to see the values.', 'La flèche compare cette période à la précédente. Survolez le graphique pour voir les valeurs.', 'La flecha compara este periodo con el anterior. Pasa el ratón por el gráfico para ver los valores.'),
+    ('المجموع: %@', 'Total: %@', 'Total : %@', 'Total: %@'),
+    ('الوقت في كل ساعة من اليوم (مجموع أيام الفترة)', 'Time in each hour of the day (all days of the period added up)', 'Temps à chaque heure de la journée (somme des jours de la période)', 'Tiempo en cada hora del día (suma de los días del periodo)'),
+    ('الوقت في كل ساعة، مقسّمًا حسب التطبيق', 'Time in each hour, split by app', 'Temps à chaque heure, par app', 'Tiempo en cada hora, por app'),
+    ('الوقت في كل يوم، مقسّمًا حسب التطبيق', 'Time each day, split by app', 'Temps chaque jour, par app', 'Tiempo cada día, por app'),
+    ('باقي الوقت على الجهاز', 'Other time on Mac', 'Reste du temps sur le Mac', 'Resto del tiempo en el Mac'),
+    ('بيانات يوم واحد فقط حتى الآن', 'Only one day of data so far', 'Un seul jour de données pour l’instant', 'Solo hay datos de un día por ahora'),
+    ('بيانات يوم واحد فقط حتى الآن، فهذا ترتيب التطبيقات في ذلك اليوم.', 'Only one day of data so far, so this is how your apps ranked that day.', 'Un seul jour de données pour l’instant : voici le classement des apps ce jour-là.', 'Solo hay datos de un día por ahora: este es el orden de las apps ese día.'),
+    ('سُجّل نشاط في %lld من %lld أيام', 'Activity on %1$lld of %2$lld days', 'Activité sur %1$lld jours sur %2$lld', 'Actividad en %1$lld de %2$lld días'),
+    ('صلوات في وقتها (عدد)', 'Prayers on time (count)', 'Prières à l’heure (nombre)', 'Oraciones a tiempo (número)'),
+    ('طول العمود = كل الوقت على الجهاز', 'Bar height = all time on Mac', 'Hauteur de la barre = tout le temps sur le Mac', 'Altura de la barra = todo el tiempo en el Mac'),
+    ('مجموع الوقت لكل تطبيق في الفترة', 'Total time per app in this period', 'Temps total par app sur la période', 'Tiempo total por app en el periodo'),
 ]
