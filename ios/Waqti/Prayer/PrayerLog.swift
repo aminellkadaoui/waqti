@@ -9,28 +9,78 @@ import SwiftUI
 @Observable
 final class PrayerLogStore {
     private(set) var manual: [String: Bool] = [:]
+    /// Ids marked «prayed late» (each also `true` in `manual`), prayer-late.json as on the Mac.
+    private(set) var late: Set<String> = []
     private let url: URL
+    private let lateURL: URL
 
     init(folder: URL = PrayerStore.defaultFolder) {
         url = folder.appendingPathComponent("prayer-log.json")
+        lateURL = folder.appendingPathComponent("prayer-late.json")
         if let d = try? Data(contentsOf: url), let m = try? JSONDecoder().decode([String: Bool].self, from: d) { manual = m }
+        if let d = try? Data(contentsOf: lateURL), let l = try? JSONDecoder().decode([String].self, from: d) {
+            late = Set(l.filter { manual[$0] == true })
+        }
     }
 
     func set(_ occ: PrayerStore.Occurrence, prayed: Bool?) {
         manual[occ.id] = prayed
+        late.remove(occ.id)
         save()
     }
 
+    func setLate(_ occ: PrayerStore.Occurrence) {
+        manual[occ.id] = true
+        late.insert(occ.id)
+        save()
+    }
+
+    /// Same rule as the Mac's calendar (CalendarView.prayerColor): the user's mark first; upcoming
+    /// or still inside its on-time window = orange; over with no mark = missed (red). The phone
+    /// cannot see the Mac's activity, so only marks (made here or synced from the Mac) count.
+    func state(_ occ: PrayerStore.Occurrence, now: Date = Date()) -> PrayerState {
+        if let m = manual[occ.id] { return m ? (late.contains(occ.id) ? .late : .onTime) : .missed }
+        if occ.date > now { return .upcoming }
+        return now < occ.date.addingTimeInterval(TimeInterval(Self.graceMinutes * 60)) ? .now : .missed
+    }
+
+    /// The on-time window after the adhan (same key and default as the Mac, 60 minutes).
+    static var graceMinutes: Int { UserDefaults.standard.object(forKey: "prayerGrace") as? Int ?? 60 }
+
     /// Adds marks from the Mac without overwriting what was marked here.
-    func merge(_ other: [String: Bool]) {
+    func merge(_ other: [String: Bool], late macLate: [String]? = nil) {
         var changed = false
-        for (k, v) in other where manual[k] == nil { manual[k] = v; changed = true }
+        for (k, v) in other where manual[k] == nil {
+            manual[k] = v
+            if v, macLate?.contains(k) == true { late.insert(k) }
+            changed = true
+        }
         if changed { save() }
     }
 
     private func save() {
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? JSONEncoder().encode(manual).write(to: url, options: .atomic)
+        try? JSONEncoder().encode(late.sorted()).write(to: lateURL, options: .atomic)
+    }
+}
+
+enum PrayerState: Hashable {
+    case onTime, late, missed, upcoming, now
+
+    /// Green on time, orange late / upcoming / now, red missed (the Mac's colours).
+    var color: Color {
+        switch self { case .onTime: .green; case .missed: .red; default: .orange }
+    }
+
+    var label: String {
+        switch self {
+        case .onTime: String(localized: "في وقتها")
+        case .late: String(localized: "متأخرة")
+        case .missed: String(localized: "لم تُصلَّ")
+        case .upcoming: String(localized: "قادمة")
+        case .now: String(localized: "وقتها الآن")
+        }
     }
 }
 

@@ -31,6 +31,7 @@ struct WaqtiApp: App {
                 .environment(calendar).environment(sync)
                 .environment(\.layoutDirection, AppLanguage.direction)
                 .environment(\.locale, AppLanguage.locale)
+                .onAppear { DemoCalendar.seed(prayers: prayers, log: prayerLog) }
         }
         .onChange(of: phase) {
             switch phase {
@@ -57,7 +58,8 @@ enum AppTab: Hashable { case tasks, prayer, calendar, focus, mac }
 
 struct RootView: View {
     @Environment(FocusStore.self) private var focus
-    @State private var tab = AppTab.tasks
+    /// `-WaqtiTab calendar` opens on that tab (simulator screenshots).
+    @State private var tab = UserDefaults.standard.string(forKey: "WaqtiTab") == "calendar" ? AppTab.calendar : AppTab.tasks
 
     var body: some View {
         @Bindable var focus = focus

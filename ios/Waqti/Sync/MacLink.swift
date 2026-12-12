@@ -136,7 +136,7 @@ final class MacLink {
             // Prayer marks: each side adds the marks it does not have (its own marks win).
             let p = try dec.decode(LANWire.PrayerLogPayload.self, from: try await call("PUT", "/v1/prayer-log",
                 try enc.encode(LANWire.PrayerLogPayload(log: log.manual, late: nil))))
-            log.merge(p.log)
+            log.merge(p.log, late: p.late)
 
             summary = try? dec.decode(MacSummary.self, from: try await call("GET", "/v1/summary"))
             let months = try await call("GET", "/v1/prayer-months")

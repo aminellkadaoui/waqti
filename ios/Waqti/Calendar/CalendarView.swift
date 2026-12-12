@@ -1,155 +1,148 @@
-import EventKit
 import SwiftUI
 
-/// «التقويم»: today or the week from the phone's calendars, with the prayer times on top.
-/// Tap an event to change it, + to add one; changes sync back to Google, iCloud, Notion Calendar…
+/// «التقويم»: the phone's calendars drawn like Apple's Calendar app (day, week, month), with the
+/// prayer times on top as blocks: getting ready before the adhan, then the on-time window.
+/// Tap an event to see, edit or delete it; «+» adds one; changes sync back through iCloud, Google…
 struct CalendarView: View {
+    enum Mode: String, CaseIterable { case day, week, month }
+
+    /// Sheets shown over the calendar (one at a time; switching item swaps the sheet).
+    enum Sheet: Identifiable {
+        case detail(CalEvent), edit(EventDraft), prayer(PrayerBlock), calendars
+        var id: String {
+            switch self {
+            case .detail(let e): "d" + e.id
+            case .edit(let d): "e" + d.sheetID
+            case .prayer(let p): "p" + p.id
+            case .calendars: "c"
+            }
+        }
+    }
+
     @Environment(CalendarStore.self) private var calendar
-    @Environment(PrayerStore.self) private var prayers
-    @State private var mode = 0
-    @State private var anchor = Calendar.current.startOfDay(for: .now)
-    @State private var editing: EventDraft?
-
-    /// Weeks start on Sunday, as on the Mac.
-    private var weekStart: Date {
-        let cal = Calendar.current
-        return cal.date(byAdding: .day, value: -(cal.component(.weekday, from: anchor) - 1), to: anchor)!
-    }
-
-    private var days: [Date] {
-        mode == 0 ? [anchor] : (0..<7).map { Calendar.current.date(byAdding: .day, value: $0, to: weekStart)! }
-    }
+    @State private var mode = Mode(rawValue: UserDefaults.standard.string(forKey: "WaqtiCalendarMode")
+                                            ?? UserDefaults.standard.string(forKey: "calendarMode") ?? "") ?? .day
+    @State private var selected = Calendar.current.startOfDay(for: .now)
+    @State private var sheet: Sheet?
+    @State private var todayTap = 0
 
     var body: some View {
         NavigationStack {
             Group {
                 if calendar.authorized { content } else { connect }
             }
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle("التقويم")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
+                ToolbarItem(placement: .topBarLeading) { backButton }
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    SettingsButton()
                     Button { newEvent() } label: { Label("حدث جديد", systemImage: "plus") }.disabled(!calendar.authorized)
                 }
-                ToolbarItem(placement: .topBarLeading) { SettingsButton() }
             }
-            .sheet(item: $editing) { d in EventEditor(draft: d).environment(\.layoutDirection, AppLanguage.direction) }
+            .safeAreaInset(edge: .bottom, spacing: 0) { if calendar.authorized { bottomBar } }
+            .sheet(item: $sheet) { s in sheetView(s).environment(\.layoutDirection, AppLanguage.direction) }
             .onAppear { calendar.refreshAuthorization() }
+            .onChange(of: mode) { UserDefaults.standard.set(mode.rawValue, forKey: "calendarMode") }
         }
+        .tint(.red)
+    }
+
+    // MARK: Pieces
+
+    @ViewBuilder private var content: some View {
+        let _ = calendar.revision
+        switch mode {
+        case .day:
+            DayPager(selected: $selected, open: open)
+        case .week:
+            WeekPager(selected: $selected, open: open, pickDay: { selected = $0; mode = .day })
+        case .month:
+            MonthScroller(selected: selected, todayTap: todayTap) { d in
+                selected = d
+                withAnimation(.snappy) { mode = .day }
+            }
+        }
+    }
+
+    @ViewBuilder private var backButton: some View {
+        if calendar.authorized {
+            if mode == .month {
+                Text(verbatim: yearText(selected)).font(.headline).foregroundStyle(.red).fixedSize().padding(.horizontal, 6)
+            } else {
+                Button { withAnimation(.snappy) { mode = .month } } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "chevron.backward").fontWeight(.semibold)
+                        Text(verbatim: monthText(selected))
+                    }
+                }
+            }
+        }
+    }
+
+    private var bottomBar: some View {
+        HStack(spacing: 10) {
+            Button("اليوم") {
+                selected = Calendar.current.startOfDay(for: .now)
+                todayTap += 1
+            }
+            .fontWeight(.medium)
+            Spacer(minLength: 0)
+            Picker("", selection: $mode.animation(.snappy)) {
+                Text(verbatim: String(localized: "يوم").localizedCapitalized).tag(Mode.day)
+                Text(verbatim: String(localized: "أسبوع").localizedCapitalized).tag(Mode.week)
+                Text(verbatim: String(localized: "شهر").localizedCapitalized).tag(Mode.month)
+            }
+            .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 200)
+            Spacer(minLength: 0)
+            Button("التقاويم") { sheet = .calendars }.fontWeight(.medium)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 8)
+        .background(.bar)
+        .overlay(alignment: .top) { Divider() }
     }
 
     private var connect: some View {
         ContentUnavailableView {
             Label("التقويم", systemImage: "calendar")
         } description: {
-            Text("يقرأ وقتي أحداث تقاويمك على هذا الجهاز، ويضيفها ويعدّلها.")
+            switch calendar.access {
+            case .writeOnly:
+                Text("منحتَ وقتي إذن إضافة الأحداث فقط، لذلك لا يرى أحداثك. اختر «الوصول الكامل» في الإعدادات › وقتي › التقاويم.")
+            case .denied:
+                Text("الوصول إلى التقويم مرفوض. فعّله في الإعدادات › وقتي › التقاويم › الوصول الكامل.")
+            default:
+                Text("يقرأ وقتي أحداث تقاويمك على هذا الجهاز، ويضيفها ويعدّلها.")
+            }
         } actions: {
-            Button("السماح بالوصول إلى التقويم") { Task { await calendar.requestAccess() } }.buttonStyle(.borderedProminent)
+            if calendar.access == .notDetermined {
+                Button("السماح بالوصول إلى التقويم") { Task { await calendar.requestAccess() } }.buttonStyle(.borderedProminent)
+            } else {
+                Button("فتح الإعدادات") { calendar.openSettings() }.buttonStyle(.borderedProminent)
+            }
             if let s = calendar.status { Text(s).font(.callout).foregroundStyle(.orange) }
         }
     }
 
-    private var content: some View {
-        List {
-            Section {
-                Picker("", selection: $mode) {
-                    Text("اليوم").tag(0)
-                    Text("الأسبوع").tag(1)
-                }
-                .pickerStyle(.segmented).labelsHidden()
-                HStack {
-                    Button { shift(-1) } label: { Image(systemName: "chevron.backward") }
-                    Spacer()
-                    Button(title) { anchor = Calendar.current.startOfDay(for: .now) }.font(.headline)
-                    Spacer()
-                    Button { shift(1) } label: { Image(systemName: "chevron.forward") }
-                }
-                .buttonStyle(.borderless)
-            }
-            let _ = calendar.revision
-            ForEach(days, id: \.self) { day in
-                Section(dayTitle(day)) {
-                    let items = rows(for: day)
-                    if items.isEmpty { Text("لا أحداث").foregroundStyle(.secondary) }
-                    ForEach(items) { r in row(r) }
-                }
-            }
+    @ViewBuilder private func sheetView(_ s: Sheet) -> some View {
+        switch s {
+        case .detail(let e):
+            EventDetailView(event: e, onEdit: { sheet = .edit(EventDraft(e)) })
+        case .edit(let d):
+            EventEditor(draft: d)
+        case .prayer(let p):
+            PrayerBlockSheet(block: p).presentationDetents([.height(330)])
+        case .calendars:
+            CalendarsSheet()
         }
     }
 
-    // MARK: Rows (events + prayer times)
+    // MARK: Actions
 
-    struct Row: Identifiable {
-        var id: String
-        var title: String
-        var start: Date
-        var end: Date
-        var allDay: Bool
-        var color: Color
-        var eventID: String?
-        var isPrayer: Bool
-    }
-
-    private func rows(for day: Date) -> [Row] {
-        let end = Calendar.current.date(byAdding: .day, value: 1, to: day)!
-        let events = calendar.events(from: day, to: end)
-        var out = events.map { e in
-            Row(id: (e.eventIdentifier ?? UUID().uuidString) + "\(e.startDate.timeIntervalSince1970)", title: e.title ?? "",
-                start: e.startDate, end: e.endDate, allDay: e.isAllDay, color: Color(cgColor: e.calendar.cgColor),
-                eventID: e.eventIdentifier, isPrayer: false)
+    private func open(_ item: TimelineItem) {
+        switch item {
+        case .event(let e): sheet = .detail(e)
+        case .prayer(let p): sheet = .prayer(p)
         }
-        // Prayer events the Mac wrote (URL waqt://prayer/<day>/<prayer>) are already there; add the other times.
-        let written = Set(events.compactMap { e -> String? in
-            guard let u = e.url?.absoluteString, u.hasPrefix("waqt://prayer/") else { return nil }
-            return u.components(separatedBy: "/").last
-        })
-        for o in prayers.occurrences() where o.date >= day && o.date < end {
-            if written.contains(o.prayer.rawValue) { continue }
-            out.append(Row(id: o.id, title: String(localized: "صلاة \(o.prayer.localizedName)"), start: o.date, end: o.date,
-                           allDay: false, color: .gray, eventID: nil, isPrayer: true))
-        }
-        return out.sorted { ($0.allDay ? 0 : 1, $0.start) < ($1.allDay ? 0 : 1, $1.start) }
-    }
-
-    private func row(_ r: Row) -> some View {
-        Button {
-            if let id = r.eventID { open(id) }
-        } label: {
-            HStack(spacing: 10) {
-                RoundedRectangle(cornerRadius: 2).fill(r.color).frame(width: 4, height: 32)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(r.title.isEmpty ? String(localized: "بدون عنوان") : r.title)
-                        .foregroundStyle(r.isPrayer ? .secondary : .primary)
-                    Text(r.allDay ? String(localized: "طوال اليوم")
-                         : r.isPrayer ? clockFormatter.string(from: r.start)
-                         : "\(clockFormatter.string(from: r.start))–\(clockFormatter.string(from: r.end))")
-                        .font(.caption).monospacedDigit().foregroundStyle(.secondary)
-                }
-                Spacer()
-                if r.isPrayer { Image(systemName: "moon.stars").foregroundStyle(.secondary) }
-            }
-        }
-        .buttonStyle(.plain)
-        .disabled(r.eventID == nil)
-    }
-
-    // MARK: Helpers
-
-    private var title: String {
-        let f = DateFormatter(); f.locale = AppLanguage.locale
-        if mode == 0 { return relativeDay(anchor, time: false) }
-        f.dateFormat = "d MMMM"
-        let last = Calendar.current.date(byAdding: .day, value: 6, to: weekStart)!
-        return "\(f.string(from: weekStart)) – \(f.string(from: last))"
-    }
-
-    private func dayTitle(_ d: Date) -> String {
-        let f = DateFormatter(); f.locale = AppLanguage.locale; f.dateFormat = "EEEE d MMMM"
-        return f.string(from: d)
-    }
-
-    private func shift(_ n: Int) {
-        anchor = Calendar.current.date(byAdding: .day, value: mode == 0 ? n : 7 * n, to: anchor)!
     }
 
     private func newEvent() {
@@ -158,62 +151,176 @@ struct CalendarView: View {
         let m = cal.component(.minute, from: start)
         start = cal.date(byAdding: .minute, value: m < 30 ? 30 - m : 60 - m, to: start)!
         start = cal.date(bySetting: .second, value: 0, of: start) ?? start
-        if !cal.isDateInToday(anchor), mode == 0 { start = cal.date(bySettingHour: 9, minute: 0, second: 0, of: anchor)! }
-        editing = EventDraft(id: nil, title: "", start: start, end: start.addingTimeInterval(3600),
-                             calendarID: calendar.store.defaultCalendarForNewEvents?.calendarIdentifier ?? calendar.calendars.first?.calendarIdentifier ?? "", notes: "")
-    }
-
-    private func open(_ id: String) {
-        guard let e = calendar.store.event(withIdentifier: id) else { return }
-        editing = EventDraft(id: id, title: e.title ?? "", start: e.startDate, end: e.endDate, allDay: e.isAllDay,
-                             calendarID: e.calendar.calendarIdentifier, notes: e.notes ?? "")
+        if !cal.isDateInToday(selected) {
+            start = cal.date(bySettingHour: cal.component(.hour, from: start), minute: cal.component(.minute, from: start), second: 0, of: selected)!
+        }
+        sheet = .edit(EventDraft(title: "", start: start, end: start.addingTimeInterval(3600), calendarID: calendar.defaultCalendarID,
+                                 notes: "", alarmMinutes: nil))
     }
 }
 
-/// New / edit event, same fields as the Mac's EventEditor.
-struct EventEditor: View {
-    @Environment(CalendarStore.self) private var calendar
-    @Environment(\.dismiss) private var dismiss
-    @State var draft: EventDraft
-    @State private var error: String?
-    @State private var confirmDelete = false
+// MARK: - Shared helpers
+
+enum CalFmt {
+    static func string(_ d: Date, _ format: String) -> String {
+        let f = DateFormatter(); f.locale = AppLanguage.locale; f.setLocalizedDateFormatFromTemplate(format)
+        return f.string(from: d)
+    }
+    static func fixed(_ d: Date, _ format: String) -> String {
+        let f = DateFormatter(); f.locale = AppLanguage.locale; f.dateFormat = format
+        return f.string(from: d)
+    }
+}
+
+func monthText(_ d: Date) -> String { CalFmt.fixed(d, "MMMM") }
+func yearText(_ d: Date) -> String { CalFmt.fixed(d, "y") }
+
+/// Weeks start on Sunday, as on the Mac.
+func weekStart(of d: Date) -> Date {
+    let cal = Calendar.current
+    let day = cal.startOfDay(for: d)
+    return cal.date(byAdding: .day, value: -(cal.component(.weekday, from: day) - 1), to: day)!
+}
+
+func addDays(_ n: Int, to d: Date) -> Date { Calendar.current.date(byAdding: .day, value: n, to: d)! }
+
+/// Day header used in the week strip and the week view: today in red, the selected day in a circle.
+struct DayNumber: View {
+    var day: Date
+    var selected: Bool
+    var size: CGFloat = 34
 
     var body: some View {
-        NavigationStack {
-            Form {
-                TextField("العنوان", text: $draft.title)
-                Section {
-                    Toggle("طوال اليوم", isOn: $draft.allDay)
-                    DatePicker("من", selection: $draft.start, displayedComponents: draft.allDay ? [.date] : [.date, .hourAndMinute])
-                    DatePicker("إلى", selection: $draft.end, in: draft.start..., displayedComponents: draft.allDay ? [.date] : [.date, .hourAndMinute])
+        let today = Calendar.current.isDateInToday(day)
+        Text(verbatim: "\(Calendar.current.component(.day, from: day))")
+            .font(.system(size: size * 0.55, weight: selected || today ? .semibold : .regular))
+            .monospacedDigit()
+            .foregroundStyle(selected ? Color.white : today ? .red : .primary)
+            .frame(width: size, height: size)
+            .background { if selected { Circle().fill(today ? Color.red : Color.primary) } }
+    }
+}
+
+// MARK: - Day view
+
+/// Week strip on top, the day's title, then the day's timeline; swipe sideways to change day.
+struct DayPager: View {
+    @Binding var selected: Date
+    var open: (TimelineItem) -> Void
+    private let base = Calendar.current.startOfDay(for: .now)
+    private let range = -730...730
+
+    private var page: Binding<Int> {
+        Binding(get: { Calendar.current.dateComponents([.day], from: base, to: selected).day ?? 0 },
+                set: { selected = addDays($0, to: base) })
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            WeekStrip(selected: $selected)
+            Text(verbatim: CalFmt.string(selected, "EEEEdMMMMy"))
+                .font(.subheadline.weight(.medium))
+                .padding(.vertical, 6)
+            Divider()
+            TabView(selection: page) {
+                ForEach(range, id: \.self) { i in
+                    DayTimelinePage(days: [addDays(i, to: base)], open: open).tag(i)
                 }
-                Picker("التقويم", selection: $draft.calendarID) {
-                    ForEach(calendar.calendars, id: \.calendarIdentifier) { c in
-                        Text("\(c.title) · \(c.source.title)").tag(c.calendarIdentifier)
-                    }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+        }
+    }
+}
+
+/// Seven days with the weekday initials; swipe it to move a week, tap a day to open it.
+struct WeekStrip: View {
+    @Binding var selected: Date
+    private let base = weekStart(of: .now)
+
+    private var page: Binding<Int> {
+        Binding(get: { (Calendar.current.dateComponents([.day], from: base, to: weekStart(of: selected)).day ?? 0) / 7 },
+                set: { n in
+                    let offset = Calendar.current.dateComponents([.day], from: weekStart(of: selected), to: selected).day ?? 0
+                    selected = addDays(n * 7 + offset, to: base)
+                })
+    }
+
+    var body: some View {
+        VStack(spacing: 2) {
+            HStack(spacing: 0) {
+                ForEach(0..<7, id: \.self) { i in
+                    Text(verbatim: weekdayInitial(addDays(i, to: base)))
+                        .font(.caption2.weight(.medium)).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
                 }
-                TextField("ملاحظات", text: $draft.notes, axis: .vertical).lineLimit(2...6)
-                if let error { Text(error).foregroundStyle(.red) }
-                if let id = draft.id {
-                    Button("حذف الحدث", role: .destructive) { confirmDelete = true }
-                        .confirmationDialog("حذف الحدث", isPresented: $confirmDelete) {
-                            Button("حذف", role: .destructive) {
-                                do { try calendar.delete(id); dismiss() } catch { self.error = error.localizedDescription }
+            }
+            .padding(.horizontal, 8)
+            TabView(selection: page) {
+                ForEach(-104...104, id: \.self) { w in
+                    HStack(spacing: 0) {
+                        ForEach(0..<7, id: \.self) { i in
+                            let d = addDays(w * 7 + i, to: base)
+                            Button { withAnimation(.snappy) { selected = d } } label: {
+                                DayNumber(day: d, selected: Calendar.current.isDate(d, inSameDayAs: selected))
+                                    .frame(maxWidth: .infinity).contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
                         }
-                }
-            }
-            .navigationTitle(draft.id == nil ? "حدث جديد" : "تعديل الحدث")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("إلغاء") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("حفظ") {
-                        do { try calendar.save(draft); dismiss() } catch { self.error = error.localizedDescription }
                     }
-                    .disabled(draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .padding(.horizontal, 8)
+                    .tag(w)
                 }
             }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .frame(height: 40)
+        }
+        .padding(.top, 4)
+    }
+
+    private func weekdayInitial(_ d: Date) -> String {
+        let f = DateFormatter(); f.locale = AppLanguage.locale
+        return f.veryShortWeekdaySymbols[Calendar.current.component(.weekday, from: d) - 1]
+    }
+}
+
+// MARK: - Week view
+
+struct WeekPager: View {
+    @Binding var selected: Date
+    var open: (TimelineItem) -> Void
+    var pickDay: (Date) -> Void
+    private let base = weekStart(of: .now)
+
+    private var page: Binding<Int> {
+        Binding(get: { (Calendar.current.dateComponents([.day], from: base, to: weekStart(of: selected)).day ?? 0) / 7 },
+                set: { selected = addDays($0 * 7, to: base) })
+    }
+
+    var body: some View {
+        let start = weekStart(of: selected)
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                Color.clear.frame(width: HourGrid.gutter, height: 1)
+                ForEach(0..<7, id: \.self) { i in
+                    let d = addDays(i, to: start)
+                    Button { pickDay(d) } label: {
+                        VStack(spacing: 1) {
+                            Text(verbatim: CalFmt.fixed(d, "EEE")).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                            DayNumber(day: d, selected: Calendar.current.isDateInToday(d), size: 28)
+                        }
+                        .frame(maxWidth: .infinity).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.vertical, 4).padding(.trailing, 4)
+            Divider()
+            TabView(selection: page) {
+                ForEach(-104...104, id: \.self) { w in
+                    DayTimelinePage(days: (0..<7).map { addDays(w * 7 + $0, to: base) }, open: open).tag(w)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
         }
     }
 }
