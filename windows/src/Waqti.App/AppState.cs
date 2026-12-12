@@ -78,6 +78,11 @@ public sealed class AppState
         Nag = new PrayerNag(this);
 
         Engine.Prayers = () => Prayers.Occurrences();
+        Engine.PrayerMarks = () => PrayerLog.Manual;
+        Focus.Prayers = () => Prayers.Occurrences();
+        Focus.PausedForPrayer += (s, o) => Dispatcher.UIThread.Post(() =>
+            Notifier.Show(L.T("توقفت الجلسة لصلاة %@", o.Prayer.LocalizedName()),
+                L.T("«%@» متوقفة حتى تصلّي. بقي %@ تكملها بعد الصلاة.", s.Title, Format.Duration(s.Remaining())), NotifyKind.Session));
         Engine.Activity = (from, to) => Events(from, to);
         Engine.CalendarEvents = () => Calendar.Events(DateTime.Now.AddDays(-1), DateTime.Now.AddDays(1), includeHidden: true)
             .Where(e => !e.AllDay).Select(e => (e.FeedId, e.Start, e.End)).ToList();
@@ -126,7 +131,9 @@ public sealed class AppState
         _clock.Observe(DateTime.UtcNow, Environment.TickCount64);
         TrustedClock.Skew = ServiceInstalled && Service.Heartbeat is { } hb ? TimeSpan.FromSeconds(hb.SkewSeconds) : _clock.Skew;
         var now = TrustedClock.Now;
-        // Focus session: review at the end, block distractions while it runs.
+        // Focus session: pause at a prayer's get-ready time, review at the end, block distractions while it runs.
+        Focus.PrepMinutes = Settings.PrayerPrepMinutes;
+        Focus.GraceMinutes = Settings.PrayerGrace;
         Engine.SessionBlock = Focus.Tick(Engine);
         if (Settings.FreezeUntil is DateTime fu && now >= fu) { Settings.FreezeUntil = null; Settings.Save(); }
         PrayerFreeze(now);

@@ -30,7 +30,11 @@ public sealed class BlockEngine
     {
         _settings = settings;
         _folder = folder ?? Paths.Folder;
-        Blocks = AppleJson.Load<List<BlockList>>(Path.Combine(_folder, "blocks.json")) ?? new();
+        var path = Path.Combine(_folder, "blocks.json");
+        var loaded = AppleJson.Load<List<BlockList>>(path);
+        // A file that can't be read (damaged, or from a newer app) is kept aside before anything new is written.
+        if (loaded == null && File.Exists(path)) Focus.Backup.KeepDamaged(path);
+        Blocks = loaded ?? new();
         _saved = Blocks.Select(b => b.Clone()).ToList();
         FreezePlan = AppleJson.Load<FreezePlan>(Path.Combine(_folder, "freeze.json")) ?? new();
         AttemptsToday = _settings.AttemptsFor(DateTime.Today);
@@ -77,10 +81,11 @@ public sealed class BlockEngine
         Changed?.Invoke();
     }
 
-    /// <summary>Call after the random-text challenge was typed correctly: the block can be changed for 10 minutes.</summary>
+    /// <summary>Call after a challenge was met (random text, math, password, reason, USB key): the block can be changed
+    /// or switched off for 15 minutes (memory only, like the Mac).</summary>
     public void MarkUnlocked(Guid id) => _unlockedAt[id] = TrustedClock.Now;
 
-    public bool IsUnlocked(Guid id) => _unlockedAt.TryGetValue(id, out var at) && TrustedClock.Now - at < TimeSpan.FromMinutes(10);
+    public bool IsUnlocked(Guid id) => _unlockedAt.TryGetValue(id, out var at) && TrustedClock.Now - at < TimeSpan.FromMinutes(15);
 
     /// <summary>Can this block be loosened now? Free, or the lock state to show.</summary>
     public LockCheck EditCheck(BlockList b) => IsUnlocked(b.Id) ? LockCheck.Free : LockStateOf(b);
@@ -171,7 +176,7 @@ public sealed class BlockEngine
     {
         switch (b.Schedule.Mode)
         {
-            case ScheduleMode.Always: return true;
+            case ScheduleMode.Always: return b.Schedule.StartAt is not DateTime sa || now >= sa;
             case ScheduleMode.Weekly:
                 int w = Weekday(now), m = now.Hour * 60 + now.Minute;
                 return b.Schedule.Slots.Any(s => s.Contains(w, m));
@@ -273,10 +278,14 @@ public sealed class BlockEngine
         var entries = new Dictionary<string, BlockerState.Entry>(StringComparer.Ordinal);
         var apps = new Dictionary<string, BlockerState.AppEntry>(StringComparer.OrdinalIgnoreCase);
         BlockerState.InternetEntry? internet = null;
+        // A site with allow rules (instagram.com/* …) stays open at system level: the extension decides per page.
+        var rules = new WebRules.RuleSet();
+        foreach (var b in Active) rules.Merge(WebRules.Of(b));
+        var open = WebRules.HostsWithAllowRules(rules);
         foreach (var b in Active)
         {
             var (until, reboot, locked) = HoldOf(b, now);
-            foreach (var s in b.Sites.Where(s => s != "*"))
+            foreach (var s in b.Sites.Where(s => s != "*" && !WebRules.KeepsOpenForExtension(s, open)))
                 entries[s] = Stronger(entries.GetValueOrDefault(s) ?? new BlockerState.Entry { Site = s }, until, reboot, locked);
             foreach (var a in b.Apps.Where(a => !string.IsNullOrWhiteSpace(a.BundleId)))
                 apps[a.BundleId] = Stronger(apps.GetValueOrDefault(a.BundleId) ?? new BlockerState.AppEntry { Exe = a.BundleId }, until, reboot, locked);
@@ -338,10 +347,67 @@ public sealed class BlockEngine
 
     // MARK: Editing with locks
 
-    public LockCheck LockStateOf(BlockList b) => b.Enabled ? LockCheck.Check(b.Lock) : LockCheck.Free;
+    public LockCheck LockStateOf(BlockList b) =>
+        b.Enabled ? LockCheck.Check(b.Lock, prayerDone: b.Lock.Kind == LockKind.Prayer && PrayerUnlocked(b.Lock)) : LockCheck.Free;
 
-    /// <summary>Quick focus: one block «تركيز سريع» with everything from the other blocks, locked with a timer.</summary>
-    public void StartQuickFocus(int minutes)
+    /// <summary>prayer-log.json marks (occurrence id → prayed), for the «حتى الصلاة القادمة» lock. Set by the app.</summary>
+    public Func<IReadOnlyDictionary<string, bool>>? PrayerMarks { get; set; }
+
+    private bool PrayerUnlocked(BlockLock l)
+    {
+        if (Prayers == null || PrayerMarks == null) return false;
+        return PrayerUnlock.Satisfied(l.LockedAt, Prayers().Select(o => (o.Id, o.Date)), PrayerMarks());
+    }
+
+    /// <summary>The prayer a prayer lock waits for (for the card and the alert).</summary>
+    public PrayerOccurrence? PrayerTarget(BlockLock l)
+    {
+        if (l.LockedAt is not DateTime at || Prayers == null) return null;
+        foreach (var o in Prayers()) if (o.Date > at) return o;
+        return null;
+    }
+
+    /// <summary>A scanned QR token (POST /v1/unlock from a paired iPhone): opens that block for 15 minutes.
+    /// Returns the result word of the Mac's LANWire.UnlockResponse and the block's name.</summary>
+    public (string result, string? block) UnlockWithQr(string token)
+    {
+        var b = Blocks.FirstOrDefault(x => QrUnlock.Matches(x.Lock, token));
+        if (b == null) return ("unknown", null);
+        if (LockStateOf(b).State == LockState.Free) return ("notLocked", b.Name);
+        MarkUnlocked(b.Id);
+        return ("unlocked", b.Name);
+    }
+
+    /// <summary>End of the running focus session (for the extension's blocked page). Set by FocusStore.</summary>
+    public DateTime? SessionEndsAt { get; set; }
+
+    /// <summary>Lists that can be picked as «قائمة الحظر» of a session (not the quick-focus one).</summary>
+    public List<BlockList> Presets => Blocks.Where(b => !BlockList.IsQuickFocus(b)).ToList();
+
+    /// <summary>What a session or quick focus blocks: one block list (preset), or all lists together (null, or a
+    /// deleted list). With no list at all, social media and video sites.</summary>
+    public BlockList Contents(Guid? preset)
+    {
+        var lists = Presets.Where(b => preset == null || b.Id == preset).ToList();
+        var chosen = lists.Count == 0 ? Presets : lists;
+        var out_ = BlockList.New(chosen.Count == 1 ? chosen[0].Name : L.T("كل القوائم"));
+        var rules = new WebRules.RuleSet();
+        foreach (var l in chosen) rules.Merge(WebRules.Of(l));
+        if (rules.Block.Count == 0 && preset == null) rules.Block = SiteCategories.All[0].sites.Concat(SiteCategories.All[1].sites).ToList();
+        out_.BlockAllWeb = rules.Block.Contains(WebRules.Everything) ? true : null;
+        out_.Sites = rules.Block.Where(x => x != WebRules.Everything).ToList();
+        out_.Exceptions = rules.Allow;
+        out_.AllowFromOutside = rules.AllowFromOutside.Count == 0 ? null : rules.AllowFromOutside;
+        out_.HideRecommendations = rules.HideRecommendations.Count == 0 ? null : rules.HideRecommendations;
+        out_.Keywords = rules.Keywords.Count == 0 ? null : rules.Keywords;
+        out_.Apps = chosen.SelectMany(x => x.Apps).GroupBy(a => a.BundleId, StringComparer.OrdinalIgnoreCase).Select(g => g.First())
+            .OrderBy(a => a.Name, StringComparer.CurrentCulture).ToList();
+        return out_;
+    }
+
+    /// <summary>Quick focus: one block «تركيز سريع» with one block list (preset) or everything from the other blocks,
+    /// locked with a timer.</summary>
+    public void StartQuickFocus(int minutes, Guid? preset = null)
     {
         var until = TrustedClock.Now.AddMinutes(minutes);
         var b = Blocks.FirstOrDefault(BlockList.IsQuickFocus);
@@ -350,11 +416,14 @@ public sealed class BlockEngine
         // A shorter quick focus can't cut a running one short.
         if (b.Enabled && b.Lock.Kind == LockKind.Timer && b.Lock.Until is DateTime cur && cur > until) until = cur;
         b.Name = BlockList.QuickFocusName;
-        var others = Blocks.Where(x => !BlockList.IsQuickFocus(x)).ToList();
-        var sites = others.SelectMany(x => x.Sites).ToHashSet();
-        if (sites.Count == 0) foreach (var s in SiteCategories.All[0].sites.Concat(SiteCategories.All[1].sites)) sites.Add(s);
-        b.Sites = sites.OrderBy(s => s, StringComparer.Ordinal).ToList();
-        b.Apps = others.SelectMany(x => x.Apps).GroupBy(a => a.BundleId).Select(g => g.First()).ToList();
+        var content = Contents(preset);
+        b.Sites = content.Sites.OrderBy(s => s, StringComparer.Ordinal).ToList();
+        b.BlockAllWeb = content.BlockAllWeb;
+        b.Exceptions = content.Exceptions;
+        b.AllowFromOutside = content.AllowFromOutside;
+        b.HideRecommendations = content.HideRecommendations;
+        b.Keywords = content.Keywords;
+        b.Apps = content.Apps;
         b.Schedule = new BlockSchedule();
         b.BreakRule = new BreakRule();
         b.Lock = new BlockLock { Kind = LockKind.Timer, Until = until, LockedAt = TrustedClock.Now };

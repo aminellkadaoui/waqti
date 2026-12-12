@@ -67,6 +67,8 @@ public static class LockGuard
         if (old.Sites.Except(next.Sites, Ci).Any()) return true;
         if (old.Apps.Select(a => a.BundleId).Except(next.Apps.Select(a => a.BundleId), Ci).Any()) return true;
         if (next.Exceptions.Except(old.Exceptions, Ci).Any()) return true;
+        if ((next.AllowFromOutside ?? new()).Except(old.AllowFromOutside ?? new(), Ci).Any()) return true;
+        if ((old.HideRecommendations ?? new()).Except(next.HideRecommendations ?? new(), Ci).Any()) return true;
         if (old.BlocksAllWeb && !next.BlocksAllWeb) return true;
         if ((old.Keywords ?? new()).Except(next.Keywords ?? new(), Ci).Any()) return true;
         if (next.PrayerPauseMinutes > old.PrayerPauseMinutes) return true;
@@ -77,7 +79,12 @@ public static class LockGuard
 
     private static bool ScheduleLoosened(BlockSchedule a, BlockSchedule b)
     {
-        if (b.Mode == ScheduleMode.Always) return false;
+        if (b.Mode == ScheduleMode.Always)
+        {
+            // «يبدأ بعد وقت معيّن»: starting later than before is weaker.
+            if (b.StartAt is not DateTime ns) return false;
+            return !(a.Mode == ScheduleMode.Always && a.StartAt is DateTime os && ns <= os.AddSeconds(1));
+        }
         if (a.Mode != b.Mode) return true;
         if (a.Mode == ScheduleMode.Weekly) return !a.Cells.IsSubsetOf(b.Cells);
         return a.CalendarIds.Except(b.CalendarIds).Any();
@@ -107,6 +114,11 @@ public static class LockGuard
                 // Asking to unlock (null → a time) is how the delay lock works; moving an existing request earlier is not.
                 return a.UnlockRequestedAt != null && (b.UnlockRequestedAt == null || Earlier(b.UnlockRequestedAt, a.UnlockRequestedAt));
             case LockKind.Restart: return Earlier(b.LockedAt, a.LockedAt);
+            case LockKind.Math: return (int)b.Math < (int)a.Math || b.MathProblems < a.MathProblems;
+            case LockKind.OtherPassword: return b.PasswordHash != a.PasswordHash;
+            case LockKind.UsbKey: return b.UsbSerial != a.UsbSerial;
+            case LockKind.QrCode: return b.QrToken != a.QrToken;
+            case LockKind.Reason: return b.MinWords < a.MinWords;
             default: return false;
         }
     }
@@ -119,6 +131,12 @@ public static class LockGuard
         if (attempted == null) return r;
         foreach (var s in attempted.Sites.Where(s => !r.Sites.Contains(s, Ci))) r.Sites.Add(s);
         foreach (var a in attempted.Apps.Where(a => !r.Apps.Any(x => Ci.Equals(x.BundleId, a.BundleId)))) r.Apps.Add(a);
+        if (attempted.HideRecommendations != null)
+        {
+            r.HideRecommendations ??= new();
+            foreach (var x in attempted.HideRecommendations.Where(x => !r.HideRecommendations.Contains(x, Ci))) r.HideRecommendations.Add(x);
+        }
+        if (attempted.BlocksAllWeb && !r.BlocksAllWeb) r.BlockAllWeb = true;
         if (attempted.Keywords != null)
         {
             r.Keywords ??= new();

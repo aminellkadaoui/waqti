@@ -26,6 +26,14 @@ public sealed class BlockList
     [JsonPropertyName("blockAllWeb")] public bool? BlockAllWeb { get; set; }
     /// <summary>Words that block a page or a window whose title contains them (case-insensitive). Optional, same key as the Mac.</summary>
     public List<string>? Keywords { get; set; }
+    /// <summary>Pages allowed only when opened from outside their site, e.g. "youtube.com/watch" (browser extension; optional).</summary>
+    public List<string>? AllowFromOutside { get; set; }
+    /// <summary>Sites whose recommendations the extension hides, e.g. "youtube.com" (optional).</summary>
+    public List<string>? HideRecommendations { get; set; }
+    /// <summary>The Mac's SF Symbol for the list's template card (doc.text, film, magnifyingglass, book…; optional).</summary>
+    public string? Icon { get; set; }
+    /// <summary>Keys written by a newer app that this one doesn't know: kept as they are when saving.</summary>
+    [JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
 
     /// <summary>Same as BlockAllWeb (older name used by the screens).</summary>
     [JsonIgnore] public bool? BlockInternet { get => BlockAllWeb; set => BlockAllWeb = value; }
@@ -73,11 +81,13 @@ public sealed class BlockSchedule
     public List<WeeklySlot> Slots { get; set; } = new();
     /// <summary>Calendars whose events switch the block on. On Windows: ids of the iCal feeds you added.</summary>
     [JsonPropertyName("calendarIDs")] public List<string> CalendarIds { get; set; } = new();
+    /// <summary>«يبدأ بعد وقت معيّن»: with Always, the block waits until this time, then stays on (optional, Mac key).</summary>
+    public DateTime? StartAt { get; set; }
 
     [JsonIgnore]
     public string Label => Mode switch
     {
-        ScheduleMode.Always => L.T("دائم"),
+        ScheduleMode.Always => StartAt is DateTime sa && sa > DateTime.Now ? L.T("يبدأ %@", BlockStatusText.When(sa, DateTime.Now)) : L.T("دائم"),
         ScheduleMode.Weekly => Slots.Count == 0 ? L.T("جدول أسبوعي فارغ") : L.T("جدول أسبوعي"),
         _ => CalendarIds.Count == 0 ? L.T("من التقويم: لم تختر تقويمًا") : L.T("من التقويم"),
     };
@@ -194,7 +204,11 @@ public sealed class BreakRule
     };
 }
 
-public enum LockKind { None, Timer, RandomText, Range, Delay, Restart }
+/// <summary>The last six need an up-to-date app (docs/block-list-format.md); an app that doesn't know one treats the
+/// block as locked until the challenge is met.</summary>
+public enum LockKind { None, Timer, RandomText, Range, Delay, Restart, Math, OtherPassword, UsbKey, QrCode, Reason, Prayer }
+
+public enum MathLevel { Easy, Medium, Hard }
 
 public sealed class BlockLock
 {
@@ -209,6 +223,24 @@ public sealed class BlockLock
     /// <summary>Windows start-up when locked (restart lock; optional, same key as the Mac). Unlike the boot time,
     /// setting the clock does not change it.</summary>
     public string? LockedBoot { get; set; }
+    // Newer kinds: optional keys only, so older files still decode (same keys as the Mac).
+    public MathLevel? MathLevel { get; set; }
+    public int? MathCount { get; set; }
+    /// <summary>otherPassword: PBKDF2-SHA256 (hex). The password itself is never kept.</summary>
+    public string? PasswordHash { get; set; }
+    public string? PasswordSalt { get; set; }
+    public int? PasswordRounds { get; set; }
+    /// <summary>usbKey: the USB serial number of the phone or stick, and its name for the screen.</summary>
+    public string? UsbSerial { get; set; }
+    public string? UsbName { get; set; }
+    /// <summary>qrCode: random hex, printed as «waqti-unlock:&lt;token&gt;».</summary>
+    public string? QrToken { get; set; }
+    public int? ReasonWords { get; set; }
+    [JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+
+    [JsonIgnore] public MathLevel Math => MathLevel ?? Blocking.MathLevel.Medium;
+    [JsonIgnore] public int MathProblems => System.Math.Max(1, MathCount ?? 5);
+    [JsonIgnore] public int MinWords => System.Math.Max(1, ReasonWords ?? 20);
 
     [JsonIgnore]
     public string Label => Kind switch
@@ -218,27 +250,87 @@ public sealed class BlockLock
         LockKind.RandomText => L.T("نص عشوائي من %lld حرف", TextLength),
         LockKind.Range => L.T("التعديل فقط %@–%@", Hm(RangeStart), Hm(RangeEnd)),
         LockKind.Delay => L.T("مهلة %lld د", DelayMinutes),
-        _ => L.T("حتى إعادة التشغيل"),
+        LockKind.Restart => L.T("حتى إعادة التشغيل"),
+        LockKind.Math => L.T("%lld مسائل %@", MathProblems, MathTitle(Math)),
+        LockKind.OtherPassword => L.T("كلمة سرّ من شخص آخر"),
+        LockKind.UsbKey => L.T("مفتاح USB: %@", UsbName ?? "USB"),
+        LockKind.QrCode => L.T("رمز QR في غرفة أخرى"),
+        LockKind.Reason => L.T("اكتب السبب (%lld كلمة)", MinWords),
+        _ => L.T("حتى الصلاة القادمة"),
     };
+
+    public static string Title(LockKind k) => k switch
+    {
+        LockKind.None => L.T("بدون قفل"),
+        LockKind.Timer => L.T("مؤقت"),
+        LockKind.RandomText => L.T("نص عشوائي"),
+        LockKind.Range => L.T("فترة للتعديل"),
+        LockKind.Delay => L.T("مهلة"),
+        LockKind.Restart => L.T("حتى إعادة التشغيل"),
+        LockKind.Math => L.T("مسائل حسابية"),
+        LockKind.OtherPassword => L.T("كلمة سرّ من شخص آخر"),
+        LockKind.UsbKey => L.T("الجوال مفتاحًا (USB)"),
+        LockKind.QrCode => L.T("رمز QR في غرفة أخرى"),
+        LockKind.Reason => L.T("اكتب لماذا تريد فتحه"),
+        _ => L.T("حتى الصلاة القادمة"),
+    };
+
+    /// <summary>One plain sentence per lock, for its card.</summary>
+    public static string CardLine(LockKind k) => k switch
+    {
+        LockKind.None => L.T("تستطيع إيقافه أو تعديله متى شئت."),
+        LockKind.Timer => L.T("لا يُفتح قبل الوقت الذي تختاره، حتى لو غيّرت الساعة."),
+        LockKind.RandomText => L.T("تكتب نصًا عشوائيًا طويلًا بيدك، بلا نسخ ولصق."),
+        LockKind.Range => L.T("التعديل مسموح فقط في ساعات تختارها."),
+        LockKind.Delay => L.T("تطلب الفتح، فيُفتح بعد مدة تختارها."),
+        LockKind.Restart => L.T("لا يُفتح إلا بعد إعادة تشغيل الجهاز."),
+        LockKind.Math => L.T("تحل مسائل حسابية، وأي خطأ يعيدك إلى البداية."),
+        LockKind.OtherPassword => L.T("يكتب شخص آخر كلمة سرّ لا تعرفها، ويكتبها لك عند الفتح."),
+        LockKind.UsbKey => L.T("لا يُفتح إلا وجوالك أو فلاشتك موصولة بالكيبل."),
+        LockKind.QrCode => L.T("تمسح رمزًا ألصقته بعيدًا بتطبيق وقتي في الآيفون."),
+        LockKind.Reason => L.T("تكتب سبب الفتح، وتُحفظ أسبابك لتقرأها لاحقًا."),
+        _ => L.T("لا يُفتح حتى تسجّل أنك صلّيت الصلاة القادمة."),
+    };
+
+    /// <summary>Line icon (Sym.cs) for each lock card.</summary>
+    public static string Glyph(LockKind k) => k switch
+    {
+        LockKind.None => "lock.open", LockKind.Timer => "clock", LockKind.RandomText => "text", LockKind.Range => "calendar",
+        LockKind.Delay => "hourglass", LockKind.Restart => "power", LockKind.Math => "plusminus", LockKind.OtherPassword => "person2",
+        LockKind.UsbKey => "usb", LockKind.QrCode => "qrcode", LockKind.Reason => "pencil", _ => "moon",
+    };
+
+    public static string MathTitle(MathLevel m) => m switch
+    {
+        Blocking.MathLevel.Easy => L.T("سهلة"), Blocking.MathLevel.Medium => L.T("متوسطة"), _ => L.T("صعبة"),
+    };
+
+    /// <summary>The locks whose challenge a person types or plugs in to open (locked until met).</summary>
+    public static bool IsChallenge(LockKind k) => k is LockKind.Math or LockKind.OtherPassword or LockKind.UsbKey or LockKind.QrCode or LockKind.Reason;
 
     public static string Hm(int m) => $"{m / 60:00}:{m % 60:00}";
     /// <summary>"EEE HH:mm"</summary>
     public static string Short(DateTime d) => $"{L.Culture.DateTimeFormat.GetAbbreviatedDayName(d.DayOfWeek)} {Format.Clock(d)}";
 }
 
-public enum LockState { Free, NeedsText, Blocked }
+public enum LockState { Free, NeedsText, Blocked, NeedsChallenge }
 
 /// <summary>Can the user change or switch off this block right now?</summary>
-public readonly record struct LockCheck(LockState State, int TextLength = 0, string Reason = "")
+public readonly record struct LockCheck(LockState State, int TextLength = 0, string Reason = "", LockKind Challenge = LockKind.None)
 {
     public static readonly LockCheck Free = new(LockState.Free);
 
-    /// <summary>Without a time, uses the trusted clock (a clock change doesn't open a lock).</summary>
-    public static LockCheck Check(BlockLock l, DateTime? now = null, DateTime? bootTime = null)
+    /// <summary>Without a time, uses the trusted clock (a clock change doesn't open a lock). `prayerDone`: for the
+    /// prayer lock, the prayer after LockedAt is marked prayed (PrayerUnlock).</summary>
+    public static LockCheck Check(BlockLock l, DateTime? now = null, DateTime? bootTime = null, bool prayerDone = false)
     {
         var n = now ?? TrustedClock.Now;
         switch (l.Kind)
         {
+            case LockKind.Math or LockKind.OtherPassword or LockKind.UsbKey or LockKind.QrCode or LockKind.Reason:
+                return new LockCheck(LockState.NeedsChallenge, Reason: L.T("مقفل"), Challenge: l.Kind);
+            case LockKind.Prayer:
+                return prayerDone ? Free : new LockCheck(LockState.Blocked, Reason: L.T("يُفتح بعد أن تسجّل أنك صلّيت الصلاة القادمة."));
             case LockKind.None: return Free;
             case LockKind.Timer:
                 if (l.Until is not DateTime u || n >= u) return Free;
@@ -252,11 +344,14 @@ public readonly record struct LockCheck(LockState State, int TextLength = 0, str
                 if (l.UnlockRequestedAt is not DateTime r) return new LockCheck(LockState.Blocked, Reason: L.T("اطلب فتح القفل، وسيُفتح بعد %lld دقيقة.", l.DelayMinutes));
                 var ready = r.AddMinutes(l.DelayMinutes);
                 return n >= ready ? Free : new LockCheck(LockState.Blocked, Reason: L.T("يُفتح القفل %@.", BlockLock.Short(ready)));
-            default:
+            case LockKind.Restart:
                 if (!string.IsNullOrEmpty(l.LockedBoot) && BootSession() is { Length: > 0 } session)
                     return l.LockedBoot != session ? Free : new LockCheck(LockState.Blocked, Reason: L.T("لا يُفتح القفل إلا بعد إعادة تشغيل الجهاز."));
                 if (l.LockedAt is not DateTime at) return Free;
                 return (bootTime ?? BootTime()) > at ? Free : new LockCheck(LockState.Blocked, Reason: L.T("لا يُفتح القفل إلا بعد إعادة تشغيل الجهاز."));
+            default:
+                // A kind from a newer app: locked until its challenge is met, never open (docs/block-list-format.md).
+                return new LockCheck(LockState.Blocked, Reason: L.T("مقفل"));
         }
     }
 
