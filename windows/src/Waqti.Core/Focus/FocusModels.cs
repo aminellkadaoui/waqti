@@ -218,6 +218,15 @@ public static class PrayerPause
     public static int MinutesBefore(PrayerOccurrence o, DateTime start, int prepMinutes) =>
         Math.Max(1, (int)((PrepTime(o, prepMinutes) - start).TotalMinutes));
 
+    /// <summary>The prayer whose time it is now (from its get-ready time to the end of its on-time window).</summary>
+    public static PrayerOccurrence? Current(DateTime now, IEnumerable<PrayerOccurrence> occurrences, int graceMinutes, int prepMinutes)
+    {
+        PrayerOccurrence? hit = null;
+        foreach (var o in occurrences)
+            if (o.Prayer.IsPrayer() && PrepTime(o, prepMinutes) <= now && now < o.Date.AddMinutes(graceMinutes)) hit = o;
+        return hit;
+    }
+
     /// <summary>The prayer that should pause this running session now: its get-ready time came after the session
     /// started and before its planned end, it is still inside its window, and it hasn't paused this session yet.</summary>
     public static PrayerOccurrence? Due(FocusSession s, IEnumerable<PrayerOccurrence> occurrences, DateTime now, int graceMinutes, int prepMinutes)

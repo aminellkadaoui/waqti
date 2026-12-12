@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Waqti.Core;
 using Waqti.Core.Blocking;
 using Waqti.Core.Focus;
+using Waqti.Core.Prayer;
 using Waqti.Core.Tracking;
 
 namespace Waqti.App.Views;
@@ -24,8 +25,8 @@ public sealed class SessionsView : Screen
         string clock; string state;
         if (running != null)
         {
-            var left = Math.Max(0, (int)(running.PlannedEnd - now).TotalSeconds);
-            clock = $"{left / 60}:{left % 60:00}"; state = running.Title;
+            var left = Math.Max(0, (int)running.Remaining(now).TotalSeconds);
+            clock = $"{left / 60}:{left % 60:00}"; state = running.IsPaused ? L.T("متوقفة للصلاة") : running.Title;
         }
         else { clock = "50:00"; state = L.T("جاهز"); }
         var ring = new Panel
@@ -33,7 +34,7 @@ public sealed class SessionsView : Screen
             Width = 136, Height = 136, HorizontalAlignment = HorizontalAlignment.Center,
             Children =
             {
-                new Avalonia.Controls.Shapes.Ellipse { Stroke = running != null ? Ui.Green : Ui.FillStrong, StrokeThickness = 8 },
+                new Avalonia.Controls.Shapes.Ellipse { Stroke = running == null ? Ui.FillStrong : running.IsPaused ? Ui.Orange : Ui.Green, StrokeThickness = 8 },
                 Ui.V(0, Ui.T(clock, 32, FontWeight.Bold), Ui.Caption(state)),
             },
         };
@@ -48,9 +49,11 @@ public sealed class SessionsView : Screen
             startCol.Children.Add(field);
         }
         startCol.Children.Add(ring);
-        var go = running == null
+        Control go = running == null
             ? Ui.Btn(L.T("ابدأ الجلسة"), () => S.RequestStartSession(_title), prominent: true)
-            : Ui.Btn(L.T("إنهاء الجلسة"), () => { S.Focus.Finish(running.Id); Render(); });
+            : running.IsPaused
+                ? Ui.H(8, Ui.Btn(L.T("استئناف"), () => { S.Focus.Resume(running.Id); S.Nag.CloseResume(); Render(); }, prominent: true), Ui.Btn(L.T("إنهاء الجلسة"), () => { S.Focus.Finish(running.Id); S.Nag.CloseResume(); Render(); }))
+                : Ui.Btn(L.T("إنهاء الجلسة"), () => { S.Focus.Finish(running.Id); Render(); });
         go.HorizontalAlignment = HorizontalAlignment.Center;
         startCol.Children.Add(go);
         var startCard = Ui.Card(startCol, 16, 12);
@@ -83,7 +86,10 @@ public sealed class SessionsView : Screen
     protected override Control Build()
     {
         var running = S.Focus.Running;
-        var trailing = running != null
+        var trailing = running is { IsPaused: true }
+            ? new Control[] { Ui.T(L.T("متوقفة للصلاة: %@ · بقي %@", running.Title, Format.Duration(running.Remaining())), 13, FontWeight.Normal, Ui.Orange),
+                Ui.Btn(L.T("استئناف"), () => { S.Focus.Resume(running.Id); S.Nag.CloseResume(); Render(); }, prominent: true) }
+            : running != null
             ? new Control[] { Ui.T(L.T("جارية: %@ · تنتهي %@", running.Title, Format.Clock(running.PlannedEnd)), 13, FontWeight.Normal, Ui.Green), Ui.Btn(L.T("إنهاء الجلسة"), () => { S.Focus.Finish(running.Id); Render(); }) }
             : new Control[] { Ui.Btn(L.T("ابدأ جلسة"), () => S.RequestStartSession(_title), prominent: true) };
         var header = Ui.Bar(new Control[] { Ui.ScreenTitle(L.T("جلسات التركيز")) }, trailing);
@@ -112,7 +118,7 @@ public sealed class SessionsView : Screen
             int p = FocusRules.Report(s, S.Events(s.Start, s.End)).FocusPercent;
             Cell(Ui.T(s.Title), row, 0);
             Cell(Ui.T(Format.RelativeDay(s.Start, true)), row, 1);
-            Cell(Ui.T(Format.Duration((s.End - s.Start).TotalSeconds)), row, 2);
+            Cell(Ui.T(Format.Duration(s.ActiveTime().TotalSeconds)), row, 2);
             Cell(Ui.T($"{p}%", 13, FontWeight.Normal, p >= 70 ? Ui.Green : Ui.Orange), row, 3);
             Cell(Ui.T(s.Rating is int r ? Ui.Stars(r) : "—", 13, FontWeight.Normal, Ui.Yellow), row, 4);
             var session = s;
@@ -137,10 +143,14 @@ public sealed class StartSessionSheet : UserControl
     private readonly List<string> _sites = new();
     private List<ActivityRow> _recentApps = new(), _recentSites = new();
     private string _extra = "";
+    private Guid? _preset;
+    private bool _presetTouched;
+    private bool _endBeforePrayer;
 
     public StartSessionSheet(string title, Guid? taskId)
     {
         _title = title; _taskId = taskId;
+        _preset = S.Settings.RememberedPreset(title);
         var evs = S.Events(DateTime.Now.AddDays(-7), DateTime.Now);
         _recentApps = ActivitySummary.Applications(evs).Take(14).ToList();
         _recentSites = ActivitySummary.Websites(evs).Take(14).ToList();
@@ -155,9 +165,14 @@ public sealed class StartSessionSheet : UserControl
 
     private void Render()
     {
-        var titleBox = Ui.Field(_title, L.T("مثال: مذاكرة الفصل الثالث"), s => { _title = s; _start.IsEnabled = _title.Trim().Length > 0; });
+        var titleBox = Ui.Field(_title, L.T("مثال: مذاكرة الفصل الثالث"), s =>
+        {
+            _title = s; _start.IsEnabled = _title.Trim().Length > 0;
+            // The list used last for this title, unless one was picked by hand.
+            if (!_presetTouched) _preset = S.Settings.RememberedPreset(s);
+        });
         var mins = new[] { 25, 50, 90, 120, 180 };
-        var dur = Ui.Combo(mins.Select(m => L.T("%lld دقيقة", m)).ToList(), Array.IndexOf(mins, _minutes), i => _minutes = mins[i], 160);
+        var dur = Ui.Combo(mins.Select(m => L.T("%lld دقيقة", m)).ToList(), Array.IndexOf(mins, _minutes), i => { _minutes = mins[i]; Render(); }, 160);
         var kw = Ui.Field(_keywords, L.T("مثال: اسم المشروع، التقرير"), s => _keywords = s);
         _start = Ui.Btn(L.T("ابدأ الجلسة"), Start, prominent: true);
         _start.IsEnabled = _title.Trim().Length > 0;
@@ -191,6 +206,7 @@ public sealed class StartSessionSheet : UserControl
             Ui.Section(null,
                 Ui.FormRow(L.T("على ماذا ستعمل؟"), Sized(titleBox, 300)),
                 Ui.FormRow(L.T("المدة"), dur)),
+            PrayerWarning(DateTime.Now.AddMinutes(_minutes), _endBeforePrayer, v => { _endBeforePrayer = v; Render(); }),
             Ui.Section(L.T("ما المشروع؟"),
                 Ui.FormRow(L.T("كلمات المشروع"), Sized(kw, 300)),
                 Ui.Caption(L.T("اكتب كلمات تظهر في اسم الملف أو المجلد أو عنوان الصفحة. هكذا يُحسب وقتك في التطبيق على هذا المشروع فقط، لا على أي مشروع آخر."), wrap: true)),
@@ -200,12 +216,41 @@ public sealed class StartSessionSheet : UserControl
                 Ui.Caption(L.T("المواقع")), chipsSites,
                 Ui.H(8, add, Ui.Btn(L.T("إضافة"), AddSite, small: true)),
                 Ui.Caption(L.T("كل شيء آخر يُحسب تشتتًا. مثلًا: إن كنت تكتب تقريرًا وتحتاج Instagram للبحث، اختره هنا."), wrap: true)),
-            Ui.Check(L.T("احجب المشتتات طوال الجلسة (من قوائم الحظر، ما عدا ما اخترته كعمل)"), _block, v => _block = v),
+            Ui.Check(L.T("احجب المشتتات طوال الجلسة (من قوائم الحظر، ما عدا ما اخترته كعمل)"), _block, v => { _block = v; Render(); }),
+            _block ? Ui.FormRow(L.T("قائمة الحظر"), PresetPicker.Build(_preset, id => { _preset = id; _presetTouched = true; }, 240)) : null,
             Ui.Bar(new Control[] { Ui.Btn(L.T("إلغاء"), () => MainWindow.Current.ClosePopup()) }, new Control[] { _start }));
         Padding = new Thickness(20);
     }
 
     private Button _start = new();
+
+    /// <summary>«أنت في وقت صلاة…» / «ستقاطعها صلاة… بعد N د» with the two choices (the Mac's PrayerStartWarning).</summary>
+    public static Control? PrayerWarning(DateTime end, bool endBefore, Action<bool> pick)
+    {
+        var now = DateTime.Now;
+        var occs = S.Prayers.Occurrences();
+        int prep = S.Settings.PrayerPrepMinutes;
+        var inside = PrayerPause.Current(now, occs, S.Settings.PrayerGrace, prep);
+        if (inside is PrayerOccurrence io && S.PrayerLog.Manual.TryGetValue(io.Id, out var done) && done) inside = null;
+        var cross = PrayerPause.Crossing(now, end, occs, prep);
+        if (inside == null && cross == null) return null;
+        var v = Ui.V(6);
+        if (inside is PrayerOccurrence i)
+            v.Children.Add(Ui.H(6, Ui.Glyph("moon", 14, Ui.Orange), Ui.T(L.T("أنت في وقت صلاة %@ الآن", i.Prayer.LocalizedName()), 13, FontWeight.SemiBold, Ui.Orange)));
+        if (cross is PrayerOccurrence c)
+        {
+            int m = PrayerPause.MinutesBefore(c, now, prep);
+            v.Children.Add(Ui.H(6, Ui.Glyph("warning", 14, Ui.Orange), Ui.T(L.T("ستقاطعها صلاة %@ بعد %lld د", c.Prayer.LocalizedName(), m), 13, FontWeight.SemiBold, Ui.Orange)));
+            Control Choice(string text, bool on, bool value)
+            {
+                var dot = new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(on ? 4 : 1.5), BorderBrush = on ? Ui.Accent : Ui.Tertiary, Background = on ? Brushes.White : Brushes.Transparent };
+                return Ui.Plain(Ui.H(6, dot, Ui.T(text, 13, wrap: true)), () => pick(value));
+            }
+            v.Children.Add(Choice(L.T("ابدأ، وتتوقف الجلسة للصلاة ثم أكملها"), !endBefore, false));
+            v.Children.Add(Choice(L.T("اجعلها تنتهي قبل الصلاة (%lld د)", m), endBefore, true));
+        }
+        return new Border { Background = Ui.Tint(Ui.Orange, 0.10), BorderBrush = Ui.Tint(Ui.Orange, 0.35), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(10), Child = v };
+    }
 
     private static Control Sized(Control c, double w) { c.Width = w; return c; }
 
@@ -229,10 +274,19 @@ public sealed class StartSessionSheet : UserControl
     private void Start()
     {
         var kw = _keywords.Split(new[] { '،', ',' }, StringSplitOptions.RemoveEmptyEntries).Select(k => k.Trim()).Where(k => k.Length > 0).ToList();
+        var end = DateTime.Now.AddMinutes(_minutes);
+        // «اجعلها تنتهي قبل الصلاة»: the session ends at the get-ready time.
+        if (_endBeforePrayer && PrayerPause.Crossing(DateTime.Now, end, S.Prayers.Occurrences(), S.Settings.PrayerPrepMinutes) is PrayerOccurrence o)
+        {
+            var prep = PrayerPause.PrepTime(o, S.Settings.PrayerPrepMinutes);
+            end = prep > DateTime.Now.AddMinutes(1) ? prep : DateTime.Now.AddMinutes(1);
+        }
+        if (_block) S.Settings.RememberPreset(_preset, _title);
         S.Focus.Start(new FocusSession
         {
-            Title = _title.Trim(), TaskId = _taskId, Start = DateTime.Now, PlannedEnd = DateTime.Now.AddMinutes(_minutes),
+            Title = _title.Trim(), TaskId = _taskId, Start = DateTime.Now, PlannedEnd = end,
             WorkApps = _apps.ToList(), WorkSites = _sites.ToList(), Keywords = kw, ExcludedSites = new(), BlockDistractions = _block,
+            PresetId = _block ? _preset : null,
         });
         MainWindow.Current.ClosePopup();
         MainWindow.Current.Select(AppSection.Sessions, force: true);

@@ -310,10 +310,17 @@ public sealed class BlockEngine
 
     private (DateTime? until, bool reboot, bool locked) HoldOf(BlockList b, DateTime now)
     {
-        if (b.Lock.Kind == LockKind.None || LockCheck.Check(b.Lock, now).State == LockState.Free) return (null, false, false);
+        if (b.Lock.Kind == LockKind.None || LockStateOf(b).State == LockState.Free) return (null, false, false);
+        // Quick focus is held by the service only until the next get-ready time: it pauses for the prayer.
+        DateTime? until = b.Lock.Until;
+        if (BlockList.IsQuickFocus(b) && Prayers != null)
+        {
+            var nextPrep = Prayers().Select(o => o.Date.AddMinutes(-PrepMinutes)).Where(d => d > now).OrderBy(d => d).Select(d => (DateTime?)d).FirstOrDefault();
+            if (nextPrep is DateTime p && until is DateTime u && p < u) until = p;
+        }
         return b.Lock.Kind switch
         {
-            LockKind.Timer => (b.Lock.Until, false, false),
+            LockKind.Timer => (until, false, false),
             LockKind.Restart => (null, true, false),
             _ => (null, false, true),
         };
@@ -450,6 +457,23 @@ public sealed class BlockEngine
             }
         }
         if (any) { _settings.Save(); Save(); }
+    }
+
+    /// <summary>Minutes before the adhan for the get-ready time (quick focus pauses then). Set by the app.</summary>
+    public int PrepMinutes { get; set; } = 5;
+
+    /// <summary>At a prayer's get-ready time the quick focus stops (its timer was held only until then): switched off
+    /// without the lock check, the remaining time is kept by the app for «استئناف».</summary>
+    public void StopQuickFocusForPrayer()
+    {
+        var q = Blocks.FirstOrDefault(BlockList.IsQuickFocus);
+        if (q == null) return;
+        q.Enabled = false;
+        q.Lock = new BlockLock();
+        AppleJson.Save(Path.Combine(_folder, "blocks.json"), Blocks);
+        _saved = Blocks.Select(b => b.Clone()).ToList();
+        Changed?.Invoke();
+        Tick(TrustedClock.Now);
     }
 
     public void RequestDelayUnlock(Guid id) => Update(id, b => b.Lock.UnlockRequestedAt = TrustedClock.Now);

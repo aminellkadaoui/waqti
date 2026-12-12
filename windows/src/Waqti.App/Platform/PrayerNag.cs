@@ -71,7 +71,10 @@ public sealed class PrayerNag
         Render();
     }
 
-    private void Prayed() { Sounds.Stop(); Machine.Answer(true); Hide(); }
+    private void Prayed() { Sounds.Stop(); Machine.Answer(true); Hide(); Answered?.Invoke(); }
+
+    /// <summary>After «صلّيت» (or the prayer was counted another way): a paused session can offer «استئناف».</summary>
+    public event Action? Answered;
     private void Going() { Sounds.Stop(); Machine.Going(DateTime.Now); Hide(); }
     private void Toggle() { _collapsed = !_collapsed; Render(); }
 
@@ -83,13 +86,63 @@ public sealed class PrayerNag
         Notifier.Restack();
     }
 
+    /// <summary>«استئناف الجلسة»: after the prayer, continue the session (or quick focus) that stopped for it.</summary>
+    public sealed record ResumeOffer(string Title, string? Prayer, int MinutesLeft, Action Resume, Action End);
+    private ResumeOffer? _offer;
+
+    public void OfferResume(ResumeOffer offer)
+    {
+        _offer = offer;
+        if (Machine.Current == null) Render();
+    }
+
+    public void CloseResume()
+    {
+        if (_offer == null) return;
+        _offer = null;
+        if (Machine.Current == null) Hide();
+    }
+
+    public static Control ResumeCard(ResumeOffer offer, Action close)
+    {
+        var title = offer.Prayer != null ? L.T("تقبّل الله · الجلسة متوقفة لصلاة %@", offer.Prayer) : L.T("الجلسة متوقفة للصلاة");
+        var x = Ui.IconBtn("xmark", close, L.T("أبقِها متوقفة الآن"), 10);
+        var head = Ui.Bar(new Control[] { Ui.Glyph("pause", 30, Ui.Accent), Ui.V(3, Ui.T(title, 15, FontWeight.Bold), Ui.Caption($"«{offer.Title}»")) }, new Control[] { x });
+        var resume = Ui.Btn(L.T("استئناف الجلسة (بقي %lld د)", offer.MinutesLeft), offer.Resume, prominent: true);
+        var end = Ui.Btn(L.T("إنهاء الجلسة"), offer.End);
+        resume.HorizontalAlignment = HorizontalAlignment.Stretch; end.HorizontalAlignment = HorizontalAlignment.Stretch;
+        return new Border
+        {
+            Width = 440, Padding = new Thickness(16, 14), CornerRadius = new CornerRadius(16), Background = Ui.Surface,
+            BorderBrush = Ui.Line, BorderThickness = new Thickness(1), Margin = new Thickness(6),
+            Child = Ui.V(12, head, Ui.Row(8, resume, end)),
+        };
+    }
+
     private void Render()
     {
-        if (Machine.Current is not PrayerOccurrence o) return;
+        if (Machine.Current is not PrayerOccurrence o)
+        {
+            if (_offer == null) return;
+            ShowContent(ResumeCard(_offer, CloseResume));
+            return;
+        }
         _late.Clear();
         Control content = _collapsed
             ? Pill(o.Prayer.LocalizedName(), o.Date, Toggle, Hide, _late)
             : Card(o.Prayer.LocalizedName(), o.Date, Machine.Caught, Prayed, Going, Hide, Toggle, _late);
+        ShowContent(content);
+        UpdateLate();
+        if (_clock == null)
+        {
+            _clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            _clock.Tick += (_, _) => UpdateLate();
+            _clock.Start();
+        }
+    }
+
+    private void ShowContent(Control content)
+    {
         if (_win == null)
         {
             _win = new Window
@@ -108,13 +161,6 @@ public sealed class PrayerNag
         if (!_win.IsVisible) _win.Show();
         _win.Topmost = false; _win.Topmost = true;
         Place();
-        UpdateLate();
-        if (_clock == null)
-        {
-            _clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            _clock.Tick += (_, _) => UpdateLate();
-            _clock.Start();
-        }
     }
 
     private void UpdateLate()

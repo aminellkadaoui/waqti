@@ -77,6 +77,24 @@ public static class LockGuard
         return LockLoosened(old.Lock, next.Lock);
     }
 
+    /// <summary>Why saving `next` over a locked `old` would weaken it (empty = only stricter or equal), in the Mac's
+    /// words (Tightening.loosenings).</summary>
+    public static List<string> Loosenings(BlockList o, BlockList n)
+    {
+        var out_ = new List<string>();
+        bool Removed(IEnumerable<string> a, IEnumerable<string> b) => a.Except(b, Ci).Any();
+        if (Removed(o.Sites, n.Sites)) out_.Add(L.T("حذف مواقع من القائمة"));
+        if (o.BlocksAllWeb && !n.BlocksAllWeb) out_.Add(L.T("إيقاف حظر الإنترنت كله"));
+        if (Removed(o.Keywords ?? new(), n.Keywords ?? new())) out_.Add(L.T("حذف كلمات محظورة"));
+        if (Removed(n.Exceptions, o.Exceptions) || Removed(n.AllowFromOutside ?? new(), o.AllowFromOutside ?? new())) out_.Add(L.T("إضافة استثناءات"));
+        if (Removed(o.HideRecommendations ?? new(), n.HideRecommendations ?? new())) out_.Add(L.T("إظهار الاقتراحات من جديد"));
+        if (Removed(o.Apps.Select(a => a.BundleId), n.Apps.Select(a => a.BundleId))) out_.Add(L.T("حذف تطبيقات"));
+        if (ScheduleLoosened(o.Schedule, n.Schedule)) out_.Add(L.T("تقليل أوقات الجدول"));
+        if (BreakLoosened(o.BreakRule, n.BreakRule) || n.PrayerPauseMinutes > o.PrayerPauseMinutes) out_.Add(L.T("زيادة الاستراحة"));
+        if (LockLoosened(o.Lock, n.Lock)) out_.Add(L.T("تخفيف القفل"));
+        return out_;
+    }
+
     private static bool ScheduleLoosened(BlockSchedule a, BlockSchedule b)
     {
         if (b.Mode == ScheduleMode.Always)

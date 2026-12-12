@@ -38,6 +38,9 @@
     <EmbeddedResource Include="Assets\tray.png" LogicalName="Waqti.Assets.tray.png" />
     <EmbeddedResource Include="Assets\waqti-256.png" LogicalName="Waqti.Assets.waqti-256.png" />
     <EmbeddedResource Include="Assets\adhan.png" LogicalName="Waqti.Assets.adhan.png" />
+    <!-- The browser extension, written to the data folder at launch (Platform/BlockingPlatform.cs). -->
+    <EmbeddedResource Include="..\..\..\browser-extension\**\*" Exclude="..\..\..\browser-extension\test\**;..\..\..\browser-extension\README.md"
+                      LogicalName="Waqti.Ext/%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="Assets\notify-*.png" LogicalName="Waqti.Assets.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

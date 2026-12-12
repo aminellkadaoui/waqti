@@ -76,6 +76,7 @@ public sealed class AppState
         Focus = new FocusStore();
         Calendar = new CalendarStore(Settings);
         Nag = new PrayerNag(this);
+        Nag.Answered += () => Dispatcher.UIThread.Post(OfferResumeIfReady);
 
         Engine.Prayers = () => Prayers.Occurrences();
         Engine.PrayerMarks = () => PrayerLog.Manual;
@@ -108,6 +109,8 @@ public sealed class AppState
         _ = AutoRefreshPrayers();
         _ = Calendar.RefreshAsync().ContinueWith(_ => Dispatcher.UIThread.Post(() => Pulse?.Invoke()));
         AssistantHost.StartBridge();
+        ExtensionBridge.Start();
+        Waqti.Core.Assistant.WaqtToolbox.ExtensionConnected = () => ExtensionBridge.Installed(Settings);
     }
 
     public void RefreshServiceState()
@@ -137,6 +140,7 @@ public sealed class AppState
         // Focus session: pause at a prayer's get-ready time, review at the end, block distractions while it runs.
         Focus.PrepMinutes = Settings.PrayerPrepMinutes;
         Focus.GraceMinutes = Settings.PrayerGrace;
+        Engine.PrepMinutes = Settings.PrayerPrepMinutes;
         Engine.SessionBlock = Focus.Tick(Engine);
         if (Settings.FreezeUntil is DateTime fu && now >= fu) { Settings.FreezeUntil = null; Settings.Save(); }
         PrayerFreeze(now);
@@ -161,12 +165,89 @@ public sealed class AppState
         WarnIfServiceStopped();
         PrayerAlerts(now);
         Nag.Tick();
+        PauseQuickFocusForPrayer(now);
+        OfferResumeIfReady();
+        ExtensionBridge.Update(this);
         TrackingHost.Tick(this);
         TasksHost.Tick(now);
         if (_ticks % 450 == 0) { _ = Calendar.RefreshAsync(); }          // every 15 minutes
         if (_ticks % 5400 == 0) { _ = AutoRefreshPrayers(); }            // every 3 hours
         if (_ticks % 5 == 0) Task.Run(RefreshServiceState);
         Pulse?.Invoke();
+    }
+
+    // MARK: «الصلاة أولًا»: resume a session or quick focus after the prayer
+
+    private readonly HashSet<string> _offeredResume = new();
+
+    /// <summary>At a prayer's get-ready time a running quick focus stops and keeps the time it had left.</summary>
+    private void PauseQuickFocusForPrayer(DateTime now)
+    {
+        if (Snapshot.Running) return;
+        var q = Engine.Blocks.FirstOrDefault(BlockList.IsQuickFocus);
+        if (q == null || !q.Enabled || q.Lock.LockedAt is not DateTime started) return;
+        var key = q.Id.ToString("D").ToUpperInvariant();
+        if (!Settings.OffAt.TryGetValue(key, out var off) || off <= now) return;
+        var o = Prayers.Occurrences().Where(p => p.Prayer.IsPrayer()).Select(p => (PrayerOccurrence?)p).FirstOrDefault(p =>
+        {
+            var prep = Waqti.Core.Focus.PrayerPause.PrepTime(p!.Value, Settings.PrayerPrepMinutes);
+            return prep > started && prep < off && prep <= now && now < p.Value.Date.AddMinutes(Settings.PrayerGrace);
+        });
+        if (o is not PrayerOccurrence occ) return;
+        var prepAt = Waqti.Core.Focus.PrayerPause.PrepTime(occ, Settings.PrayerPrepMinutes);
+        var at = now < prepAt ? now : prepAt;
+        Settings.QuickFocusPause = new QuickPause { Remaining = (off - at).TotalSeconds, PrayerId = occ.Id, At = at };
+        Settings.OffAt.Remove(key);
+        Settings.Save();
+        Engine.StopQuickFocusForPrayer();
+        Notifier.Show(L.T("توقف الحظر السريع لصلاة %@", occ.Prayer.LocalizedName()),
+            L.T("بقي %@. استأنفه بعد الصلاة.", Format.Duration(off - at)), NotifyKind.Session);
+    }
+
+    /// <summary>«استئناف» after the prayer: quick focus again for the minutes it still had (same block list).</summary>
+    public void ResumeQuickFocus()
+    {
+        if (Settings.QuickFocusPause is not { } q) return;
+        Settings.QuickFocusPause = null;
+        Settings.Save();
+        Guid? preset = Guid.TryParse(Settings.QuickFocusPreset, out var g) ? g : null;
+        Engine.StartQuickFocus(Math.Max(1, (int)Math.Ceiling(q.Remaining / 60)), preset);
+    }
+
+    /// <summary>The prayer was confirmed, or its on-time window is over.</summary>
+    private bool PrayerReady(string? prayerId)
+    {
+        if (prayerId == null) return true;
+        var o = Prayers.Occurrences().Select(p => (PrayerOccurrence?)p).FirstOrDefault(p => p!.Value.Id == prayerId);
+        if (o is not PrayerOccurrence occ) return true;
+        if (PrayerLog.Manual.TryGetValue(prayerId, out var v) && v) return true;
+        return DateTime.Now >= occ.Date.AddMinutes(Settings.PrayerGrace);
+    }
+
+    /// <summary>After the prayer is confirmed (or its window is over), offer «استئناف الجلسة» in the prayer card.</summary>
+    public void OfferResumeIfReady()
+    {
+        if (Snapshot.Running) return;
+        string? Name(string? id) => Prayers.Occurrences().Select(p => (PrayerOccurrence?)p).FirstOrDefault(p => p!.Value.Id == id)?.Prayer.LocalizedName();
+        if (Focus.Running is { OpenPause: { } pause } s)
+        {
+            var key = pause.PrayerId ?? pause.Start.Ticks.ToString();
+            if (_offeredResume.Contains(key) || !PrayerReady(pause.PrayerId)) return;
+            _offeredResume.Add(key);
+            var id = s.Id;
+            Nag.OfferResume(new PrayerNag.ResumeOffer(s.Title, Name(pause.PrayerId), (int)Math.Ceiling(s.Remaining().TotalMinutes),
+                () => { Focus.Resume(id); Nag.CloseResume(); },
+                () => { Focus.Finish(id); Nag.CloseResume(); if (Avalonia.Application.Current is App a) a.ShowMain(); }));
+        }
+        else if (Focus.Running == null && Settings.QuickFocusPause is { } q)
+        {
+            var key = "quick|" + q.PrayerId;
+            if (_offeredResume.Contains(key) || !PrayerReady(q.PrayerId)) return;
+            _offeredResume.Add(key);
+            Nag.OfferResume(new PrayerNag.ResumeOffer(BlockList.QuickFocusName, Name(q.PrayerId), (int)Math.Ceiling(q.Remaining / 60),
+                () => { ResumeQuickFocus(); Nag.CloseResume(); },
+                () => { Settings.QuickFocusPause = null; Settings.Save(); Nag.CloseResume(); }));
+        }
     }
 
     // MARK: Prayer alerts (getting ready, then the adhan) and the prayer freeze
