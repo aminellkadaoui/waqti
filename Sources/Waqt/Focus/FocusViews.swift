@@ -367,7 +367,7 @@ extension SessionsView {
             ForEach(todaySessions.suffix(4)) { s in
                 HStack(spacing: 8) {
                     RoundedRectangle(cornerRadius: 1.5).fill(.purple).frame(width: 3, height: 18)
-                    Text(verbatim: "\(clockFormatter.string(from: s.start))–\(clockFormatter.string(from: s.end))").monospacedDigit()
+                    Text(verbatim: "\u{2066}\(clockFormatter.string(from: s.start))–\(clockFormatter.string(from: s.end))\u{2069}").monospacedDigit()
                     Spacer()
                     Text(s.title).foregroundStyle(.secondary).lineLimit(1)
                 }
