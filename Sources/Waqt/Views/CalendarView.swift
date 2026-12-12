@@ -25,6 +25,7 @@ struct CalendarView: View {
     @State private var showBlocks = true
     @State private var editing: EventDraft?
     @State private var revision = 0
+    @State private var showNewCalendar = false
 
     private var weekEnd: Date { Calendar.current.date(byAdding: .day, value: 7, to: weekStart)! }
 
@@ -67,6 +68,7 @@ struct CalendarView: View {
             Divider()
             calendarList.frame(width: 220)
         }
+        .popup(isPresented: $showNewCalendar) { NewCalendarSheet { revision += 1 } }
     }
 
     private var calendarList: some View {
@@ -82,6 +84,8 @@ struct CalendarView: View {
                     }
                     .toggleStyle(.checkbox)
                 }
+                Button { showNewCalendar = true } label: { Label("تقويم جديد…", systemImage: "plus") }
+                    .buttonStyle(.borderless).foregroundStyle(Color.accentColor)
             }
             Section("فوق التقويم") {
                 Toggle("مواقيت الصلاة", isOn: $showPrayers).toggleStyle(.checkbox)
@@ -495,5 +499,56 @@ struct ConnectCalendarView: View {
                 action().padding(.top, 4)
             }
         }
+    }
+}
+
+/// «تقويم جديد…»: creates a real calendar in one of the accounts on this Mac (iCloud, Google…).
+struct NewCalendarSheet: View {
+    var onDone: () -> Void
+    @Environment(CalendarSync.self) private var calendar
+    @Environment(\.closePopup) private var closePopup
+    @State private var name = ""
+    @State private var color = Color.blue
+    @State private var sourceID = ""
+    @State private var error: String?
+
+    private var sources: [EKSource] {
+        calendar.store.sources.filter { s in
+            s.sourceType != .birthdays && s.sourceType != .subscribed &&
+            !s.calendars(for: .event).isEmpty || s.sourceType == .local
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("تقويم جديد").font(.title2.weight(.semibold))
+            Form {
+                TextField("الاسم", text: $name, prompt: Text("مثال: الدراسة"))
+                ColorPicker("اللون", selection: $color, supportsOpacity: false)
+                Picker("الحساب", selection: $sourceID) {
+                    ForEach(sources, id: \.sourceIdentifier) { s in Text(s.title).tag(s.sourceIdentifier) }
+                }
+            }
+            .formStyle(.grouped)
+            if let error { Text(error).font(.caption).foregroundStyle(.red) }
+            HStack {
+                Button("إلغاء") { closePopup?() }.keyboardShortcut(.cancelAction)
+                Spacer()
+                Button("إنشاء") { create() }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || sourceID.isEmpty)
+            }
+        }
+        .padding(20).frame(width: 420)
+        .onAppear { sourceID = calendar.store.defaultCalendarForNewEvents?.source.sourceIdentifier ?? sources.first?.sourceIdentifier ?? "" }
+    }
+
+    private func create() {
+        guard let src = calendar.store.sources.first(where: { $0.sourceIdentifier == sourceID }) else { return }
+        let c = EKCalendar(for: .event, eventStore: calendar.store)
+        c.title = name.trimmingCharacters(in: .whitespaces)
+        c.cgColor = NSColor(color).cgColor
+        c.source = src
+        do { try calendar.store.saveCalendar(c, commit: true); onDone(); closePopup?() }
+        catch { self.error = String(localized: "تعذّر إنشاء التقويم في هذا الحساب. جرّب حسابًا آخر.") }
     }
 }

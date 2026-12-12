@@ -177,8 +177,7 @@ struct ActivitiesView: View {
         .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
     }
 
-    /// Productive = on-task time inside focus sessions / events with a work definition,
-    /// or, when the day has none, every app time that is not a distraction.
+    /// Productive = every app time that is not a distraction.
     /// Prayer = prayer entries added by hand + prayer breaks detected after the adhan.
     private func computeSummary() {
         let evs = visible
@@ -195,7 +194,8 @@ struct ActivitiesView: View {
             if isBad(e) {
                 s.distraction += e.duration
                 badByApp[e.bundleID, default: 0] += e.duration
-            } else if plans.isEmpty || inside(e, plans) {
+            } else {
+                // Any computer time that isn't a distraction counts as productive.
                 s.productive += e.duration
             }
         }
