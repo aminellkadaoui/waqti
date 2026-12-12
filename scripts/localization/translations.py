@@ -767,4 +767,5 @@ T = [
 ('وزارة الأوقاف الأردنية', 'Jordan Ministry of Awqaf', 'Ministère jordanien des Awqaf', 'Ministerio de Awqaf de Jordania'),
 ('وزارة الشؤون الدينية الإندونيسية (Kemenag)', 'Indonesian Ministry of Religious Affairs (Kemenag)', 'Ministère indonésien des Affaires religieuses (Kemenag)', 'Ministerio de Asuntos Religiosos de Indonesia (Kemenag)'),
 ("وزارة الأوقاف المغربية", "Moroccan Ministry of Habous", "Ministère marocain des Habous", "Ministerio de Habices de Marruecos"),
+('هذا وقت صلاة %@: لا حاجة لتحديد تطبيقات للعمل.', 'This is %@ prayer time: no work apps needed.', 'C’est l’heure de %@ : pas besoin d’apps de travail.', 'Es la hora de %@: no hacen falta apps de trabajo.'),
 ]

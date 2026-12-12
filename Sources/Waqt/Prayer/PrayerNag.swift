@@ -30,9 +30,10 @@ final class PrayerNag {
     }
 
     func start(_ occ: PrayerStore.Occurrence) {
-        guard current?.id != occ.id, log?.manual[occ.id] == nil else { return }
-        if prayedAlready(occ) { log?.set(occ, prayed: true); return }
-        let grace = TimeInterval((log?.graceMinutes ?? 60) * 60)
+        // Wait until the prayer log is connected (right after launch), so an already-prayed prayer never shows.
+        guard let log, current?.id != occ.id, log.manual[occ.id] == nil else { return }
+        if prayedAlready(occ) { log.set(occ, prayed: true); return }
+        let grace = TimeInterval(log.graceMinutes * 60)
         guard Date() < occ.date.addingTimeInterval(grace) else { return }
         if let cur = current, cur.date > occ.date { return }   // a newer prayer is already being reminded
         current = occ

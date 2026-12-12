@@ -252,7 +252,7 @@ struct WorkPicker: View {
     private func load() {
         let since = Calendar.current.date(byAdding: .day, value: -7, to: .now)!
         events = (try? tracker.db?.events(from: since, to: .now)) ?? []
-        recentApps = Array(ActivitySummary.applications(events).prefix(12))
+        recentApps = Array(ActivitySummary.userApplications(events).prefix(12))
     }
 
     private func resign() { NSApp.keyWindow?.makeFirstResponder(nil) }

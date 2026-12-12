@@ -92,3 +92,13 @@ func appColor(_ bundleID: String) -> Color {
     for b in bundleID.utf8 { h = (h &* 33) &+ UInt64(b) }
     return Color(hue: Double(h % 360) / 360, saturation: 0.55, brightness: 0.9)
 }
+
+/// System helpers and Waqti's own entries are not "apps you work with": keep them out of pickers.
+let notUserApps: Set<String> = ["waqt.manual", "app.waqt.mac", "com.apple.loginwindow", "com.apple.UserNotificationCenter",
+    "com.apple.universalAccessAuthWarn", "com.apple.SecurityAgent", "com.apple.coreservices.uiagent", "com.apple.dock",
+    "com.apple.notificationcenterui", "com.apple.controlcenter", "com.apple.Spotlight", "com.apple.WindowManager"]
+extension ActivitySummary {
+    static func userApplications(_ events: [ActivityEvent]) -> [ActivityRow] {
+        applications(events.filter { !notUserApps.contains($0.bundleID) && !$0.bundleID.hasPrefix("com.apple.loginwindow") })
+    }
+}

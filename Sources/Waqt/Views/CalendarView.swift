@@ -58,7 +58,7 @@ struct CalendarView: View {
                 WeekGridView(ghosts: blockGhosts, boxes: boxes, hourH: 34,
                              dayTitles: dayTitles, todayColumn: todayColumn,
                              dayPrayers: [],
-                             onBoxTap: { b in if let id = b.ref { open(id) } },
+                             onBoxTap: { b in if let id = b.ref, !id.hasPrefix("prayer:") { open(id) } },
                              onEmptyTap: { c in newEvent(at: date(for: c)) })
                     .padding(12)
                     .id(revision)
@@ -189,7 +189,7 @@ struct CalendarView: View {
             // The block covers the on-time window (the grace minutes after the adhan, 1 hour by default).
             let dur = o.prayer.isPrayer ? prayerLog.graceMinutes : prayers.settings.options(for: o.prayer).durationMinutes
             return WeekGridView.Box(weekday: cal.component(.weekday, from: o.date), start: max(0, m - BlockEngine.prepMinutes), end: min(1440, m + dur),
-                                    color: prayerColor(o), label: o.prayer.localizedName)
+                                    color: prayerColor(o), label: o.prayer.localizedName, ref: "prayer:" + o.id)
         }
     }
 
@@ -290,6 +290,16 @@ struct EventEditor: View {
     @State private var work = EventWork(key: "", scope: .sameTitle)
     @State private var keywords = ""
     @State private var recentApps: [ActivityRow] = []
+    @Environment(PrayerStore.self) private var prayerTimes
+    @Environment(PrayerLogStore.self) private var prayerLogForEditor
+    /// The event falls in a prayer's time (getting ready → end of its on-time window): don't ask for work apps.
+    private var duringPrayer: String? {
+        prayerTimes.occurrences().first { o in
+            o.prayer.isPrayer && draft.start < o.date.addingTimeInterval(TimeInterval(prayerLogForEditor.graceMinutes * 60))
+                && draft.end > o.date.addingTimeInterval(TimeInterval(-BlockEngine.prepMinutes * 60))
+                && draft.start >= o.date.addingTimeInterval(TimeInterval(-BlockEngine.prepMinutes * 60))
+        }?.prayer.localizedName
+    }
     @State private var recentSites: [ActivityRow] = []
     @State private var showUsed = true
     @State private var showPlan = true
@@ -320,12 +330,15 @@ struct EventEditor: View {
                         } else {
                             LabeledContent("على الجهاز", value: durationText(ActivitySummary.total(used)))
                             FlowLayout(spacing: 6) {
-                                ForEach(Array(ActivitySummary.applications(used).prefix(8))) { r in usedChip(AnyView(AppIcon(bundleID: r.bundleID ?? r.id, size: 14)), r.title, r.duration) }
+                                ForEach(Array(ActivitySummary.userApplications(used).prefix(8))) { r in usedChip(AnyView(AppIcon(bundleID: r.bundleID ?? r.id, size: 14)), r.title, r.duration) }
                                 ForEach(Array(ActivitySummary.websites(used).prefix(8))) { r in usedChip(AnyView(SiteIcon(domain: r.title, size: 14)), r.title, r.duration) }
                             }
                         }
                     } header: { foldHeader("ما الذي استخدمته في هذا الوقت؟", $showUsed) }
                 }
+                if let p = duringPrayer {
+                    Section { Label("هذا وقت صلاة \(p): لا حاجة لتحديد تطبيقات للعمل.", systemImage: "moon.stars").foregroundStyle(.secondary) }
+                } else {
                 Section {
                     if showPlan {
                     WorkPicker(apps: $work.workApps, sites: $work.workSites,
@@ -340,6 +353,7 @@ struct EventEditor: View {
                     }
                 } header: { foldHeader(draft.end < Date() ? "ما الذي خطّطت لاستخدامه في هذا الوقت؟" : "ما الذي ستستخدمه في هذا الوقت؟", $showPlan) } footer: {
                     Text("أثناء الحدث يقيس وقتي تركيزك على هذه التطبيقات والمواقع وكلمات المشروع، ويطلب منك تقييمًا قصيرًا في نهايته.").font(.caption)
+                }
                 }
             }
             .formStyle(.grouped)
@@ -360,7 +374,7 @@ struct EventEditor: View {
             calendar.loadCalendars()
             let since = Calendar.current.date(byAdding: .day, value: -7, to: .now)!
             let evs = (try? tracker.db?.events(from: since, to: .now)) ?? []
-            recentApps = Array(ActivitySummary.applications(evs).prefix(12))
+            recentApps = Array(ActivitySummary.userApplications(evs).prefix(12))
             recentSites = Array(ActivitySummary.websites(evs).prefix(10))
             if let id = draft.id, let e = calendar.store.event(withIdentifier: id), let r = eventWork.rule(for: e) {
                 work = r; keywords = r.keywords.joined(separator: "، ")
