@@ -27,12 +27,13 @@ struct HoverCard: View {
     }
 }
 
-/// A vertical guide line at the hovered x value, with its card on top.
+/// A vertical guide line at the hovered x value, with its card on top. The card always stays inside
+/// the plot area, so it never covers the chart title, legend or series chips above the chart.
 func hoverRule<V: Plottable>(_ x: V, _ card: HoverCard) -> some ChartContent {
     RuleMark(x: .value("x", x))
         .foregroundStyle(Color.secondary.opacity(0.35))
         .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-        .annotation(position: .top, spacing: 4, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) { card }
+        .annotation(position: .top, spacing: 4, overflowResolution: .init(x: .fit(to: .plot), y: .fit(to: .plot))) { card }
 }
 
 /// "1.5 س" style hours for cards.

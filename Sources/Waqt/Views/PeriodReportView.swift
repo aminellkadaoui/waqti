@@ -326,6 +326,12 @@ struct PeriodReportView: View {
                 Text("السهم يقارن هذه الفترة بالفترة السابقة. مرّر الفأرة على الرسم لترى القيم.").font(.caption).foregroundStyle(.secondary)
             }
         } label: { Text("الاتجاهات: هل تتحسن؟").font(.headline) }
+        // `--fake-hover` (hidden, with --snapshot): shows the hover cards so their placement can be checked.
+        .task(id: now.buckets.count) {
+            guard CommandLine.arguments.contains("--fake-hover"), now.buckets.count > 1 else { return }
+            let label = now.buckets[now.buckets.count - 2].label
+            hoverTrend = label; hoverHours = label
+        }
     }
 
     /// Hover-card title: the full day name for a week ("الاثنين 8"), the hour range for a day, else the bar label.
