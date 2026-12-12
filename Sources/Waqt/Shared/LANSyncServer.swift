@@ -65,6 +65,41 @@ final class KeychainSecretStore: LANSecretStore {
     }
 }
 
+/// The paired iPhones' secrets in a file only this user can read (Application Support/Waqt/lan-secrets.json, 0600).
+/// Not the Keychain: the app is ad-hoc signed, so macOS asked for the login password after every update.
+/// A secret still in the Keychain from older versions is moved here once, then removed from the Keychain.
+final class FileSecretStore: LANSecretStore {
+    private let url: URL
+    private var cache: [String: Data]
+    private let legacy = KeychainSecretStore()
+
+    init(folder: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Waqt")) {
+        url = folder.appendingPathComponent("lan-secrets.json")
+        let raw = (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
+        cache = raw.compactMapValues { Data(base64Encoded: $0) }
+    }
+
+    func secret(for id: String) -> Data? {
+        if let s = cache[id] { return s }
+        let migrated = UserDefaults.standard.bool(forKey: "lan.migrated.\(id)")
+        guard !migrated else { return nil }
+        UserDefaults.standard.set(true, forKey: "lan.migrated.\(id)")
+        guard let s = legacy.secret(for: id) else { return nil }
+        setSecret(s, for: id)
+        legacy.setSecret(nil, for: id)
+        return s
+    }
+
+    func setSecret(_ secret: Data?, for id: String) {
+        cache[id] = secret
+        UserDefaults.standard.set(true, forKey: "lan.migrated.\(id)")
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let data = (try? JSONEncoder().encode(cache.mapValues { $0.base64EncodedString() })) ?? Data()
+        FileManager.default.createFile(atPath: url.path, contents: data, attributes: [.posixPermissions: 0o600])
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+    }
+}
+
 private protocol KeychainAccessMaker { static func anyAppAccess(label: String) -> SecAccess? }
 private enum LegacyKeychain: KeychainAccessMaker {
     /// A nil trusted-application list = no confirmation prompt for this user's apps.
@@ -358,7 +393,7 @@ final class LANSyncServer {
         let d = UserDefaults.standard
         let id = d.string(forKey: "lan.macID") ?? { let n = UUID().uuidString; d.set(n, forKey: "lan.macID"); return n }()
         // A snapshot run (hidden second copy) never reads the keychain: a keychain prompt would block it.
-        let secrets: LANSecretStore = AppDelegate.snapshotRun ? MemorySecretStore() : KeychainSecretStore()
+        let secrets: LANSecretStore = AppDelegate.snapshotRun ? MemorySecretStore() : FileSecretStore()
         service = LANSyncService(macID: id, name: Self.computerName, secrets: secrets, defaults: d)
         service.hosts = { Self.localHosts() }
         devices = service.devices
