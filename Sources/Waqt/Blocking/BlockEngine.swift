@@ -107,7 +107,7 @@ final class BlockEngine {
 
     func inSchedule(_ b: BlockList, at now: Date) -> Bool {
         switch b.schedule.mode {
-        case .always: return true
+        case .always: return b.schedule.startAt.map { now >= $0 } ?? true
         case .weekly:
             let c = Calendar.current
             let w = c.component(.weekday, from: now), m = c.component(.hour, from: now) * 60 + c.component(.minute, from: now)
@@ -165,7 +165,7 @@ final class BlockEngine {
             case .calendar:
                 let next = liveCalendarEvents.filter { b.schedule.calendarIDs.contains($0.calendarID) && $0.start > now }.map(\.start).min()
                 return next.map { .startsAt($0) } ?? .waiting
-            case .always: return .waiting
+            case .always: return b.schedule.startAt.map { .startsAt($0) } ?? .waiting
             }
         }
         if b.prayerPauseMinutes > 0, let p = prayers?.occurrences().last(where: { $0.date <= now }) {
@@ -376,7 +376,46 @@ final class BlockEngine {
 
     // MARK: Editing with locks
 
-    func lockState(_ b: BlockList) -> LockCheck { b.enabled ? LockCheck.check(b.lock, now: trustedNow) : .free }
+    func lockState(_ b: BlockList) -> LockCheck {
+        guard b.enabled else { return .free }
+        return LockCheck.check(b.lock, now: trustedNow, prayerDone: b.lock.kind == .prayer && prayerUnlocked(b.lock))
+    }
+
+    // MARK: Newer locks
+
+    /// Blocks opened by a challenge (typed text, math, password, reason, USB key, QR from the iPhone): editable
+    /// for 15 minutes, in memory only.
+    private(set) var unlockedAt: [UUID: Date] = [:]
+    func isUnlocked(_ id: UUID) -> Bool { unlockedAt[id].map { Date().timeIntervalSince($0) < 15 * 60 } ?? false }
+    func grantUnlock(_ id: UUID) { unlockedAt[id] = Date() }
+    func revokeUnlock(_ id: UUID) { unlockedAt[id] = nil }
+
+    /// `POST /v1/unlock` from the paired iPhone: the token of a «رمز QR» lock.
+    func unlockWithQR(_ token: String) -> LANWire.UnlockResponse {
+        guard let b = blocks.first(where: { QRUnlock.matches($0.lock, token: token) }) else { return .init(result: "unknown") }
+        guard lockState(b) != .free else { return .init(result: "notLocked", block: b.name) }
+        grantUnlock(b.id)
+        Notifier.show(String(localized: "فُتح قفل «\(b.name)»"), String(localized: "مسحتَ الرمز من الآيفون. يمكنك تعديل الحظر أو إيقافه خلال 15 دقيقة."), kind: .blocked)
+        return .init(result: "unlocked", block: b.name)
+    }
+
+    @ObservationIgnored private var marksCache: (date: Date, marks: [String: Bool])?
+    /// The prayer after the lock started is marked prayed in prayer-log.json.
+    private func prayerUnlocked(_ lock: BlockLock) -> Bool {
+        let url = folder.appendingPathComponent("prayer-log.json")
+        let mod = (try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date) ?? .distantPast
+        if marksCache?.date != mod {
+            marksCache = (mod, (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode([String: Bool].self, from: $0) } ?? [:])
+        }
+        let occ = (prayers?.occurrences() ?? []).map { (id: $0.id, date: $0.date) }
+        return PrayerUnlock.satisfied(lockedAt: lock.lockedAt, occurrences: occ, marks: marksCache?.marks ?? [:])
+    }
+
+    /// The prayer a prayer lock waits for (for the card and the alert).
+    func prayerTarget(_ lock: BlockLock) -> PrayerStore.Occurrence? {
+        guard let at = lock.lockedAt else { return nil }
+        return prayers?.occurrences().first { $0.date > at }
+    }
 
     /// Quick focus: one block «تركيز سريع» with everything from the other blocks, locked with a timer.
     /// `preset`: one block list (its sites, page rules and apps); nil = everything from all lists.
@@ -432,6 +471,8 @@ final class BlockEngine {
         b.sites.append("tiktok.com")
         b.exceptions.append("instagram.com/natgeo")
         b.keywords = ["poker"]
+        b.icon = "doc.text"
+        b.lock.kind = .qrCode; b.lock.qrToken = QRUnlock.newToken()
         blocks.insert(b, at: 0)
         // Live statuses for the cards: locked until a time, a later weekly start, a Pomodoro.
         let now = Date(), c = Calendar.current
@@ -446,6 +487,7 @@ final class BlockEngine {
         var study = BlockList.new("المذاكرة")
         study.blockAllWeb = true; study.exceptions = ["wikipedia.org"]; study.enabled = true
         study.breakRule.kind = .pomodoro; study.breakRule.workMinutes = 5; study.breakRule.restMinutes = 55
+        study.lock.kind = .math; study.lock.mathLevel = .hard; study.lock.lockedAt = now
         blocks.append(contentsOf: [work, evening, study])
     }
 

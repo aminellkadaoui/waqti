@@ -164,6 +164,21 @@ final class LANSyncTests: XCTestCase {
         withExtendedLifetime(data) {}
     }
 
+    func testUnlockEndpoint() throws {
+        let data = MemoryData()
+        let (s, _, secret) = try pairedService(data)
+        var got: [String] = []
+        s.unlock = { token in got.append(token); return LANWire.UnlockResponse(result: token == "ab12" ? "unlocked" : "unknown", block: "X") }
+        let (status, out) = try call(s, secret, "POST", "/v1/unlock", try JSONEncoder().encode(LANWire.UnlockRequest(token: "ab12")))
+        XCTAssertEqual(status, 200)
+        XCTAssertEqual(try JSONDecoder().decode(LANWire.UnlockResponse.self, from: out), LANWire.UnlockResponse(result: "unlocked", block: "X"))
+        XCTAssertEqual(try call(s, secret, "POST", "/v1/unlock", Data("{}".utf8)).0, 400)
+        // Not paired: refused before it reaches the blocks.
+        XCTAssertEqual(try call(s, Data(repeating: 7, count: 32), "POST", "/v1/unlock", try JSONEncoder().encode(LANWire.UnlockRequest(token: "ab12"))).0, 401)
+        XCTAssertEqual(got, ["ab12"])
+        withExtendedLifetime(data) {}
+    }
+
     // MARK: Merge round-trip through the endpoints
 
     func testTasksMergeRoundTrip() throws {

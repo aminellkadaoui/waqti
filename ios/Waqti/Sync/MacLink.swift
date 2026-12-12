@@ -152,6 +152,32 @@ final class MacLink {
         }
     }
 
+    enum UnlockOutcome: Equatable { case unlocked(String), notLocked(String), unknown, notReachable, notPaired }
+
+    /// «افتح قفل الحظر»: sends the token of a scanned «رمز QR» lock to the paired Mac (`POST /v1/unlock`).
+    @MainActor
+    func unlock(token: String) async -> UnlockOutcome {
+        guard let id = macID, let secret = Keychain.secret(id) else { return .notPaired }
+        busy = true
+        defer { busy = false }
+        guard let e = await reach(id: id, secret: secret) else { unreachable = true; return .notReachable }
+        unreachable = false
+        do {
+            let body = try JSONEncoder().encode(LANWire.UnlockRequest(token: token))
+            let d = try await LANWire.call(e, secret: secret, deviceID: deviceID, method: "POST", path: "/v1/unlock", body: body)
+            let r = try JSONDecoder().decode(LANWire.UnlockResponse.self, from: d)
+            switch r.result {
+            case "unlocked": return .unlocked(r.block ?? "")
+            case "notLocked": return .notLocked(r.block ?? "")
+            default: return .unknown
+            }
+        } catch LANWire.Failure.unauthorized {
+            return .notPaired
+        } catch {
+            return .notReachable
+        }
+    }
+
     /// Imports the Mac's prayer months (the newest sheet wins day by day, as on the Mac).
     func importPrayerMonths(into prayers: PrayerStore) -> Int {
         guard let d = prayerMonths, let months = try? JSONDecoder().decode([PrayerMonth].self, from: d) else { return 0 }

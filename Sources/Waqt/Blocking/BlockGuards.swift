@@ -26,7 +26,11 @@ enum Tightening {
     }
 
     static func scheduleOK(_ o: BlockSchedule, _ n: BlockSchedule) -> Bool {
-        if n.mode == .always { return true }
+        if n.mode == .always {
+            // «يبدأ بعد وقت معيّن»: starting later than before is weaker.
+            guard let ns = n.startAt else { return true }
+            return o.mode == .always && (o.startAt.map { ns <= $0 } ?? false)
+        }
         switch o.mode {
         case .always: return false
         case .weekly: return n.mode == .weekly && o.cells.isSubset(of: n.cells)
@@ -52,7 +56,8 @@ enum Tightening {
         case .randomText: return n.textLength >= o.textLength
         case .delay: return n.delayMinutes >= o.delayMinutes
         case .range: return n.rangeStart == o.rangeStart && n.rangeEnd == o.rangeEnd
-        case .restart: return true
+        case .restart, .prayer: return true
+        case .math, .otherPassword, .usbKey, .qrCode, .reason: return newerLockOK(o, n)
         }
     }
 }

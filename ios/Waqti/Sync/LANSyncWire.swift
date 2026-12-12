@@ -199,6 +199,26 @@ enum LANWire {
         var late: [String]?
     }
 
+    /// «رمز QR في غرفة أخرى»: the token printed as a QR code, sent by the iPhone to `POST /v1/unlock`.
+    struct UnlockRequest: Codable, Equatable { var token: String }
+    /// `result`: "unlocked" (a locked block now opens, its name in `block`), "notLocked" (the code is right
+    /// but its block is not locked now) or "unknown" (no block has this code).
+    struct UnlockResponse: Codable, Equatable {
+        var result: String
+        var block: String?
+    }
+
+    static let unlockPrefix = "waqti-unlock:"
+    static func unlockQR(_ token: String) -> String { unlockPrefix + token }
+    /// The token in a scanned unlock QR code, nil for any other text.
+    static func parseUnlockQR(_ s: String) -> String? {
+        let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard t.hasPrefix(unlockPrefix) else { return nil }
+        let token = String(t.dropFirst(unlockPrefix.count)).lowercased()
+        guard (16...128).contains(token.count), token.allSatisfy({ $0.isHexDigit && $0.isASCII }) else { return nil }
+        return token
+    }
+
     // MARK: Minimal HTTP/1.1 (one request per connection)
 
     struct Message {

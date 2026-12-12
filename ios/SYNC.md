@@ -221,6 +221,7 @@ which the iPhone checks. HTTP/1.1, one request per connection.
 | `GET /v1/prayer-months` | → `[PrayerMonth]` (copy of `prayer-months.json`) |
 | `GET /v1/summary` | → `summary.json` content (today's tracked time) |
 | `DELETE /v1/pair` | the iPhone unpairs itself |
+| `POST /v1/unlock` | `{token}` (from a scanned `waqti-unlock:<hex token>` QR code, «افتح قفل الحظر») → `{result, block}`: `unlocked` (the block whose «رمز QR في غرفة أخرى» lock has this token opens for 15 minutes on the Mac), `notLocked`, or `unknown` |
 
 ### Merge
 

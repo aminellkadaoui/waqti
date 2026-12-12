@@ -12,6 +12,7 @@ struct MacView: View {
     @State private var picking = false
     @State private var pairing = false
     @State private var message: String?
+    @State private var unlocking = false
 
     var body: some View {
         NavigationStack {
@@ -35,6 +36,9 @@ struct MacView: View {
                     Task { await runSync() }
                 }
                 .ignoresSafeArea()
+            }
+            .sheet(isPresented: $unlocking) {
+                UnlockScanView().environment(\.layoutDirection, AppLanguage.direction)
             }
             .sheet(isPresented: $pairing) {
                 PairView { Task { await runSync() } }
@@ -90,6 +94,11 @@ struct MacView: View {
                     ForEach(s.sites.prefix(8)) { w in bar(w.domain, w.seconds, s.total, appColor(w.domain)) }
                 }
             }
+        }
+        if sync.link.isPaired {
+            Section {
+                Button { unlocking = true } label: { Label("افتح قفل الحظر", systemImage: "qrcode.viewfinder") }
+            } footer: { Text("امسح رمز QR الذي ألصقته بعيدًا، فيُفتح قفل الحظر على الماك.") }
         }
         if sync.link.isPaired { wifiSection } else {
             Section {

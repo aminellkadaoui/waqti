@@ -134,6 +134,10 @@ final class LANSyncService {
     private var failedAttempts = 0
     private let replay = LANWire.ReplayGuard()
     var onChange: (() -> Void)?
+    /// `POST /v1/unlock` («رمز QR في غرفة أخرى»): opens the block whose QR token the iPhone scanned.
+    var unlock: (String) -> LANWire.UnlockResponse = { token in
+        BlockEngine.current?.unlockWithQR(token) ?? LANWire.UnlockResponse(result: "unknown")
+    }
 
     init(macID: String, name: String, secrets: LANSecretStore, defaults: UserDefaults) {
         self.macID = macID; self.name = name; self.secrets = secrets; self.defaults = defaults
@@ -201,6 +205,9 @@ final class LANSyncService {
         case ("PUT", "/v1/tasks"):
             guard let env = try? dec.decode(LANWire.Envelope<TaskStore.File>.self, from: body) else { return (400, Data()) }
             return ok(mergeTasks(env, device: device, data))
+        case ("POST", "/v1/unlock"):
+            guard let r = try? dec.decode(LANWire.UnlockRequest.self, from: body) else { return (400, Data()) }
+            return ok(unlock(r.token))
         case ("GET", "/v1/sessions"):
             return ok(LANWire.Envelope(data: data.sessions, changedAt: data.sessionsChangedAt, deleted: Array(data.sessionsDeleted)))
         case ("PUT", "/v1/sessions"):

@@ -357,3 +357,160 @@ enum BlockListExport {
         try? BlockListFile.export(b).write(to: url, options: .atomic)
     }
 }
+
+// MARK: - Templates
+
+/// Ready-made lists («السكربتات», «المونتاج», «البحث», «الدراسة»). Using one adds it as a normal list.
+enum BlockTemplates {
+    struct Template: Identifiable {
+        var id: String { name }
+        var name: String
+        var icon: String
+        var list: BlockList
+    }
+
+    private static let chat = [BlockedApp(bundleID: "net.whatsapp.WhatsApp", name: "WhatsApp"),
+                               BlockedApp(bundleID: "ru.keepcoder.Telegram", name: "Telegram"),
+                               BlockedApp(bundleID: "com.hnc.Discord", name: "Discord")]
+
+    private static func pageRules(_ b: inout BlockList) {
+        for site in SiteRuleChips.all { for c in SiteRuleChips.defaults(site) { b.set(c, on: true) } }
+    }
+
+    static var all: [Template] {
+        func make(_ name: String, _ icon: String, _ edit: (inout BlockList) -> Void) -> Template {
+            var b = BlockList.new(name); b.icon = icon; edit(&b)
+            return Template(name: name, icon: icon, list: b)
+        }
+        let social = ["tiktok.com", "x.com", "facebook.com", "snapchat.com", "reddit.com", "threads.net"]
+        return [
+            make(String(localized: "السكربتات"), "doc.text") { b in
+                pageRules(&b); b.sites += social
+            },
+            make(String(localized: "المونتاج"), "film") { b in
+                pageRules(&b); b.sites += social + ["netflix.com", "twitch.tv"]; b.apps = chat
+            },
+            make(String(localized: "البحث"), "magnifyingglass") { b in
+                pageRules(&b); b.sites += social + ["netflix.com", "twitch.tv", "amazon.com", "aliexpress.com"]
+            },
+            make(String(localized: "الدراسة"), "book") { b in
+                b.blockAllWeb = true
+                b.exceptions = ["wikipedia.org", "khanacademy.org", "docs.google.com", "drive.google.com", "scholar.google.com", "translate.google.com"]
+                b.apps = chat + [BlockedApp(bundleID: "com.valvesoftware.steam", name: "Steam")]
+            },
+        ]
+    }
+}
+
+/// «القوالب»: every list as a card (icon, what it blocks at a glance, «ابدأ 50 د», «تعديل», «نسخة»),
+/// then the ready-made templates not added yet, and making a list with AI.
+struct TemplatesPane: View {
+    @Environment(BlockEngine.self) private var engine
+    var onEdit: (UUID) -> Void
+    var onWizard: () -> Void
+    var onMessage: (String) -> Void
+
+    private let columns = [GridItem(.adaptive(minimum: 300), spacing: 12, alignment: .top)]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("اختر قائمة وابدأ التركيز بضغطة، أو اخترها عند بدء جلسة تركيز. القالب قائمة حظر عادية: عدّلها كما تشاء.")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 10)
+                    Button { onWizard() } label: { Label("أنشئ قائمة بمساعدة الذكاء الاصطناعي", systemImage: "sparkles") }
+                        .fixedSize()
+                }
+                if !engine.presets.isEmpty {
+                    Text("قوائمك").font(.headline)
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
+                        ForEach(engine.presets) { b in card(b, template: nil) }
+                    }
+                }
+                let ready = BlockTemplates.all.filter { t in !engine.presets.contains { $0.name == t.name } }
+                if !ready.isEmpty {
+                    Text("قوالب جاهزة").font(.headline).padding(.top, 4)
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
+                        ForEach(ready) { t in card(t.list, template: t) }
+                    }
+                }
+            }
+            .padding(16)
+        }
+        .defaultScrollAnchor(.top)
+    }
+
+    private func card(_ b: BlockList, template: BlockTemplates.Template?) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Image(systemName: b.icon ?? "hand.raised").font(.title3).foregroundStyle(Color.accentColor)
+                    .frame(width: 36, height: 36).background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: b.name).font(.headline).lineLimit(1)
+                    Text(verbatim: BlockSummary.what(b)).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                if template != nil {
+                    Text("جاهز").font(.caption).padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(.quaternary.opacity(0.6), in: Capsule())
+                }
+            }
+            FlowLayout(spacing: 5) {
+                ForEach(glance(b), id: \.self) { g in
+                    Text(verbatim: g).font(.caption).lineLimit(1)
+                        .padding(.horizontal, 7).padding(.vertical, 2)
+                        .background(.quaternary.opacity(0.6), in: Capsule())
+                        .environment(\.layoutDirection, .leftToRight)
+                }
+            }
+            HStack(spacing: 8) {
+                Button { start(b, template) } label: { Label("ابدأ 50 د", systemImage: "play.fill") }
+                    .buttonStyle(.borderedProminent)
+                Button("تعديل") { onEdit(add(b, template)) }
+                Button("نسخة") { copy(b) }
+                Spacer(minLength: 0)
+            }
+            .controlSize(.small)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    /// What the list blocks, at a glance: up to 5 items, then «+N».
+    private func glance(_ b: BlockList) -> [String] {
+        var items: [String] = []
+        if b.blockAllWeb ?? false { items.append(String(localized: "الإنترنت كله")) }
+        items += b.sites.map { $0.hasSuffix("/$") ? String($0.dropLast(2)) : $0 }
+        items += b.apps.map(\.name)
+        if !b.exceptions.isEmpty { items.append(String(localized: "\(b.exceptions.count) مسموح")) }
+        let shown = Array(items.prefix(5))
+        // U+2066…U+2069 keep «+N» in this order in right-to-left text.
+        return items.count > 5 ? shown + ["\u{2066}+\(items.count - 5)\u{2069}"] : shown
+    }
+
+    /// A template becomes a real list the first time it is used.
+    private func add(_ b: BlockList, _ t: BlockTemplates.Template?) -> UUID {
+        guard t != nil else { return b.id }
+        if let same = engine.presets.first(where: { $0.name == b.name }) { return same.id }
+        var n = b; n.id = UUID()
+        engine.blocks.append(n)
+        return n.id
+    }
+
+    private func start(_ b: BlockList, _ t: BlockTemplates.Template?) {
+        let id = add(b, t)
+        engine.startQuickFocus(minutes: 50, preset: id)
+        onMessage(String(localized: "بدأ تركيز 50 دقيقة بقائمة «\(b.name)»."))
+    }
+
+    private func copy(_ b: BlockList) {
+        var c = b; c.id = UUID(); c.enabled = false; c.lock = BlockLock()
+        var name = b.name + String(localized: " (نسخة)"), n = 2
+        while engine.blocks.contains(where: { $0.name == name }) { name = b.name + String(localized: " (نسخة \(n))"); n += 1 }
+        c.name = name
+        engine.blocks.append(c)
+        onEdit(c.id)
+    }
+}

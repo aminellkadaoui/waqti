@@ -1,4 +1,4 @@
 "CFBundleDisplayName" = "Waqti";
 "NSCalendarsFullAccessUsageDescription" = "Waqti lee tus calendarios en este dispositivo para mostrar tu día y tu semana, y añade o edita eventos cuando se lo pides.";
-"NSCameraUsageDescription" = "Waqti usa la cámara solo para escanear el código de vinculación que muestra el Mac.";
+"NSCameraUsageDescription" = "Waqti usa la cámara solo para escanear el código de vinculación que muestra el Mac y los códigos de desbloqueo de bloqueos.";
 "NSLocalNetworkUsageDescription" = "Waqti busca Waqti en tu Mac en tu red local para sincronizar tus tareas y sesiones directamente, sin internet.";

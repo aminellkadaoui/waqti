@@ -26,3 +26,24 @@ Used by «أنشئ قائمة بمساعدة الذكاء الاصطناعي» (
 - `*.site.com` is read as `site.com` (a site always includes its subdomains).
 - `apps`: `bundle_id` is optional; without it the app is looked up by name in `/Applications`, `/System/Applications`, `~/Applications`. Apps not found are listed and skipped.
 - Uploading a list whose name already exists updates its sites, rules and apps and keeps its schedule, break and lock.
+
+## Locks and schedule in `blocks.json` (for the Windows app)
+
+The `.json` list file above never carries a lock. The app's own `blocks.json` (`[BlockList]`) does, in `lock` and `schedule`. Newer keys are all **optional**; an app that doesn't know them keeps working with the old ones.
+
+`schedule.startAt` (optional, seconds since 2001 as `JSONEncoder` writes `Date`): «يبدأ بعد وقت معيّن». With `mode: "always"`, the block waits until this time, then stays on. Older apps start the block at once (stricter).
+
+`lock.kind` may now also be one of these six values. An app that doesn't support one must treat the block as **locked until the challenge is met** (like `randomText`), never as unlocked:
+
+| `kind` | Optional keys | Opens when |
+|---|---|---|
+| `math` | `mathLevel` (`easy` / `medium` / `hard`, default `medium`), `mathCount` (default 5) | the user solves `mathCount` problems in a row; any mistake starts again with new problems; no paste. Easy: `a ± b`, 2-digit. Medium: `a × b` (12–99) or `a ± b` 3-digit. Hard: `(a × b) ± c` or `a ÷ b` with a whole result |
+| `otherPassword` | `passwordHash` (hex), `passwordSalt` (hex, 16 bytes), `passwordRounds` (150000) | someone types the password set by another person: PBKDF2-HMAC-SHA256 of the NFC-normalized UTF-8 password, 32 bytes, compared in constant time. The password itself is never stored |
+| `usbKey` | `usbSerial`, `usbName` | the USB device with that serial number (the user's phone or any USB stick) is connected (Mac: IOKit `USB Serial Number`) |
+| `qrCode` | `qrToken` (32 hex characters) | the paired iPhone scans the printed QR code `waqti-unlock:<qrToken>` and sends `POST /v1/unlock` (`ios/SYNC.md`); the block opens for 15 minutes |
+| `reason` | `reasonWords` (default 20) | the user types a reason of at least `reasonWords` words (2+ letters each), no paste; each reason is appended to `unlock-reasons.json` (`[{id, date, block, text}]`), shown as «أسبابك السابقة» |
+| `prayer` | — | the first prayer (not sunrise) after `lockedAt` is marked prayed (`true`) in `prayer-log.json` |
+
+`icon` (optional) on a list: the SF Symbol of its template card (`doc.text`, `film`, `magnifyingglass`, `book`…); other platforms may ignore it.
+
+A locked block may only get stricter (`Tightening`): a harder math level or more problems, more words, the same password / USB serial / QR token, and an earlier (never later) `startAt`.

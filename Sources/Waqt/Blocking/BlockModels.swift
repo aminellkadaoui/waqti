@@ -24,6 +24,8 @@ struct BlockList: Codable, Identifiable, Hashable {
     var lock = BlockLock()
     /// Minutes the block pauses at each adhan (0 = keeps blocking).
     var prayerPauseMinutes = 0
+    /// SF Symbol shown on the list's template card (optional: older files and other apps ignore it).
+    var icon: String? = nil
 
     static func new(_ name: String) -> BlockList { BlockList(name: name) }
 
@@ -55,10 +57,12 @@ struct BlockSchedule: Codable, Hashable {
     var slots: [WeeklySlot] = []
     /// EventKit calendar identifiers: the block is on while an event of these calendars is happening.
     var calendarIDs: [String] = []
+    /// «يبدأ بعد وقت معيّن»: with `always`, the block waits until this time (optional; older apps start at once).
+    var startAt: Date? = nil
 
     var label: String {
         switch mode {
-        case .always: String(localized: "دائم")
+        case .always: startAt.map { $0 > Date() ? String(localized: "يبدأ \(BlockStatus.when($0, now: Date()))") : String(localized: "دائم") } ?? String(localized: "دائم")
         case .weekly: slots.isEmpty ? String(localized: "جدول أسبوعي فارغ") : String(localized: "جدول أسبوعي")
         case .calendar: calendarIDs.isEmpty ? String(localized: "من التقويم: لم تختر تقويمًا") : String(localized: "من التقويم")
         }
@@ -104,7 +108,8 @@ struct BreakRule: Codable, Hashable {
 }
 
 struct BlockLock: Codable, Hashable {
-    enum Kind: String, Codable, CaseIterable { case none, timer, randomText, range, delay, restart }
+    /// The last six (math…prayer) need an up-to-date app: older apps can't read them (docs/block-list-format.md).
+    enum Kind: String, Codable, CaseIterable { case none, timer, randomText, range, delay, restart, math, otherPassword, usbKey, qrCode, reason, prayer }
     var kind: Kind = .none
     var until: Date? = nil              // timer
     var textLength = 100                // randomText
@@ -115,6 +120,20 @@ struct BlockLock: Codable, Hashable {
     var lockedAt: Date? = nil           // restart (and all)
     /// Boot session when locked (restart lock; optional). Unlike the boot time, setting the clock does not change it.
     var lockedBoot: String? = nil
+    // New kinds: optional fields only, so older files still decode.
+    var mathLevel: MathLevel? = nil     // math (default medium)
+    var mathCount: Int? = nil           // math (default 5)
+    var passwordHash: String? = nil     // otherPassword: PBKDF2-SHA256, hex. The password itself is never kept.
+    var passwordSalt: String? = nil     // otherPassword: hex
+    var passwordRounds: Int? = nil      // otherPassword
+    var usbSerial: String? = nil        // usbKey: the USB serial number of the phone or stick
+    var usbName: String? = nil          // usbKey: its name, for the screen
+    var qrToken: String? = nil          // qrCode: random hex, printed as «waqti-unlock:<token>»
+    var reasonWords: Int? = nil         // reason (default 20)
+
+    var math: MathLevel { mathLevel ?? .medium }
+    var mathProblems: Int { max(1, mathCount ?? 5) }
+    var minWords: Int { max(1, reasonWords ?? 20) }
 
     var label: String {
         switch kind {
@@ -124,6 +143,64 @@ struct BlockLock: Codable, Hashable {
         case .range: String(localized: "التعديل فقط \(Self.hm(rangeStart))–\(Self.hm(rangeEnd))")
         case .delay: String(localized: "مهلة \(delayMinutes) د")
         case .restart: String(localized: "حتى إعادة التشغيل")
+        case .math: String(localized: "\(mathProblems) مسائل \(math.title)")
+        case .otherPassword: String(localized: "كلمة سرّ من شخص آخر")
+        case .usbKey: String(localized: "مفتاح USB: \(usbName ?? "USB")")
+        case .qrCode: String(localized: "رمز QR في غرفة أخرى")
+        case .reason: String(localized: "اكتب السبب (\(minWords) كلمة)")
+        case .prayer: String(localized: "حتى الصلاة القادمة")
+        }
+    }
+
+    static func title(_ k: Kind) -> String {
+        switch k {
+        case .none: String(localized: "بدون قفل")
+        case .timer: String(localized: "مؤقت")
+        case .randomText: String(localized: "نص عشوائي")
+        case .range: String(localized: "فترة للتعديل")
+        case .delay: String(localized: "مهلة")
+        case .restart: String(localized: "حتى إعادة التشغيل")
+        case .math: String(localized: "مسائل حسابية")
+        case .otherPassword: String(localized: "كلمة سرّ من شخص آخر")
+        case .usbKey: String(localized: "الجوال مفتاحًا (USB)")
+        case .qrCode: String(localized: "رمز QR في غرفة أخرى")
+        case .reason: String(localized: "اكتب لماذا تريد فتحه")
+        case .prayer: String(localized: "حتى الصلاة القادمة")
+        }
+    }
+
+    static func symbol(_ k: Kind) -> String {
+        switch k {
+        case .none: "lock.open"
+        case .timer: "timer"
+        case .randomText: "character.cursor.ibeam"
+        case .range: "clock.badge.checkmark"
+        case .delay: "hourglass"
+        case .restart: "arrow.clockwise.circle"
+        case .math: "plus.forwardslash.minus"
+        case .otherPassword: "person.2"
+        case .usbKey: "cable.connector"
+        case .qrCode: "qrcode"
+        case .reason: "pencil.line"
+        case .prayer: "moon.stars"
+        }
+    }
+
+    /// One plain sentence per lock, for its card.
+    static func cardLine(_ k: Kind) -> String {
+        switch k {
+        case .none: String(localized: "تستطيع إيقافه أو تعديله متى شئت.")
+        case .timer: String(localized: "لا يُفتح قبل الوقت الذي تختاره، حتى لو غيّرت الساعة.")
+        case .randomText: String(localized: "تكتب نصًا عشوائيًا طويلًا بيدك، بلا نسخ ولصق.")
+        case .range: String(localized: "التعديل مسموح فقط في ساعات تختارها.")
+        case .delay: String(localized: "تطلب الفتح، فيُفتح بعد مدة تختارها.")
+        case .restart: String(localized: "لا يُفتح إلا بعد إعادة تشغيل الجهاز.")
+        case .math: String(localized: "تحل مسائل حسابية، وأي خطأ يعيدك إلى البداية.")
+        case .otherPassword: String(localized: "يكتب شخص آخر كلمة سرّ لا تعرفها، ويكتبها لك عند الفتح.")
+        case .usbKey: String(localized: "لا يُفتح إلا وجوالك أو فلاشتك موصولة بالكيبل.")
+        case .qrCode: String(localized: "تمسح رمزًا ألصقته بعيدًا بتطبيق وقتي في الآيفون.")
+        case .reason: String(localized: "تكتب سبب الفتح، وتُحفظ أسبابك لتقرأها لاحقًا.")
+        case .prayer: String(localized: "لا يُفتح حتى تسجّل أنك صلّيت الصلاة القادمة.")
         }
     }
 
@@ -136,6 +213,7 @@ struct BlockLock: Codable, Hashable {
         case .range: String(localized: "التعديل مسموح فقط في ساعات تختارها، مثل المساء. خارجها لا يمكنك إيقافه.")
         case .delay: String(localized: "تضغط «اطلب فتح القفل»، فيُفتح بعد المدة التي تختارها. يفيد عندما تكون الرغبة مؤقتة.")
         case .restart: String(localized: "لا يُفتح إلا بعد إعادة تشغيل الجهاز. إعادة التشغيل مزعجة بما يكفي لتمنعك من الاستسلام.")
+        case .math, .otherPassword, .usbKey, .qrCode, .reason, .prayer: cardLine(k)
         }
     }
 
@@ -147,11 +225,17 @@ struct BlockLock: Codable, Hashable {
 enum LockCheck: Equatable {
     case free
     case needsText(Int)             // type N random characters first
+    /// math, otherPassword, reason, usbKey, qrCode: locked until the challenge is met (BlocksView asks for it).
+    case needsChallenge(BlockLock.Kind)
     case blocked(String)            // reason shown to the user
 
+    /// `prayerDone`: for the prayer lock, the prayer after `lockedAt` is marked prayed (PrayerUnlock).
     static func check(_ lock: BlockLock, now: Date = Date(), bootTime: Date = LockCheck.bootTime(),
-                      bootSession: String = ClockGuard.bootSession()) -> LockCheck {
+                      bootSession: String = ClockGuard.bootSession(), prayerDone: Bool = false) -> LockCheck {
         switch lock.kind {
+        case .math, .otherPassword, .usbKey, .qrCode, .reason: return .needsChallenge(lock.kind)
+        case .prayer:
+            return prayerDone ? .free : .blocked(String(localized: "يُفتح بعد أن تسجّل أنك صلّيت الصلاة القادمة."))
         case .none: return .free
         case .timer:
             guard let u = lock.until, now < u else { return .free }
