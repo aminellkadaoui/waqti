@@ -118,7 +118,12 @@ final class PrayerStore {
     /// Red banner: no times for today, or they end within 3 days and cannot be refreshed automatically.
     func alert(now: Date = Date()) -> Alert? {
         if !covers(now) { return .missing }
-        if daysCovered(from: now) <= 3, refreshFailed || PrayerSource.current?.isAutomatic != true { return .endingSoon }
+        #if os(macOS)
+        let automatic = PrayerSource.current?.isAutomatic == true
+        #else
+        let automatic = false // PrayerSource.swift is Mac-only; the iPhone shares this file
+        #endif
+        if daysCovered(from: now) <= 3, refreshFailed || !automatic { return .endingSoon }
         return nil
     }
 

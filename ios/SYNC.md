@@ -100,6 +100,10 @@ The Mac's current decoder ignores it, so nothing breaks. The Mac should add it t
 `TaskStore.add`, `FocusStore.finish/saveReview`, and keep it when re-saving; otherwise
 the iPhone falls back to whole-file times for items the Mac changed.
 
+Tasks also carry the optional sub-task fields `parentID` (UUID of the parent task) and `order`
+(position among the parent's sub-tasks). They are part of the item, so the merge keeps them; a
+`parentID` pointing to a missing task, or a loop made by edits on both sides, shows the task at the top level.
+
 ### Merge (the iPhone does this; the Mac should do the same)
 
 Each side keeps a **base**: for every item id, a fingerprint of the item as it was in the folder

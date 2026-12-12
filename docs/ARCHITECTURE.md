@@ -53,7 +53,7 @@ All in `~/Library/Application Support/Waqt/` unless noted.
 
 | File | Content | Format |
 |---|---|---|
-| `tasks.json` | Tasks and saved views | JSON (`Codable`) |
+| `tasks.json` | Tasks and saved views. Sub-tasks: optional `parentID` (the parent task's id) and `order` (position among its siblings); older files without them still decode, and a missing parent or a loop makes the task top-level | JSON (`Codable`) |
 | `blocks.json` | Block lists with schedule, break rule, lock | JSON |
 | `blocker-state.json` | Sites the daemon must block now (`updated`, `entries[{site, until}]`) | JSON, dates as seconds since 1970 |
 | `sessions.json` | Focus sessions with their reviews | JSON |

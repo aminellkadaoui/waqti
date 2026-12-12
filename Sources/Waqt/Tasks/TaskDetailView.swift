@@ -9,10 +9,15 @@ struct TaskDetailView: View {
     @Environment(FocusStore.self) private var focus
     let taskID: UUID
     let close: () -> Void
+    /// Opens another task in the same peek (a sub-task, or the parent from the breadcrumb).
+    var open: (UUID) -> Void = { _ in }
     @FocusState private var focused: UUID?
     @State private var focusMinutes = 25
     @Environment(CalendarSync.self) private var calendar
     @State private var editingEvent: EventDraft?
+    @State private var newSubtask = ""
+    @FocusState private var subtaskFieldFocused: Bool
+    @State private var deleting: UUID?
 
     private var task: TaskItem? { store.tasks.first { $0.id == taskID } }
 
@@ -22,15 +27,27 @@ struct TaskDetailView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
                         Button(action: close) { Image(systemName: "sidebar.leading") }.buttonStyle(.borderless).help("إغلاق")
+                        if let pid = t.parentID, let parent = store.tasks.first(where: { $0.id == pid }) {
+                            Button { open(pid) } label: {
+                                Text("↰ \(parent.title.isEmpty ? String(localized: "بدون عنوان") : parent.title)").lineLimit(1)
+                            }
+                            .buttonStyle(.borderless).foregroundStyle(.secondary).help("العودة إلى المهمة الرئيسية")
+                        }
                         Spacer()
                         Menu {
-                            Button("حذف المهمة", role: .destructive) { store.delete(taskID); close() }
+                            if t.parentID != nil {
+                                Button("فصلها عن المهمة الرئيسية") { store.setParent(taskID, to: nil) }
+                                Divider()
+                            }
+                            Button("حذف المهمة", role: .destructive) { deleting = taskID }
                         } label: { Image(systemName: "ellipsis") }.menuStyle(.borderlessButton).fixedSize()
                     }
                     TextField("بدون عنوان", text: bind(\.title), axis: .vertical)
                         .font(Typo.heading(28)).textFieldStyle(.plain)
                     properties(t)
                     focusRow(t)
+                    Divider()
+                    subtasks(t)
                     Divider()
                     blocks(t)
                     Divider()
@@ -40,6 +57,78 @@ struct TaskDetailView: View {
             }
             .background(.background)
             .popup(item: $editingEvent) { d in EventEditor(draft: d) {} }
+            .deleteTaskDialog($deleting) { id in if id == taskID { if let p = t.parentID { open(p) } else { close() } } }
+        }
+    }
+
+    // MARK: Sub-tasks (real tasks under this one, like Notion's Sub-items)
+
+    private func subtasks(_ t: TaskItem) -> some View {
+        let kids = store.subtasks(of: taskID)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Label("المهام الفرعية", systemImage: "list.bullet.indent").font(.callout.weight(.semibold))
+                if !kids.isEmpty { SubtaskCount(done: kids.filter { $0.status == .done }.count, total: kids.count) }
+            }
+            if store.allSubtasksDone(taskID) {
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.seal").foregroundStyle(.green)
+                    Text("كل المهام الفرعية أُنجزت · أنجز المهمة الرئيسية؟").font(.callout)
+                    Spacer(minLength: 4)
+                    Button("إنجاز") { store.update(taskID) { $0.status = .done } }.controlSize(.small)
+                }
+                .padding(8)
+                .background(Color.green.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+            }
+            ForEach(Array(kids.enumerated()), id: \.element.id) { i, k in
+                HStack(spacing: 8) {
+                    StatusDot(status: k.status) { s in store.update(k.id) { $0.status = s } }
+                    Button { open(k.id) } label: {
+                        Text(k.title.isEmpty ? String(localized: "بدون عنوان") : k.title)
+                            .foregroundStyle(k.title.isEmpty || k.status == .done ? .secondary : .primary)
+                            .strikethrough(k.status == .done, color: .secondary)
+                            .lineLimit(2).multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    if let p = store.subtaskProgress(k.id) { SubtaskCount(done: p.done, total: p.total) }
+                    if let d = k.due {
+                        DueLabel(date: d, time: k.dueHasTime, open: k.status.isOpen)
+                            .padding(.horizontal, 6).padding(.vertical, 1)
+                            .background(Color.primary.opacity(0.06), in: Capsule())
+                    }
+                }
+                .padding(.vertical, 2)
+                .contentShape(Rectangle())
+                .draggable(k.id.uuidString)
+                .dropDestination(for: String.self) { items, _ in
+                    guard let s = items.first, let id = UUID(uuidString: s), id != k.id else { return false }
+                    if kids.contains(where: { $0.id == id }) { store.moveSubtask(id, to: i) }
+                    else if store.setParent(id, to: taskID) { store.moveSubtask(id, to: i) }
+                    return true
+                }
+                .contextMenu {
+                    Button("فتح") { open(k.id) }
+                    Button("فصلها عن المهمة الرئيسية") { store.setParent(k.id, to: nil) }
+                    Divider()
+                    Button("حذف المهمة", role: .destructive) { deleting = k.id }
+                }
+            }
+            HStack(spacing: 8) {
+                Image(systemName: "plus").foregroundStyle(.secondary).frame(width: 15)
+                TextField("مهمة فرعية", text: $newSubtask)
+                    .textFieldStyle(.plain)
+                    .focused($subtaskFieldFocused)
+                    .onSubmit {
+                        let title = newSubtask.trimmingCharacters(in: .whitespaces)
+                        guard !title.isEmpty else { return }
+                        store.addSubtask(to: taskID, title: title)
+                        newSubtask = ""
+                        subtaskFieldFocused = true
+                    }
+            }
+            .padding(.top, 2)
         }
     }
 
@@ -165,7 +254,7 @@ struct TaskDetailView: View {
                     } else {
                         Image(systemName: "text.alignright").foregroundStyle(.tertiary).font(.caption)
                     }
-                    TextField(b.kind == .check ? "مهمة فرعية" : "اكتب ملاحظة…", text: blockBind(b.id, \.text), axis: .vertical)
+                    TextField(b.kind == .check ? "بند" : "اكتب ملاحظة…", text: blockBind(b.id, \.text), axis: .vertical)
                         .textFieldStyle(.plain)
                         .strikethrough(b.kind == .check && b.checked, color: .secondary)
                         .foregroundStyle(b.kind == .check && b.checked ? .secondary : .primary)
@@ -174,9 +263,15 @@ struct TaskDetailView: View {
                     Button { store.update(taskID) { $0.blocks.removeAll { $0.id == b.id } } } label: { Image(systemName: "minus.circle") }
                         .buttonStyle(.borderless).foregroundStyle(.tertiary).help("حذف السطر")
                 }
+                .contextMenu {
+                    if b.kind == .check {
+                        Button("تحويل إلى مهمة فرعية") { store.convertBlockToSubtask(taskID, block: b.id) }
+                    }
+                    Button("حذف السطر", role: .destructive) { store.update(taskID) { $0.blocks.removeAll { $0.id == b.id } } }
+                }
             }
             HStack(spacing: 14) {
-                Button { add(.check) } label: { Label("مهمة فرعية", systemImage: "checkmark.square") }
+                Button { add(.check) } label: { Label("بند", systemImage: "checkmark.square") }
                 Button { add(.text) } label: { Label("ملاحظة", systemImage: "text.alignright") }
             }
             .buttonStyle(.borderless).foregroundStyle(.secondary).font(.callout).padding(.top, 4)

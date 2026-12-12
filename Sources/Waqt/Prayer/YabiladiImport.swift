@@ -3,8 +3,27 @@ import Foundation
 /// Imports a month from a yabiladi.com prayer page (it publishes the Ministry of Habous times per city),
 /// e.g. https://ar.yabiladi.com/prieres/details/…/city.html. The page is read on your Mac; no server of ours.
 enum YabiladiImport {
-    /// Kept for callers of the old name: refreshing is now done for every source by `PrayerAutoRefresh`.
-    static func autoRefresh(_ prayers: PrayerStore) { PrayerAutoRefresh.run(prayers) }
+    /// Kept for callers of the old name: on the Mac, refreshing is done for every source by `PrayerAutoRefresh`.
+    /// The iPhone (which shares this file but not PrayerSource.swift) keeps the yabiladi-only refresh.
+    static func autoRefresh(_ prayers: PrayerStore) {
+        #if os(macOS)
+        PrayerAutoRefresh.run(prayers)
+        #else
+        guard let link = UserDefaults.standard.string(forKey: "yabiladiLink"), let url = URL(string: link), isSupported(url) else { return }
+        let today = Calendar.current.startOfDay(for: .now)
+        if let last = UserDefaults.standard.object(forKey: "yabiladiLastFetch") as? Date, Calendar.current.isDate(last, inSameDayAs: today),
+           prayers.daysCovered() > 0 { return }
+        guard prayers.daysCovered() < 7 || prayers.next() == nil || Calendar.current.component(.day, from: today) <= 2 else { return }
+        Task {
+            if let m = try? await fetch(url) {
+                await MainActor.run {
+                    prayers.add(m)
+                    UserDefaults.standard.set(today, forKey: "yabiladiLastFetch")
+                }
+            }
+        }
+        #endif
+    }
 
     static func isSupported(_ url: URL) -> Bool { url.host()?.hasSuffix("yabiladi.com") == true && url.path.contains("/prieres/") }
 

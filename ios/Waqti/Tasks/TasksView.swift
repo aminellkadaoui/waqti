@@ -14,6 +14,8 @@ struct TasksView: View {
 
     private var config: TaskViewConfig { store.views.first { $0.id == viewID } ?? store.views.first ?? TaskViewConfig(name: String(localized: "الكل")) }
     private var rows: [TaskItem] { config.apply(store.tasks, search: search) }
+    /// List rows: sub-tasks indented under their parent (all open on the phone).
+    private var treeRows: [TaskTreeRow] { config.tree(store.tasks, search: search, expanded: Set(store.tasks.compactMap(\.parentID))) }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -127,8 +129,9 @@ struct TasksView: View {
 
     private var listLayout: some View {
         List {
-            ForEach(rows) { t in
-                NavigationLink(value: t.id) { TaskRow(task: t) }
+            ForEach(treeRows) { r in
+                let t = r.task
+                NavigationLink(value: t.id) { TaskRow(task: t, depth: r.depth, dimmed: r.dimmed) }
                     .swipeActions(edge: .trailing) {
                         Button(role: .destructive) { store.delete(t.id) } label: { Label("حذف", systemImage: "trash") }
                     }
@@ -153,6 +156,10 @@ struct TasksView: View {
                             ForEach(col) { t in
                                 NavigationLink(value: t.id) {
                                     VStack(alignment: .leading, spacing: 4) {
+                                        if let pid = t.parentID, let parent = store.tasks.first(where: { $0.id == pid }) {
+                                            Text("↳ \(parent.title.isEmpty ? String(localized: "بدون عنوان") : parent.title)")
+                                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                        }
                                         Text(t.title.isEmpty ? String(localized: "بدون عنوان") : t.title).fontWeight(.medium)
                                             .multilineTextAlignment(.leading)
                                         HStack {
@@ -206,6 +213,8 @@ struct TasksView: View {
 struct TaskRow: View {
     @Environment(TaskStore.self) private var store
     let task: TaskItem
+    var depth = 0
+    var dimmed = false
     var body: some View {
         let t = task
         HStack(spacing: 10) {
@@ -217,16 +226,32 @@ struct TaskRow: View {
                 HStack(spacing: 8) {
                     StatusPill(status: t.status)
                     if let d = t.due { DueLabel(date: d, time: t.dueHasTime, open: t.status.isOpen) }
+                    if let p = store.subtaskProgress(t.id) { SubtaskCount(done: p.done, total: p.total) }
                     if let p = t.checklistProgress { Text(verbatim: "\(p.done)/\(p.total)").font(.caption).foregroundStyle(.secondary) }
                     if let pr = t.project { Text(pr).font(.caption).foregroundStyle(.secondary) }
                 }
             }
         }
+        .padding(.leading, CGFloat(depth) * 20)
+        .opacity(dimmed ? 0.45 : 1)
         .padding(.vertical, 2)
     }
 }
 
 // MARK: - Small pieces (same as the Mac)
+
+/// Small «2/5» next to a parent task: sub-tasks done / all.
+struct SubtaskCount: View {
+    let done: Int
+    let total: Int
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "list.bullet.indent")
+            Text(verbatim: "\(done)/\(total)").monospacedDigit()
+        }
+        .font(.caption).foregroundStyle(done == total ? .green : .secondary)
+    }
+}
 
 struct StatusPill: View {
     let status: TaskStatus

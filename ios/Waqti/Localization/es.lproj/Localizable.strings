@@ -763,6 +763,25 @@
 "وزارة الأوقاف الأردنية" = "Ministerio de Awqaf de Jordania";
 "وزارة الشؤون الدينية الإندونيسية (Kemenag)" = "Ministerio de Asuntos Religiosos de Indonesia (Kemenag)";
 "وزارة الأوقاف المغربية" = "Ministerio de Habices de Marruecos";
+"هذا وقت صلاة %@: لا حاجة لتحديد تطبيقات للعمل." = "Es la hora de %@: no hacen falta apps de trabajo.";
+"↳ %@" = "↳ %@";
+"↰ %@" = "↰ %@";
+"إخفاء المهام الفرعية" = "Ocultar subtareas";
+"إظهار المهام الفرعية" = "Mostrar subtareas";
+"إضافة مهمة فرعية" = "Añadir subtarea";
+"تحويل إلى مهمة فرعية…" = "Convertir en subtarea de…";
+"تحويل إلى مهمة فرعية" = "Convertir en subtarea";
+"فصلها عن المهمة الرئيسية" = "Separar de la tarea principal";
+"المهام الفرعية المنجزة" = "Subtareas hechas";
+"اختر المهمة الرئيسية:" = "Elige la tarea principal:";
+"حذف المهمة ومهامها الفرعية" = "Eliminar la tarea y sus subtareas";
+"حذفها وإبقاء المهام الفرعية" = "Eliminarla y conservar las subtareas";
+"لهذه المهمة %lld مهام فرعية. هل تحذفها أيضًا أم تبقيها مهامًا رئيسية؟" = "Esta tarea tiene %lld subtareas. ¿Eliminarlas también o conservarlas como tareas principales?";
+"العودة إلى المهمة الرئيسية" = "Volver a la tarea principal";
+"المهام الفرعية" = "Subtareas";
+"كل المهام الفرعية أُنجزت · أنجز المهمة الرئيسية؟" = "Todas las subtareas están hechas · ¿Completar la tarea principal?";
+"إنجاز" = "Completar";
+"بند" = "Elemento";
 
 /* iPhone app (ios/scripts/ios_strings.py) */
 "%@ · %@" = "%1$@ · %2$@";
