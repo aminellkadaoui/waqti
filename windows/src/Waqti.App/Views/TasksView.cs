@@ -23,6 +23,7 @@ public sealed class TasksView : Screen
     private string _search = "";
     private bool _searching;
     private Guid? _opened;
+    private readonly HashSet<Guid> _expanded = new();
 
     private TaskStore Store => S.Tasks;
     private TaskViewConfig Config => Store.Views.FirstOrDefault(v => v.Id == _viewId) ?? Store.Views.FirstOrDefault() ?? new TaskViewConfig { Name = L.T("الكل") };
@@ -42,7 +43,7 @@ public sealed class TasksView : Screen
         if (_opened is Guid id && Store.Get(id) != null)
         {
             var sep = Ui.Separator(vertical: true); Grid.SetColumn(sep, 1);
-            var peek = new TaskDetailView(id, () => { _opened = null; Render(); }, RefreshContent) { Width = 420 };
+            var peek = new TaskDetailView(id, () => { _opened = null; Render(); }, RefreshContent, open => { _opened = open; Render(); }) { Width = 420 };
             Grid.SetColumn(peek, 2);
             grid.Children.Add(sep);
             grid.Children.Add(peek);
@@ -205,33 +206,91 @@ public sealed class TasksView : Screen
                 _search.Length == 0 ? L.T("اضغط «جديد» لإضافة مهمة، أو غيّر التصفية.") : L.T("جرّب كلمة أخرى."), "☑");
         return Config.Layout switch
         {
-            TaskLayout.List => ListLayout(rows),
-            TaskLayout.Table => TableLayout(rows),
+            TaskLayout.List => ListLayout(Config.Tree(Store.Tasks, _search, _expanded)),
+            TaskLayout.Table => TableLayout(Config.Tree(Store.Tasks, _search, _expanded)),
             _ => BoardLayout(rows),
         };
     }
 
-    private Control ListLayout(List<TaskItem> rows)
+    /// <summary>Chevron on the start side; empty space of the same width keeps titles aligned.</summary>
+    private Control Disclosure(TaskTreeRow r)
+    {
+        if (!r.CanExpand) return new Border { Width = 16, Height = 16 };
+        var id = r.Task.Id;
+        var b = Ui.IconBtn(r.Expanded ? "chevron.down" : "chevron.forward", () =>
+        {
+            if (_expanded.Contains(id) || r.Expanded) _expanded.Remove(id); else _expanded.Add(id);
+            RefreshContent();
+        }, r.Expanded ? L.T("إخفاء المهام الفرعية") : L.T("إظهار المهام الفرعية"), 10);
+        b.Padding = new Thickness(3);
+        return b;
+    }
+
+    /// <summary>Small «2/5» next to a parent task: sub-tasks done / all.</summary>
+    public static Control SubtaskCount(int done, int total) =>
+        Ui.H(3, Ui.Glyph("list", 10, done == total ? Ui.Green : Ui.Secondary), Ui.T($"{done}/{total}", 11, FontWeight.Medium, done == total ? Ui.Green : Ui.Secondary));
+
+    private ContextMenu RowMenu(TaskItem t)
+    {
+        var id = t.Id;
+        var m = new ContextMenu();
+        m.Items.Add(Ui.Item(L.T("فتح"), () => { _opened = id; Render(); }));
+        m.Items.Add(Ui.Item(L.T("إضافة مهمة فرعية"), () =>
+        {
+            if (Store.AddSubtask(id) is Guid n) { _expanded.Add(id); _opened = n; Render(); }
+        }));
+        m.Items.Add(new Separator());
+        m.Items.Add(Ui.Item(L.T("تحويل إلى مهمة فرعية…"), () => MainWindow.Current.ShowPopup(new NestTaskSheet(id, Render), 460)));
+        if (t.ParentId != null) m.Items.Add(Ui.Item(L.T("فصلها عن المهمة الرئيسية"), () => { Store.SetParent(id, null); Render(); }));
+        m.Items.Add(new Separator());
+        m.Items.Add(Ui.Item(L.T("حذف المهمة"), () => ConfirmDelete(id, () => { if (_opened == id) _opened = null; Render(); })));
+        return m;
+    }
+
+    /// <summary>Deletes a task. If it has sub-tasks, asks whether to delete them too or keep them as top-level tasks.</summary>
+    public static void ConfirmDelete(Guid id, Action deleted)
+    {
+        var store = AppState.Shared.Tasks;
+        int count = store.Hierarchy.Descendants(id).Count;
+        if (count == 0) { store.Delete(id); deleted(); return; }
+        var v = Ui.V(14, Ui.Heading(L.T("حذف المهمة"), 18),
+            Ui.Sec(L.T("لهذه المهمة %lld مهام فرعية. هل تحذفها أيضًا أم تبقيها مهامًا رئيسية؟", count), 13, wrap: true),
+            Ui.V(8,
+                Ui.Btn(L.T("حذف المهمة ومهامها الفرعية"), () => { MainWindow.Current.ClosePopup(); store.Delete(id, withSubtasks: true); deleted(); }, prominent: true),
+                Ui.Btn(L.T("حذفها وإبقاء المهام الفرعية"), () => { MainWindow.Current.ClosePopup(); store.Delete(id, withSubtasks: false); deleted(); }),
+                Ui.Btn(L.T("إلغاء"), () => MainWindow.Current.ClosePopup())));
+        v.Margin = new Thickness(22);
+        MainWindow.Current.ShowPopup(v, 440);
+    }
+
+    private Control TitleText(TaskItem t) => new TextBlock
+    {
+        Text = t.Title.Length == 0 ? L.T("بدون عنوان") : t.Title, VerticalAlignment = VerticalAlignment.Center,
+        Foreground = t.Title.Length == 0 ? Ui.Secondary : Ui.Primary, TextTrimming = TextTrimming.CharacterEllipsis,
+        TextDecorations = t.Status == TaskItemStatus.Done ? TextDecorations.Strikethrough : null,
+    };
+
+    private Control ListLayout(List<TaskTreeRow> rows)
     {
         var list = Ui.V(0);
-        foreach (var t in rows)
+        foreach (var r in rows)
         {
-            var lead = Ui.H(10, StatusDot(t),
-                new TextBlock
-                {
-                    Text = t.Title.Length == 0 ? L.T("بدون عنوان") : t.Title, VerticalAlignment = VerticalAlignment.Center,
-                    Foreground = t.Title.Length == 0 ? Ui.Secondary : Ui.Primary, TextTrimming = TextTrimming.CharacterEllipsis,
-                    TextDecorations = t.Status == TaskItemStatus.Done ? TextDecorations.Strikethrough : null,
-                },
+            var t = r.Task;
+            var lead = Ui.H(8, Disclosure(r), StatusDot(t), TitleText(t),
+                r.HasChildren ? SubtaskCount(r.DoneCount, r.ChildCount) : null,
                 t.ChecklistProgress is { } p ? Ui.Caption($"{p.done}/{p.total}") : null);
+            lead.Margin = new Thickness(r.Depth * 22, 0, 0, 0);
             var trail = Ui.H(8,
                 t.Project != null ? Ui.Caption(t.Project) : null,
                 t.Due is DateTime d ? DueLabel(d, t.DueHasTime, t.Status.IsOpen()) : null,
                 StatusPill(t.Status));
             var row = Ui.Bar(new Control[] { lead }, new Control[] { trail });
-            var b = Ui.Plain(row, () => { _opened = t.Id; Render(); });
+            var id = t.Id;
+            var b = Ui.Plain(row, () => { _opened = id; Render(); });
             b.HorizontalAlignment = HorizontalAlignment.Stretch;
             b.Padding = new Thickness(16, 6);
+            b.Opacity = r.Dimmed ? 0.45 : 1;
+            b.ContextMenu = RowMenu(t);
             if (_opened == t.Id) b.Background = Ui.Tint(Ui.Accent, 0.12);
             list.Children.Add(b);
             list.Children.Add(new Border { Height = 1, Background = Ui.Line, Margin = new Thickness(16, 0) });
@@ -239,7 +298,7 @@ public sealed class TasksView : Screen
         return Ui.Scroll(list);
     }
 
-    private Control TableLayout(List<TaskItem> rows)
+    private Control TableLayout(List<TaskTreeRow> rows)
     {
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions("2*,120,130,130"), Margin = new Thickness(16, 6) };
         void Cell(Control c, int row, int col) { c.Margin = new Thickness(6, 5); Grid.SetRow(c, row); Grid.SetColumn(c, col); g.Children.Add(c); }
@@ -248,21 +307,27 @@ public sealed class TasksView : Screen
         Cell(Ui.Caption("Due date"), 0, 1);
         Cell(Ui.Caption("Status"), 0, 2);
         Cell(Ui.Caption(L.T("المشروع")), 0, 3);
-        int r = 1;
-        foreach (var t in rows)
+        int ri = 1;
+        foreach (var r in rows)
         {
+            var t = r.Task;
             g.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            var bg = new Border { Background = _opened == t.Id ? Ui.Tint(Ui.Accent, 0.12) : (r % 2 == 0 ? Ui.Stripe : Brushes.Transparent), CornerRadius = new CornerRadius(4) };
-            Grid.SetRow(bg, r); Grid.SetColumnSpan(bg, 4); g.Children.Add(bg);
+            var bg = new Border { Background = _opened == t.Id ? Ui.Tint(Ui.Accent, 0.12) : (ri % 2 == 0 ? Ui.Stripe : Brushes.Transparent), CornerRadius = new CornerRadius(4) };
+            Grid.SetRow(bg, ri); Grid.SetColumnSpan(bg, 4); g.Children.Add(bg);
             var id = t.Id;
             bg.PointerPressed += (_, _) => { _opened = id; Render(); };
-            var title = Ui.Plain(Ui.T(t.Title.Length == 0 ? L.T("بدون عنوان") : t.Title), () => { _opened = id; Render(); });
+            bg.ContextMenu = RowMenu(t);
+            var title = Ui.Plain(TitleText(t), () => { _opened = id; Render(); });
             title.HorizontalAlignment = HorizontalAlignment.Left;
-            Cell(title, r, 0);
-            if (t.Due is DateTime d) Cell(DueLabel(d, t.DueHasTime, t.Status.IsOpen()), r, 1);
-            Cell(StatusPill(t.Status), r, 2);
-            Cell(Ui.Sec(t.Project ?? ""), r, 3);
-            r++;
+            title.ContextMenu = RowMenu(t);
+            var cell = Ui.H(6, Disclosure(r), title, r.HasChildren ? SubtaskCount(r.DoneCount, r.ChildCount) : null);
+            cell.Margin = new Thickness(r.Depth * 20, 0, 0, 0);
+            cell.Opacity = r.Dimmed ? 0.45 : 1;
+            Cell(cell, ri, 0);
+            if (t.Due is DateTime d) Cell(DueLabel(d, t.DueHasTime, t.Status.IsOpen()), ri, 1);
+            Cell(StatusPill(t.Status), ri, 2);
+            Cell(Ui.Sec(t.Project ?? ""), ri, 3);
+            ri++;
         }
         return Ui.Scroll(g);
     }
@@ -277,8 +342,12 @@ public sealed class TasksView : Screen
             var col = Ui.V(8, Ui.H(6, StatusPill(s), Ui.Sec(items.Count.ToString())));
             foreach (var t in items)
             {
-                var inner = Ui.V(4, Ui.T(t.Title.Length == 0 ? L.T("بدون عنوان") : t.Title, 13, FontWeight.Medium, wrap: true),
+                var parent = t.ParentId is Guid pid ? Store.Get(pid) : null;
+                var inner = Ui.V(4,
+                    parent != null ? Ui.Caption("↳ " + (parent.Title.Length == 0 ? L.T("بدون عنوان") : parent.Title)) : null,
+                    Ui.T(t.Title.Length == 0 ? L.T("بدون عنوان") : t.Title, 13, FontWeight.Medium, wrap: true),
                     Ui.H(6, t.Due is DateTime d ? DueLabel(d, t.DueHasTime, t.Status.IsOpen()) : null,
+                        Store.SubtaskProgress(t.Id) is { } sp ? SubtaskCount(sp.done, sp.total) : null,
                         t.ChecklistProgress is { } p ? Ui.Caption($"☑ {p.done}/{p.total}") : null));
                 var card = new Border
                 {
@@ -295,6 +364,8 @@ public sealed class TasksView : Screen
                     mi.Click += (_, _) => { Store.Update(id, x => x.Status = target); Render(); };
                     menu.Items.Add(mi);
                 }
+                menu.Items.Add(new Separator());
+                foreach (var it in RowMenu(t).Items.Cast<Control>().ToList()) menu.Items.Add(it);
                 card.ContextMenu = menu;
                 col.Children.Add(card);
             }
@@ -331,5 +402,49 @@ public sealed class TasksView : Screen
     {
         bool overdue = open && date < DateTime.Today;
         return Ui.T(Format.RelativeDay(date, time), 11, FontWeight.Normal, overdue ? Ui.Red : Ui.Secondary);
+    }
+}
+
+/// <summary>«تحويل إلى مهمة فرعية…»: pick the task it goes under (not itself, not one of its own sub-tasks).</summary>
+public sealed class NestTaskSheet : UserControl
+{
+    private string _q = "";
+    private readonly Guid _id;
+    private readonly Action _done;
+    private readonly ContentControl _list = new();
+
+    public NestTaskSheet(Guid id, Action done)
+    {
+        _id = id; _done = done;
+        Padding = new Thickness(22);
+        var field = Ui.Field("", L.T("بحث"), s => { _q = s; Fill(); });
+        Content = Ui.V(10, Ui.Heading(L.T("تحويل إلى مهمة فرعية"), 18), Ui.Sec(L.T("اختر المهمة الرئيسية:"), 13), field, _list,
+            Ui.Bar(Array.Empty<Control>(), new Control[] { Ui.Btn(L.T("إلغاء"), () => MainWindow.Current.ClosePopup()) }));
+        Fill();
+    }
+
+    private void Fill()
+    {
+        var store = AppState.Shared.Tasks;
+        var current = store.Get(_id)?.ParentId;
+        var q = _q.Trim();
+        var candidates = store.Tasks.Where(t => store.CanNest(_id, t.Id) && t.Id != current
+            && (q.Length == 0 || t.Title.Contains(q, StringComparison.CurrentCultureIgnoreCase))).Take(60).ToList();
+        var v = Ui.V(0);
+        foreach (var t in candidates)
+        {
+            var target = t.Id;
+            var b = Ui.Plain(Ui.H(8, TasksView.StatusPill(t.Status), Ui.T(t.Title.Length == 0 ? L.T("بدون عنوان") : t.Title)), () =>
+            {
+                store.SetParent(_id, target);
+                MainWindow.Current.ClosePopup();
+                _done();
+            });
+            b.HorizontalAlignment = HorizontalAlignment.Stretch;
+            b.Padding = new Thickness(8, 5);
+            v.Children.Add(b);
+        }
+        if (candidates.Count == 0) v.Children.Add(Ui.Pad(Ui.Caption(L.T("لا توجد نتائج")), 8, 8));
+        _list.Content = new Border { Child = Ui.Scroll(v), MaxHeight = 320, Background = Ui.ListBg, CornerRadius = new CornerRadius(8), BorderBrush = Ui.Line, BorderThickness = new Thickness(1) };
     }
 }

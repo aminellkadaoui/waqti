@@ -43,6 +43,7 @@ public static class Snapshot
         state.Engine.Tick(DateTime.Now);
         if (Arg(args, "--fake-update") is string fu) Platform.Updater.Shared.Fake(fu);
         var main = new MainWindow(state, snapshot: true);
+        if (args.Contains("--fake-whats-new")) { Platform.Updater.Shared.FakeWhatsNew(); Avalonia.Threading.Dispatcher.UIThread.Post(() => main.ShowPopup(new Views.WhatsNewPopup(), 520)); }
         if (args.Contains("--update-popup")) Avalonia.Threading.Dispatcher.UIThread.Post(() => main.ShowPopup(new Views.UpdatePopup(), 520));
         if (Arg(args, "--section") is string sec && Enum.TryParse<AppSection>(sec, true, out var s)) main.Select(s, force: true);
         double w = 1312, h = 766;

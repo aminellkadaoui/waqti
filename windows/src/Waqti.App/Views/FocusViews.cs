@@ -195,6 +195,7 @@ public sealed class StartSessionSheet : UserControl
                 Ui.FormRow(L.T("كلمات المشروع"), Sized(kw, 300)),
                 Ui.Caption(L.T("اكتب كلمات تظهر في اسم الملف أو المجلد أو عنوان الصفحة. هكذا يُحسب وقتك في التطبيق على هذا المشروع فقط، لا على أي مشروع آخر."), wrap: true)),
             Ui.Section(L.T("ما الذي يُعدّ عملًا في هذه الجلسة؟"),
+                new WorkPresetBar(_apps, _sites, () => _keywords, k => _keywords = k, Render),
                 Ui.Caption(L.T("التطبيقات")), chipsApps,
                 Ui.Caption(L.T("المواقع")), chipsSites,
                 Ui.H(8, add, Ui.Btn(L.T("إضافة"), AddSite, small: true)),

@@ -149,11 +149,12 @@ public sealed class WaqtToolbox
         var o = J.Obj(("id", t.Id.ToString("D").ToUpperInvariant()), ("title", t.Title), ("status", StatusName(t.Status)));
         if (t.Due is DateTime d) o["due"] = t.DueHasTime ? J.Date(d) : d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         if (t.Project != null) o["project"] = t.Project;
+        if (t.ParentId is Guid pid) o["parent_id"] = pid.ToString("D").ToUpperInvariant();
         if (full)
         {
             var notes = string.Join("\n", t.Blocks.Select(b => b.Kind == BlockKindT.Check ? $"[{(b.Checked ? "x" : " ")}] {b.Text}" : b.Text));
             if (notes.Length > 0) o["notes"] = notes;
-            o["subtasks"] = new JsonArray();
+            o["subtasks"] = J.Arr(Tasks.Subtasks(t.Id).Select(k => (JsonNode?)TaskJson(k)));
             o["created"] = J.Date(t.CreatedAt);
             if (t.CompletedAt is DateTime c) o["completed"] = J.Date(c);
         }
@@ -205,9 +206,10 @@ public sealed class WaqtToolbox
             due = BlockEdits.ParseDate(ds) ?? throw new BlockEdits.Refused("due must be YYYY-MM-DD or an ISO date-time.");
             hasTime = ds.Contains('T') || ds.Contains(' ');
         }
-        if (a.Get("parent").Str() is { Length: > 0 })
-            throw new BlockEdits.Refused("Sub-tasks aren't available in Waqti for Windows yet: add it as a normal task. / المهام الفرعية غير متاحة بعد في نسخة ويندوز.");
-        var id = Tasks.Add(title, status: status);
+        var parent = a.Get("parent").Str() is { Length: > 0 } ps ? FindTask(ps) : null;
+        Guid id;
+        if (parent != null) id = Tasks.AddSubtask(parent.Id, title, status) ?? throw new BlockEdits.Refused("Parent task not found.");
+        else id = Tasks.Add(title, status: status);
         var project = a.Get("project").Str();
         var notes = a.Get("notes").Str();
         Tasks.Update(id, t =>

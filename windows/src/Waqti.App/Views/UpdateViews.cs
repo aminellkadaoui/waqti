@@ -22,11 +22,12 @@ public static class UpdateViews
     };
 
     /// <summary>The notes of every newer release, grouped like the Mac (coloured headings, bullets).</summary>
-    public static Control Notes(double maxHeight = 260)
+    public static Control Notes(double maxHeight = 260, System.Collections.Generic.List<NotesEntry>? entries = null)
     {
+        var list = entries ?? U.Notes;
         var v = Ui.V(10);
-        bool several = U.Notes.Count > 1;
-        foreach (var e in U.Notes)
+        bool several = list.Count > 1;
+        foreach (var e in list)
         {
             if (several) v.Children.Add(Ui.T(L.T("وقتي %@", e.Version), 12, FontWeight.Bold, Ui.Secondary));
             foreach (var s in e.Sections)
@@ -45,7 +46,7 @@ public static class UpdateViews
                 }
             }
         }
-        if (U.Notes.Count == 0) v.Children.Add(Ui.Caption(L.T("لا توجد ملاحظات لهذا الإصدار على GitHub.")));
+        if (list.Count == 0) v.Children.Add(Ui.Caption(L.T("لا توجد ملاحظات لهذا الإصدار على GitHub.")));
         return new Border
         {
             Background = Ui.ListBg, BorderBrush = Ui.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
@@ -80,8 +81,9 @@ public static class UpdateViews
         {
             Ui.FormRow(L.T("الإصدار الحالي"), Ui.T(Updater.CurrentVersion, 13, FontWeight.Normal, Ui.Secondary)),
             Ui.FormRow(L.T("التحقق من التحديثات تلقائيًا"), Ui.Switch(st.UpdatesAutoCheck, on => { st.UpdatesAutoCheck = on; st.Save(); })),
-            Ui.Bar(new Control[] { check, status }, Array.Empty<Control>()),
+            Ui.Bar(new Control[] { check, status }, new Control[] { WhatsNewButton() }),
         };
+        if (U.WhatsNewError is string we) rows.Add(Ui.T(we, 12, FontWeight.Normal, Ui.Orange, wrap: true));
         if (U.Available is Release r)
         {
             var now = Ui.Btn(L.T("تحديث الآن"), () => _ = U.Install(), prominent: true);
@@ -101,6 +103,13 @@ public static class UpdateViews
                 }, small: true) }));
         rows.Add(Ui.Caption(L.T("يسأل وقتي GitHub عن آخر إصدار عند التشغيل ثم كل 6 ساعات، دون إرسال أي بيانات عنك."), wrap: true));
         return Ui.Section(L.T("التحديثات"), rows.ToArray());
+    }
+
+    private static Control WhatsNewButton()
+    {
+        var b = Ui.Btn(L.T("ما الجديد"), () => _ = U.OpenWhatsNew(), small: true);
+        b.IsEnabled = !U.LoadingWhatsNew;
+        return b;
     }
 
     /// <summary>The sidebar card above the prayer countdown (Mac: UpdateBanner).</summary>
@@ -154,5 +163,23 @@ public sealed class UpdatePopup : UserControl
         if (u.State == Updater.Phase.Failed && u.Error != null)
             v.Children.Add(Ui.V(4, Ui.T(u.Error, 12, FontWeight.Normal, Ui.Orange, wrap: true), Ui.Link(L.T("افتح صفحة الإصدار"), u.OpenPage)));
         Content = v;
+    }
+}
+
+/// <summary>«ما الجديد في وقتي X.Y.Z»: shown once after an update (and from Settings › التحديثات › «ما الجديد»).</summary>
+public sealed class WhatsNewPopup : UserControl
+{
+    public WhatsNewPopup()
+    {
+        Padding = new Thickness(22);
+        var u = Updater.Shared;
+        var e = u.WhatsNew;
+        Content = Ui.V(12,
+            Ui.H(10, Ui.Glyph("info", 26, Ui.Accent), Ui.Heading(L.T("ما الجديد في وقتي %@", e?.Version ?? Updater.CurrentVersion), 20)),
+            UpdateViews.Notes(340, e == null ? new() : new() { e }),
+            Ui.Bar(new Control[] { Ui.Link(L.T("افتح صفحة الإصدار"), () =>
+            {
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(u.CurrentReleasePage) { UseShellExecute = true }); } catch { }
+            }) }, new Control[] { Ui.Btn(L.T("حسنًا"), () => MainWindow.Current.ClosePopup(), prominent: true) }));
     }
 }

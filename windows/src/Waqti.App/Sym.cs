@@ -40,6 +40,7 @@ public static class Sym
         ["chevron.back"] = "M15 18L9 12L15 6",
         ["chevron.forward"] = "M9 18L15 12L9 6",
         ["chevron.down"] = "M6 9L12 15L18 9",
+        ["chevron.up"] = "M18 15L12 9L6 15",
         ["xmark"] = "M18 6L6 18 M6 6L18 18",
         ["plus"] = "M5 12H19 M12 5V19",
         ["minus"] = "M5 12H19",
