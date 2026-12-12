@@ -31,6 +31,7 @@ final class PrayerNag {
 
     func start(_ occ: PrayerStore.Occurrence) {
         guard current?.id != occ.id, log?.manual[occ.id] == nil else { return }
+        if prayedAlready(occ) { log?.set(occ, prayed: true); return }
         let grace = TimeInterval((log?.graceMinutes ?? 60) * 60)
         guard Date() < occ.date.addingTimeInterval(grace) else { return }
         if let cur = current, cur.date > occ.date { return }   // a newer prayer is already being reminded
@@ -48,6 +49,7 @@ final class PrayerNag {
     private func tick() {
         guard let o = current, let end = windowEnd else { stop(); return }
         if log?.manual[o.id] == true { stop(); return }
+        if prayedAlready(o) { answer(true); return }
         let now = Date()
         if let g = goingSince {
             let idle = idleSeconds
@@ -108,6 +110,17 @@ final class PrayerNag {
         }
         p.orderFrontRegardless()
         panel = p
+    }
+
+    /// Already prayed without pressing «صلّيت»: a hand-added away entry for prayer/wudu after the adhan,
+    /// or the tracker saw him leave the computer for a prayer-length break inside the window.
+    private func prayedAlready(_ o: PrayerStore.Occurrence) -> Bool {
+        guard let log else { return false }
+        let now = Date(), end = o.date.addingTimeInterval(TimeInterval(log.graceMinutes * 60))
+        let evs = (try? tracker?.db?.events(from: o.date.addingTimeInterval(-600), to: min(now, end.addingTimeInterval(3600)))) ?? []
+        if evs.contains(where: { $0.end > o.date && $0.start < end && TimelineBand.kind(of: $0, distraction: false) == .prayer }) { return true }
+        if case .onTime = log.check(o, events: evs, now: now).status { return true }
+        return false
     }
 
     /// He says he is going to pray: hide the reminder and watch the mouse/keyboard to check.
