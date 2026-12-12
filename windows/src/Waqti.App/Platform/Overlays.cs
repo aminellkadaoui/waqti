@@ -5,12 +5,13 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Waqti.Core;
 
 namespace Waqti.App.Platform;
 
-public enum NotifyKind { Adhan, PrayerPrep, Blocked, Session, Distraction, Info }
+public enum NotifyKind { Adhan, PrayerPrep, Blocked, Session, Distraction, Reminder, Report, Info }
 
 /// <summary>Small notices in the bottom corner of the screen, above other windows, that close by themselves.
 /// (Windows toast notifications need an installed app identity; these work from a plain .exe.)</summary>
@@ -31,15 +32,6 @@ public static class Notifier
 
     private static void ShowNow(string title, string body, NotifyKind kind)
     {
-        var accent = kind switch
-        {
-            NotifyKind.Adhan or NotifyKind.PrayerPrep => Ui.Accent,
-            NotifyKind.Distraction => Ui.Red,
-            NotifyKind.Blocked => Ui.Orange,
-            NotifyKind.Session => Ui.Green,
-            _ => Ui.Secondary,
-        };
-        var glyph = kind switch { NotifyKind.Adhan or NotifyKind.PrayerPrep => "☾", NotifyKind.Blocked => "✋", NotifyKind.Session => "◎", _ => "●" };
         var content = new Border
         {
             Background = Ui.Hex("#2C2C2E"), CornerRadius = new CornerRadius(12), BorderBrush = Ui.Line, BorderThickness = new Thickness(1),
@@ -48,7 +40,7 @@ public static class Notifier
             {
                 Children =
                 {
-                    new TextBlock { Text = glyph, FontSize = 22, Foreground = accent, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center, [DockPanel.DockProperty] = Dock.Left },
+                    new Image { Source = Icon(kind), Width = 36, Height = 36, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center, [DockPanel.DockProperty] = Dock.Left },
                     Ui.V(2, Ui.T(title, 14, FontWeight.SemiBold), body.Length > 0 ? Ui.T(body, 12, FontWeight.Normal, Ui.Secondary, wrap: true) : null),
                 },
             },
@@ -67,6 +59,29 @@ public static class Notifier
         w.Show();
         Restack();
         DispatcherTimer.RunOnce(() => { if (Open.Contains(w)) w.Close(); }, TimeSpan.FromSeconds(kind == NotifyKind.Adhan ? 20 : 7));
+    }
+
+    private static readonly Dictionary<NotifyKind, Bitmap?> Icons = new();
+
+    /// <summary>Each kind has its own icon in the app-icon style (Assets/notify-*.png, from Resources/NotificationIcons); Info = the app icon.</summary>
+    public static Bitmap? Icon(NotifyKind kind)
+    {
+        if (Icons.TryGetValue(kind, out var b)) return b;
+        var name = kind switch
+        {
+            NotifyKind.Adhan => "adhan.png",
+            NotifyKind.PrayerPrep => "notify-prayerPrep.png",
+            NotifyKind.Blocked => "notify-blocked.png",
+            NotifyKind.Session => "notify-session.png",
+            NotifyKind.Distraction => "notify-distraction.png",
+            NotifyKind.Reminder => "notify-reminder.png",
+            NotifyKind.Report => "notify-report.png",
+            _ => "waqti-256.png",
+        };
+        using var s = typeof(Notifier).Assembly.GetManifestResourceStream("Waqti.Assets." + name);
+        b = s != null ? new Bitmap(s) : null;
+        Icons[kind] = b;
+        return b;
     }
 
     /// <summary>Stacks the notices in the bottom corner, above the prayer reminder when it is on screen.</summary>

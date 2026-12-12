@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Waqti notification · session</title>
+<defs>
+<linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="100" x2="0" y2="924"><stop offset="0" stop-color="#22252C"/><stop offset="1" stop-color="#0A0C11"/></linearGradient>
+<linearGradient id="bl" gradientUnits="userSpaceOnUse" x1="0" y1="250" x2="0" y2="774"><stop offset="0" stop-color="#9CD3FF"/><stop offset="1" stop-color="#0A84FF"/></linearGradient>
+<linearGradient id="rim" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.55"/><stop offset="0.3" stop-color="#fff" stop-opacity="0.08"/><stop offset="0.7" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="0.25"/></linearGradient>
+</defs>
+<rect x="100" y="112" width="824" height="824" rx="185" fill="#000" opacity="0.10"/>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+<rect x="104" y="104" width="816" height="816" rx="181" fill="none" stroke="url(#rim)" stroke-width="8"/>
+<circle cx="512" cy="512" r="236" fill="none" stroke="url(#bl)" stroke-width="54"/>
+<circle cx="512" cy="512" r="128" fill="none" stroke="url(#bl)" stroke-width="54"/>
+<circle cx="512" cy="512" r="42" fill="url(#bl)"/>
+</svg>

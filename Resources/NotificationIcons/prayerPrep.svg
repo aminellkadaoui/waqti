@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Waqti notification · prayerPrep</title>
+<defs>
+<linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="100" x2="0" y2="924"><stop offset="0" stop-color="#22252C"/><stop offset="1" stop-color="#0A0C11"/></linearGradient>
+<linearGradient id="bl" gradientUnits="userSpaceOnUse" x1="0" y1="250" x2="0" y2="780"><stop offset="0" stop-color="#9CD3FF"/><stop offset="1" stop-color="#0A84FF"/></linearGradient>
+<linearGradient id="rim" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.55"/><stop offset="0.3" stop-color="#fff" stop-opacity="0.08"/><stop offset="0.7" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="0.25"/></linearGradient>
+</defs>
+<rect x="100" y="112" width="824" height="824" rx="185" fill="#000" opacity="0.10"/>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+<rect x="104" y="104" width="816" height="816" rx="181" fill="none" stroke="url(#rim)" stroke-width="8"/>
+<g transform="translate(-14 -6)">
+<path d="M450 236 C450 236 262 452 262 584 A188 188 0 0 0 638 584 C638 452 450 236 450 236 Z" fill="url(#bl)"/>
+<path d="M352 586 A100 100 0 0 0 420 680" fill="none" stroke="url(#bg)" stroke-width="34" stroke-linecap="round" opacity="0.9"/>
+<circle cx="676" cy="676" r="172" fill="url(#bg)"/><circle cx="676" cy="676" r="118" fill="none" stroke="url(#bl)" stroke-width="44"/><path d="M676 611 V676 L726 704" fill="none" stroke="url(#bl)" stroke-width="35" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>

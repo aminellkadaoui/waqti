@@ -38,5 +38,6 @@
     <EmbeddedResource Include="Assets\tray.png" LogicalName="Waqti.Assets.tray.png" />
     <EmbeddedResource Include="Assets\waqti-256.png" LogicalName="Waqti.Assets.waqti-256.png" />
     <EmbeddedResource Include="Assets\adhan.png" LogicalName="Waqti.Assets.adhan.png" />
+    <EmbeddedResource Include="Assets\notify-*.png" LogicalName="Waqti.Assets.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

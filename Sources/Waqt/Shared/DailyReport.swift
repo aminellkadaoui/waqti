@@ -23,12 +23,12 @@ enum DailyReport {
         let from = today.addingTimeInterval(TimeInterval(dayStart * 60))
         if dailyOn {
             let line = summary(from: from, to: now, tracker: tracker, focus: focus, tasks: tasks, prayers: prayers)
-            Notifier.show(String(localized: "تقرير يومك"), line, kind: .reminder)
+            Notifier.show(String(localized: "تقرير يومك"), line, kind: .report)
         }
         if weeklyOn, cal.component(.weekday, from: now) == weeklyDay {
             let weekFrom = cal.date(byAdding: .day, value: -6, to: from)!
             let line = summary(from: weekFrom, to: now, tracker: tracker, focus: focus, tasks: tasks, prayers: prayers)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { Notifier.show(String(localized: "تقرير أسبوعك"), line, kind: .reminder) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { Notifier.show(String(localized: "تقرير أسبوعك"), line, kind: .report) }
         }
     }
 

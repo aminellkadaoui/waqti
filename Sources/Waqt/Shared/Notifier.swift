@@ -8,39 +8,17 @@ import UserNotifications
 enum Notifier {
     /// Each kind of notification has its own icon.
     enum Kind: String {
-        case adhan, prayerPrep, reminder, distraction, blocked, session, general
-        /// Image shown in the banner and attached to macOS notifications.
+        case adhan, prayerPrep, reminder, distraction, blocked, session, report, general
+        /// Image shown in the banner and attached to macOS notifications: Resources/NotificationIcons/<kind>.svg,
+        /// drawn in the app-icon style. `general` is the app icon itself.
         var image: NSImage? {
-            switch self {
-            case .adhan: return Bundle.main.url(forResource: "adhan", withExtension: "svg").flatMap(NSImage.init(contentsOf:))   // minaret + sound waves, app-icon style
-            case .general: return NSApp.applicationIconImage
-            case .prayerPrep: return Self.glyph("drop.fill")               // wudu
-            case .reminder: return Self.glyph("calendar.badge.clock")
-            case .distraction: return Self.glyph("clock.badge.exclamationmark.fill")
-            case .blocked: return Self.glyph("hand.raised.fill")
-            case .session: return Self.glyph("scope")
-            }
+            if self == .general { return NSApp.applicationIconImage }
+            if let cached = Self.cache[self] { return cached }
+            let img = Bundle.main.url(forResource: rawValue, withExtension: "svg").flatMap(NSImage.init(contentsOf:)) ?? NSApp.applicationIconImage
+            Self.cache[self] = img
+            return img
         }
-
-        /// Same style as the app icon: near-black squircle with a light rim, glyph in the blue gradient.
-        static func glyph(_ name: String) -> NSImage? {
-            let cfg = NSImage.SymbolConfiguration(pointSize: 30, weight: .semibold)
-            guard let sym = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(cfg) else { return nil }
-            let S: CGFloat = 64
-            let tinted = NSImage(size: sym.size, flipped: false) { r in
-                NSGradient(colors: [NSColor(red: 0.61, green: 0.83, blue: 1, alpha: 1), NSColor(red: 0.04, green: 0.52, blue: 1, alpha: 1)])?.draw(in: r, angle: -90)
-                sym.draw(in: r, from: .zero, operation: .destinationIn, fraction: 1)
-                return true
-            }
-            return NSImage(size: NSSize(width: S, height: S), flipped: false) { r in
-                let box = r.insetBy(dx: 2, dy: 2), path = NSBezierPath(roundedRect: box, xRadius: 14, yRadius: 14)
-                NSGradient(colors: [NSColor(red: 0.13, green: 0.14, blue: 0.17, alpha: 1), NSColor(red: 0.04, green: 0.05, blue: 0.07, alpha: 1)])?.draw(in: path, angle: -90)
-                NSColor.white.withAlphaComponent(0.16).setStroke(); path.lineWidth = 1; path.stroke()
-                let s = tinted.size
-                tinted.draw(in: NSRect(x: (S - s.width) / 2, y: (S - s.height) / 2, width: s.width, height: s.height))
-                return true
-            }
-        }
+        private static var cache: [Kind: NSImage] = [:]
     }
 
     private static var panel: NSPanel?

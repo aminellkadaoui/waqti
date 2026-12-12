@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Waqti notification · report</title>
+<defs>
+<linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="100" x2="0" y2="924"><stop offset="0" stop-color="#22252C"/><stop offset="1" stop-color="#0A0C11"/></linearGradient>
+<linearGradient id="bl" gradientUnits="userSpaceOnUse" x1="0" y1="300" x2="0" y2="770"><stop offset="0" stop-color="#9CD3FF"/><stop offset="1" stop-color="#0A84FF"/></linearGradient>
+<linearGradient id="rim" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.55"/><stop offset="0.3" stop-color="#fff" stop-opacity="0.08"/><stop offset="0.7" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="0.25"/></linearGradient>
+</defs>
+<rect x="100" y="112" width="824" height="824" rx="185" fill="#000" opacity="0.10"/>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+<rect x="104" y="104" width="816" height="816" rx="181" fill="none" stroke="url(#rim)" stroke-width="8"/>
+<g transform="translate(-4 4)">
+<g fill="url(#bl)"><rect x="262" y="520" width="104" height="236" rx="30"/><rect x="420" y="404" width="104" height="352" rx="30"/><rect x="578" y="506" width="104" height="250" rx="30"/></g>
+<circle cx="672" cy="330" r="150" fill="url(#bg)"/>
+<circle cx="672" cy="330" r="112" fill="#34C759"/>
+<path d="M620 332 L656 368 L726 294" fill="none" stroke="#F4F1EA" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>
