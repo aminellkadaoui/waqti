@@ -1,0 +1,25 @@
+:root { color-scheme: dark; --accent: #0A84FF; --bg: #1c1c1e; --card: #2c2c2e; --text: #f2f2f7; --muted: #98989f; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
+.wrap { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 32px; }
+.card { width: min(520px, 100%); background: var(--card); border-radius: 16px; padding: 32px; text-align: center;
+  border: 1px solid rgba(255,255,255,0.06); }
+.logo { width: 56px; height: 56px; border-radius: 13px; }
+h1 { font-size: 22px; font-weight: 600; margin: 18px 0 6px; }
+.name { color: var(--accent); }
+.time { font-size: 40px; font-weight: 500; font-variant-numeric: tabular-nums; margin: 18px 0 2px; direction: ltr; }
+.muted { color: var(--muted); }
+.small { font-size: 12.5px; }
+.addr { direction: ltr; unicode-bidi: isolate; word-break: break-all; margin-top: 18px; }
+.row { display: flex; gap: 10px; justify-content: center; margin-top: 22px; flex-wrap: wrap; }
+button { font: inherit; border: 0; border-radius: 8px; padding: 7px 16px; cursor: pointer; background: rgba(255,255,255,0.1); color: var(--text); }
+button.primary { background: var(--accent); color: #fff; }
+[hidden] { display: none !important; }
+/* popup */
+body.popup { width: 300px; height: auto; }
+.popup .card { border-radius: 0; border: 0; padding: 18px; text-align: start; background: var(--bg); }
+.status { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.dot { width: 8px; height: 8px; border-radius: 4px; background: #ff9f0a; flex: none; }
+.dot.on { background: #30d158; }
+.popup p { margin: 10px 0 0; }

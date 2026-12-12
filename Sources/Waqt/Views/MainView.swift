@@ -88,6 +88,8 @@ struct MainView: View {
             .task { await Self.snapshotIfAsked() }
             // `--fake-prayer-warning` (hidden, with --snapshot): the start sheet with a prayer 16 minutes away.
             .task { if CommandLine.arguments.contains("--fake-prayer-warning") { focus.startTitle = "سكربت فيديو"; focus.startMinutes = 50; if !CommandLine.arguments.contains("--no-sheet") { focus.showStart = true } } }
+            // `--open-start-sheet` (hidden, with --snapshot): the session start sheet with its «قائمة الحظر» picker.
+            .task { if CommandLine.arguments.contains("--open-start-sheet") { focus.startTitle = "السكربتات"; focus.showStart = true } }
             .task { Updater.shared.start() }
             .onReceive(NotificationCenter.default.publisher(for: .showOnboarding)) { _ in showOnboarding = true }
     }
@@ -138,7 +140,9 @@ struct MainView: View {
         let a = CommandLine.arguments
         guard let i = a.firstIndex(of: "--snapshot"), i + 1 < a.count else { return }
         try? await Task.sleep(for: .seconds(4))
-        guard let view = NSApp.windows.first(where: { $0.isVisible && $0.frame.width > 500 })?.contentView?.superview,
+        let main = NSApp.windows.first(where: { $0.isVisible && $0.frame.width > 500 && $0.sheetParent == nil })
+        // An open sheet (e.g. the block-list editor) is its own window: capture it instead.
+        guard let view = (main?.attachedSheet ?? main)?.contentView?.superview,
               let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: a[i + 1]))

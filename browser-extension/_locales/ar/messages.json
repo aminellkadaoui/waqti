@@ -1,0 +1,52 @@
+{
+  "extName": {
+    "message": "وقتي · الحظر الدقيق"
+  },
+  "extDescription": {
+    "message": "يحظر أقسامًا من المواقع أثناء جلسات التركيز في تطبيق وقتي (مثل Reels والصفحة الرئيسية)، ويترك ما تحتاجه. محلي بالكامل: لا يجمع أي بيانات."
+  },
+  "blockedTitle": {
+    "message": "هذا القسم محظور أثناء التركيز"
+  },
+  "blockedCalm": {
+    "message": "خذ نفسًا، وعُد إلى ما خطّطت له."
+  },
+  "remaining": {
+    "message": "متبقٍ على نهاية الجلسة"
+  },
+  "back": {
+    "message": "رجوع"
+  },
+  "openNow": {
+    "message": "افتح الصفحة"
+  },
+  "ended": {
+    "message": "انتهى الحظر، يمكنك فتح الصفحة الآن."
+  },
+  "popupConnected": {
+    "message": "متصل بتطبيق وقتي"
+  },
+  "popupNotConnected": {
+    "message": "تطبيق وقتي غير مفتوح"
+  },
+  "popupOpenApp": {
+    "message": "افتح وقتي على هذا الجهاز ليعمل الحظر الدقيق."
+  },
+  "popupNoBlock": {
+    "message": "لا يوجد حظر يعمل الآن."
+  },
+  "popupActive": {
+    "message": "يعمل الآن: «$NAME$» · $COUNT$ قاعدة",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "privacy": {
+    "message": "يقرأ القواعد من وقتي على هذا الجهاز فقط (127.0.0.1). لا يرسل أي شيء إلى الإنترنت."
+  }
+}

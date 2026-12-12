@@ -24,6 +24,8 @@ cp Resources/Fonts/*.otf Resources/Reminders/reminders.json "$APP/Contents/Resou
 cp Resources/Brand/menubar.png Resources/Brand/menubar@2x.png "$APP/Contents/Resources/"
 # Interface languages (Arabic source + translations). Strings are looked up in Bundle.main, i.e. here.
 for L in ar en fr es; do cp -R "Resources/Localization/$L.lproj" "$APP/Contents/Resources/"; done
+# The browser extension for page blocking (copied by the app to Application Support, loaded unpacked by the user).
+rsync -a --exclude test browser-extension "$APP/Contents/Resources/"
 # Ad-hoc signature with a fixed designated requirement (the bundle id), so macOS keeps the
 # Accessibility / Automation / Calendar permissions across rebuilds and updates.
 codesign --force --sign - --identifier app.waqt.mac --requirements '=designated => identifier "app.waqt.mac"' "$APP"

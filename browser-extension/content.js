@@ -1,0 +1,73 @@
+// Waqti for the browser — runs in every page. Decides block/allow for the page's address with the
+// rules from the app (rules.js), on load and on every address change of single-page sites
+// (Instagram, YouTube change the address without loading a new page).
+(() => {
+  const R = globalThis.WaqtiRules;
+  if (!R || !/^https?:$/.test(location.protocol)) return;
+
+  // «Opened from outside»: this page was loaded with no referrer (a link from an app or a message,
+  // the address bar) or from another site's link. Only that first address counts as outside;
+  // moving on inside the site (YouTube's next video) does not.
+  const key = (u) => {
+    try {
+      const x = new URL(u);
+      return x.hostname.replace(/^www\./, '') + x.pathname.replace(/\/+$/, '') + '|' + (x.searchParams.get('v') || '');
+    } catch (e) { return ''; }
+  };
+  let refHost = '';
+  try { refHost = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) { refHost = ''; }
+  const outsideKey = (!refHost || !R.sameSite(refHost, location.hostname)) ? key(location.href) : null;
+  const fromOutside = (u) => outsideKey !== null && key(u) === outsideKey;
+
+  let state = null;
+  let lastURL = '';
+  let styleEl = null;
+  let leaving = false;
+
+  function setHideCSS(css) {
+    if (css) {
+      if (!styleEl) { styleEl = document.createElement('style'); styleEl.id = 'waqti-hide-recommendations'; }
+      if (styleEl.textContent !== css) styleEl.textContent = css;
+      if (!styleEl.isConnected) (document.head || document.documentElement).appendChild(styleEl);
+    } else if (styleEl) {
+      styleEl.remove();
+    }
+  }
+
+  function apply() {
+    if (leaving || !state) return;
+    const rules = state.active ? state.rules : null;
+    setHideCSS(rules ? R.hideCSS(location.hostname, rules) : '');
+    if (!rules) return;
+    const url = location.href;
+    const d = R.decide(url, fromOutside(url), rules);
+    if (!d.blocked) return;
+    leaving = true;
+    try { document.querySelectorAll('video, audio').forEach((m) => m.pause()); } catch (e) { /* page not ready */ }
+    const page = chrome.runtime.getURL('blocked.html') + '#' + encodeURIComponent(JSON.stringify({ u: url, r: d.rule }));
+    location.replace(page);
+  }
+
+  function check() {
+    if (location.href === lastURL) return;
+    lastURL = location.href;
+    apply();
+  }
+
+  function poll() {
+    try { chrome.runtime.sendMessage({ t: 'poll' }, () => void chrome.runtime.lastError); } catch (e) { /* extension reloaded */ }
+  }
+
+  try {
+    chrome.storage.local.get('waqti', (o) => { state = (o && o.waqti) || null; lastURL = location.href; apply(); });
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local' && changes.waqti) { state = changes.waqti.newValue || null; apply(); }
+    });
+  } catch (e) { return; }
+  poll();
+  setInterval(check, 400);
+  setInterval(() => { if (document.visibilityState === 'visible') poll(); }, 5000);
+  addEventListener('popstate', check);
+  addEventListener('hashchange', check);
+  document.addEventListener('DOMContentLoaded', () => { if (styleEl && !styleEl.isConnected) (document.head || document.documentElement).appendChild(styleEl); });
+})();

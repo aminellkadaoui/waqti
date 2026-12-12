@@ -1,0 +1,52 @@
+{
+  "extName": {
+    "message": "Waqti · Page blocking"
+  },
+  "extDescription": {
+    "message": "Blocks parts of websites during Waqti focus sessions (like Reels or the home feed) and keeps what you need open. Fully local: collects no data."
+  },
+  "blockedTitle": {
+    "message": "This section is blocked while you focus"
+  },
+  "blockedCalm": {
+    "message": "Take a breath and get back to what you planned."
+  },
+  "remaining": {
+    "message": "left in the session"
+  },
+  "back": {
+    "message": "Go back"
+  },
+  "openNow": {
+    "message": "Open the page"
+  },
+  "ended": {
+    "message": "The block is over; you can open the page now."
+  },
+  "popupConnected": {
+    "message": "Connected to Waqti"
+  },
+  "popupNotConnected": {
+    "message": "Waqti is not open"
+  },
+  "popupOpenApp": {
+    "message": "Open Waqti on this computer for page blocking to work."
+  },
+  "popupNoBlock": {
+    "message": "No block is on right now."
+  },
+  "popupActive": {
+    "message": "On now: “$NAME$” · $COUNT$ rules",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "privacy": {
+    "message": "Reads the rules from Waqti on this computer only (127.0.0.1). Sends nothing to the internet."
+  }
+}

@@ -21,7 +21,10 @@ struct StartSessionSheet: View {
     @State private var recentSites: [ActivityRow] = []
     @State private var extraSite = ""
     @State private var endBeforePrayer = false
+    @State private var preset: UUID?
+    @State private var presetTouched = false
     @Environment(PrayerStore.self) private var prayers
+    @Environment(BlockEngine.self) private var engine
 
     private var plannedEnd: Date {
         durationMode == 1 ? max(endAt, Date().addingTimeInterval(300)) : Date().addingTimeInterval(TimeInterval(max(5, minutes) * 60))
@@ -52,6 +55,14 @@ struct StartSessionSheet: View {
                 }
                 PrayerCrossingNotice(end: plannedEnd, endBefore: $endBeforePrayer)
                 Section {
+                    Toggle("احجب المشتتات طوال الجلسة (من قوائم الحظر، ما عدا ما اخترته كعمل)", isOn: $blockDistractions)
+                    if blockDistractions {
+                        PresetPicker(selection: Binding(get: { preset }, set: { preset = $0; presetTouched = true }))
+                        let rules = engine.contents(preset: preset).webRules
+                        if rules.needsExtension && !ExtensionBridge.shared.installed { ExtensionNotice() }
+                    }
+                }
+                Section {
                     TextField("كلمات المشروع", text: $keywords, prompt: Text("مثال: اسم المشروع، VSL"))
                     Text("اكتب كلمات تظهر في اسم الملف أو المجلد أو عنوان الصفحة. هكذا يُحسب وقتك في Premiere على هذا المشروع فقط، لا على أي مشروع آخر.")
                         .font(.caption).foregroundStyle(.secondary)
@@ -61,9 +72,12 @@ struct StartSessionSheet: View {
                 } header: { Text("ما الذي يُعدّ عملًا في هذه الجلسة؟") } footer: {
                     Text("كل شيء آخر يُحسب تشتتًا. مثلًا: إن كنت تكتب سكربتًا وتحتاج Instagram للبحث، اختره هنا.").font(.caption)
                 }
-                Toggle("احجب المشتتات طوال الجلسة (من قوائم الحظر، ما عدا ما اخترته كعمل)", isOn: $blockDistractions)
             }
             .formStyle(.grouped)
+            .onChange(of: title) {
+                // A title used before (a calendar event's title) brings back the list used with it.
+                if !presetTouched, let p = FocusStore.rememberedPreset(for: title), engine.presets.contains(where: { $0.id == p }) { preset = p }
+            }
             HStack {
                 Button("إلغاء") { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
@@ -101,6 +115,12 @@ struct StartSessionSheet: View {
         title = focus.startTitle
         if let m = focus.startMinutes { minutes = m; durationMode = 0 }
         endBeforePrayer = focus.startEndBeforePrayer; focus.startEndBeforePrayer = false
+        if AppDelegate.snapshotRun, CommandLine.arguments.contains("--demo-preset") {
+            engine.addDemoPreset(); focus.startPresetID = engine.presets.first { $0.name == "السكربتات" }?.id; focus.startPresetPicked = true
+        }
+        if focus.startPresetPicked { preset = focus.startPresetID; presetTouched = true }
+        else if let p = FocusStore.rememberedPreset(for: title), engine.presets.contains(where: { $0.id == p }) { preset = p }
+        focus.startPresetPicked = false; focus.startPresetID = nil
         let since = Calendar.current.date(byAdding: .day, value: -7, to: .now)!
         let evs = (try? tracker.db?.events(from: since, to: .now)) ?? []
         recentApps = Array(ActivitySummary.applications(evs).prefix(14))
@@ -129,7 +149,9 @@ struct StartSessionSheet: View {
             end = max(Date().addingTimeInterval(60), PrayerPause.prepTime(o))
         }
         let s = FocusSession(title: title, taskID: focus.startTaskID, start: Date(), plannedEnd: end,
-                             workApps: apps, workSites: pickedSites, keywords: kw, excludedSites: pickedExcluded, blockDistractions: blockDistractions)
+                             workApps: apps, workSites: pickedSites, keywords: kw, excludedSites: pickedExcluded, blockDistractions: blockDistractions,
+                             presetID: blockDistractions ? preset : nil)
+        if blockDistractions { FocusStore.rememberPreset(preset, for: title) }
         focus.start(s)
         focus.startTitle = ""; focus.startTaskID = nil; focus.startMinutes = nil; focus.startEndBeforePrayer = false
         dismiss()
@@ -237,14 +259,16 @@ struct SessionsView: View {
     @Environment(PrayerLogStore.self) private var prayerLog
     @AppStorage("focusScreenMinutes") private var minutes = 25
     @State private var cardEndBeforePrayer = false
+    @State private var cardPreset: UUID?
 
     /// The cards grow when the prayer warning shows (it used to push «ابدأ الجلسة» out of the card).
     private var cardsHeight: CGFloat {
         guard focus.running == nil else { return 320 }
+        let base: CGFloat = 352
         let now = Date(), occs = PrayerPause.occurrences(prayers)
         let inside = PrayerPause.current(at: now, occurrences: occs, graceMinutes: prayerLog.graceMinutes).flatMap { prayerLog.manual[$0.id] == true ? nil : $0 }
         let cross = PrayerPause.crossing(start: now, end: now.addingTimeInterval(TimeInterval(minutes * 60)), occurrences: occs)
-        return 320 + (inside != nil ? 34 : 0) + (cross != nil ? 84 : 0)
+        return base + (inside != nil ? 34 : 0) + (cross != nil ? 84 : 0)
     }
 
     private var todaySessions: [FocusSession] { focus.sessions.filter { Calendar.current.isDateInToday($0.start) } }
@@ -347,8 +371,13 @@ extension SessionsView {
                     ForEach([25, 50, 90], id: \.self) { Text("\($0) د").tag($0) }
                 }
                 .pickerStyle(.segmented).labelsHidden().frame(width: 200)
+                PresetPicker(selection: $cardPreset, compact: true).frame(width: 240)
                 PrayerCrossingNotice(end: Date().addingTimeInterval(TimeInterval(minutes * 60)), endBefore: $cardEndBeforePrayer, compact: true)
-                Button { focus.startMinutes = minutes; focus.startEndBeforePrayer = cardEndBeforePrayer; focus.showStart = true } label: { Text("ابدأ الجلسة").padding(.horizontal, 10) }
+                Button {
+                    focus.startMinutes = minutes; focus.startEndBeforePrayer = cardEndBeforePrayer
+                    focus.startPresetID = cardPreset; focus.startPresetPicked = true
+                    focus.showStart = true
+                } label: { Text("ابدأ الجلسة").padding(.horizontal, 10) }
                     .buttonStyle(.borderedProminent)
             } else if let r = focus.running, r.isPaused {
                 HStack {
@@ -386,9 +415,10 @@ extension SessionsView {
         let ref = focus.running ?? focus.sessions.last
         let workSites = Set(ref?.workSites ?? [])
         let workApps = Set((ref?.workApps ?? []).map(\.bundleID))
-        let lists = blocks.blocks.filter { !BlockList.isQuickFocus($0) }
-        let blockedSites = Array(Set(lists.flatMap(\.sites)).subtracting(workSites)).sorted().prefix(8)
-        let blockedApps = Array(Dictionary(lists.flatMap(\.apps).filter { !workApps.contains($0.bundleID) }.map { ($0.bundleID, $0) }, uniquingKeysWith: { a, _ in a }).values).sorted { $0.name < $1.name }.prefix(6)
+        // The running session's list, or the one picked on the card.
+        let content = blocks.contents(preset: focus.running.map(\.presetID) ?? cardPreset)
+        let blockedSites = Array(Set(content.sites).subtracting(workSites)).sorted().prefix(8)
+        let blockedApps = content.apps.filter { !workApps.contains($0.bundleID) }.prefix(6)
         return VStack(alignment: .leading, spacing: 10) {
             Text("تطبيقات العمل").font(.caption).foregroundStyle(.secondary)
             if (ref?.workApps ?? []).isEmpty && workSites.isEmpty {
@@ -399,7 +429,7 @@ extension SessionsView {
                     ForEach(ref?.workSites ?? [], id: \.self) { s in chip { SiteIcon(domain: s, size: 14) } text: { Text(s) } }
                 }
             }
-            Text("محظور أثناء الجلسة").font(.caption).foregroundStyle(.secondary).padding(.top, 2)
+            Text("محظور أثناء الجلسة · \(content.name)").font(.caption).foregroundStyle(.secondary).padding(.top, 2)
             if blockedSites.isEmpty && blockedApps.isEmpty {
                 Text("لا توجد قوائم حظر بعد.").font(.callout).foregroundStyle(.secondary)
             } else {

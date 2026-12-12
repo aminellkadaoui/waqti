@@ -5,8 +5,14 @@ struct BlockList: Codable, Identifiable, Hashable {
     var id = UUID()
     var name: String
     var enabled = false
+    /// Blocked: whole sites ("instagram.com") or pages ("instagram.com/reels"), see WebRules.
     var sites: [String] = []
+    /// Allowed pages inside blocked sites (they beat the block rules; need the browser extension).
     var exceptions: [String] = []
+    /// Pages allowed only when opened from outside their site, e.g. "youtube.com/watch" (optional: older files).
+    var allowFromOutside: [String]? = nil
+    /// Sites whose recommendations the extension hides, e.g. "youtube.com" (optional: older files).
+    var hideRecommendations: [String]? = nil
     var apps: [BlockedApp] = []
     var schedule = BlockSchedule()
     var breakRule = BreakRule()

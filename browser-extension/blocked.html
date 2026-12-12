@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Waqti</title>
+  <link rel="stylesheet" href="page.css">
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <img class="logo" src="icons/icon128.png" alt="">
+      <h1><span id="title"></span><span id="sep" hidden> · </span><span id="name" class="name"></span></h1>
+      <div id="time" class="time" hidden></div>
+      <div id="left" class="muted" hidden></div>
+      <div id="calm" class="muted"></div>
+      <div id="ended" hidden>
+        <p id="endedText"></p>
+        <div class="row"><button id="open" class="primary"></button></div>
+      </div>
+      <div class="row" id="actions"><button id="back"></button></div>
+      <div id="addr" class="addr muted small"></div>
+    </div>
+  </div>
+  <script src="rules.js"></script>
+  <script src="blocked.js"></script>
+</body>
+</html>

@@ -88,6 +88,7 @@ struct MenuBarView: View {
     @State private var todayTotal: TimeInterval = 0
     @State private var focusMinutes = 25
     @State private var quickEndBeforePrayer = false
+    @State private var quickPreset: UUID? = UserDefaults.standard.string(forKey: "quickFocusPreset").flatMap(UUID.init)
 
     var body: some View {
         @Bindable var tracker = tracker
@@ -145,8 +146,9 @@ struct MenuBarView: View {
                 Picker("", selection: $focusMinutes) { ForEach([15, 25, 45, 60, 90], id: \.self) { Text("\($0) د").tag($0) } }
                     .labelsHidden().frame(width: 80)
                 Button("حظر سريع") { startFocus() }
-                    .help("يشغّل حظر «تركيز سريع» على كل المواقع والتطبيقات المحظورة لديك، لمدة محددة ومقفلًا بمؤقت")
+                    .help("يشغّل حظر «تركيز سريع» بقائمة الحظر المختارة، لمدة محددة ومقفلًا بمؤقت")
             }
+            PresetPicker(selection: $quickPreset, compact: true).controlSize(.small)
             PrayerCrossingNotice(end: Date().addingTimeInterval(TimeInterval(focusMinutes * 60)), endBefore: $quickEndBeforePrayer, compact: true)
             Divider()
             HStack {
@@ -174,7 +176,7 @@ struct MenuBarView: View {
         if quickEndBeforePrayer, let o = PrayerPause.crossing(start: Date(), end: Date().addingTimeInterval(TimeInterval(m * 60)), occurrences: PrayerPause.occurrences(prayers)) {
             m = PrayerPause.minutesBefore(o, from: Date())
         }
-        engine.startQuickFocus(minutes: m)
+        engine.startQuickFocus(minutes: m, preset: quickPreset)
     }
 
     private func todays() -> [PrayerStore.Occurrence] {

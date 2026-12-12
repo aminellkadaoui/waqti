@@ -13,6 +13,12 @@ final class BlockEngine {
     private(set) var active: [BlockList] = []
     /// Set by FocusStore while a focus session that blocks distractions is running.
     var sessionBlock: BlockList?
+    /// End of the running session (for the extension's «remaining time»), set by FocusStore.
+    var sessionEndsAt: Date?
+    /// Page rules of everything on now, for the browser extension (ExtensionBridge).
+    var activeWebRules: WebRules.RuleSet {
+        active.reduce(into: WebRules.RuleSet()) { $0.merge($1.webRules) }
+    }
     private(set) var pausedForPrayer: [UUID: Date] = [:]
     /// Times a blocked app or site was opened today.
     private(set) var attemptsToday = 0
@@ -49,6 +55,8 @@ final class BlockEngine {
     static func dayKey(_ d: Date) -> String { let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; return f.string(from: d) }
 
     private func save() {
+        // A snapshot run is a hidden second copy of the app: it never writes the user's lists.
+        guard !AppDelegate.snapshotRun else { return }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? JSONEncoder().encode(blocks).write(to: folder.appendingPathComponent("blocks.json"), options: .atomic)
     }
@@ -62,6 +70,7 @@ final class BlockEngine {
         }
         NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: nil, queue: .main) { [weak self] _ in self?.calendarFetchedAt = .distantPast }
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { _, _ in }
+        ExtensionBridge.shared.start(engine: self)
         tick()
     }
 
@@ -179,10 +188,12 @@ final class BlockEngine {
         var entries: [BlockerState.Entry] = []
         // Quick focus is held by the service only until the next get-ready time: it pauses for the prayer.
         let nextPrep = prayers?.occurrences().map { PrayerPause.prepTime($0) }.first { $0 > now }
+        // A site with allow rules (instagram.com/* …) stays open at system level: the extension decides per page.
+        let open = WebRules.hostsWithAllowRules(activeWebRules)
         for b in active {
             var sticky: Date? = b.lock.kind == .timer ? b.lock.until : nil
             if BlockList.isQuickFocus(b), let s = sticky, let p = nextPrep, p < s { sticky = p }
-            for s in b.sites { entries.append(.init(site: s, until: sticky)) }
+            for s in b.sites where !WebRules.keepsOpenForExtension(s, hosts: open) { entries.append(.init(site: s, until: sticky)) }
         }
         let state = BlockerState(updated: now, entries: entries.sorted { $0.site < $1.site })
         let enc = JSONEncoder(); enc.outputFormatting = .sortedKeys; enc.dateEncodingStrategy = .secondsSince1970
@@ -238,16 +249,17 @@ final class BlockEngine {
     func lockState(_ b: BlockList) -> LockCheck { b.enabled ? LockCheck.check(b.lock) : .free }
 
     /// Quick focus: one block «تركيز سريع» with everything from the other blocks, locked with a timer.
-    func startQuickFocus(minutes: Int) {
+    /// `preset`: one block list (its sites, page rules and apps); nil = everything from all lists.
+    func startQuickFocus(minutes: Int, preset: UUID? = nil) {
         quickPause = nil
         let until = Date().addingTimeInterval(TimeInterval(minutes * 60))
         var b = blocks.first(where: BlockList.isQuickFocus) ?? BlockList.new(BlockList.quickFocusName)
         b.name = BlockList.quickFocusName
-        let others = blocks.filter { !BlockList.isQuickFocus($0) }
-        var sites = Set(others.flatMap(\.sites))
-        if sites.isEmpty { sites = Set(SiteCategories.all[0].1 + SiteCategories.all[1].1) }
-        b.sites = sites.sorted()
-        b.apps = Array(Dictionary(others.flatMap(\.apps).map { ($0.bundleID, $0) }, uniquingKeysWith: { a, _ in a }).values)
+        let content = contents(preset: preset)
+        b.sites = content.sites; b.exceptions = content.exceptions
+        b.allowFromOutside = content.allowFromOutside; b.hideRecommendations = content.hideRecommendations
+        b.apps = content.apps
+        UserDefaults.standard.set(preset?.uuidString, forKey: "quickFocusPreset")
         b.schedule = BlockSchedule(); b.breakRule = BreakRule()
         b.lock = BlockLock(); b.lock.kind = .timer; b.lock.until = until; b.lock.lockedAt = Date()
         b.enabled = true
@@ -274,11 +286,42 @@ final class BlockEngine {
                       String(localized: "بقي \(durationText(off.timeIntervalSince(at))). استأنفه بعد الصلاة."), kind: .session)
     }
 
-    /// «استئناف» after the prayer: quick focus again for the minutes it still had.
+    /// «استئناف» after the prayer: quick focus again for the minutes it still had (same block list).
     func resumeQuickFocus() {
         guard let q = quickPause else { return }
         quickPause = nil
-        startQuickFocus(minutes: max(1, Int((q.remaining / 60).rounded(.up))))
+        let preset = UserDefaults.standard.string(forKey: "quickFocusPreset").flatMap(UUID.init)
+        startQuickFocus(minutes: max(1, Int((q.remaining / 60).rounded(.up))), preset: preset)
+    }
+
+    /// `--demo-preset` (hidden, snapshot runs only; never saved): a sample list «السكربتات» for screenshots.
+    func addDemoPreset() {
+        guard AppDelegate.snapshotRun, !blocks.contains(where: { $0.name == "السكربتات" }) else { return }
+        var b = BlockList.new("السكربتات")
+        for site in SiteRuleChips.all { for c in SiteRuleChips.defaults(site) { b.set(c, on: true) } }
+        b.sites.append("tiktok.com")
+        b.exceptions.append("instagram.com/natgeo")
+        blocks.insert(b, at: 0)
+    }
+
+    /// Lists that can be picked as «قائمة الحظر» of a session (not the quick-focus one).
+    var presets: [BlockList] { blocks.filter { !BlockList.isQuickFocus($0) } }
+
+    /// What a session or quick focus blocks: one block list (preset), or all lists together (nil, or a deleted list).
+    /// With no list at all, social media and video sites.
+    func contents(preset: UUID?) -> BlockList {
+        let lists = presets.filter { preset == nil || $0.id == preset }
+        let chosen = lists.isEmpty ? presets : lists
+        var out = BlockList.new(chosen.count == 1 ? chosen[0].name : String(localized: "كل القوائم"))
+        var rules = WebRules.RuleSet()
+        for l in chosen { rules.merge(l.webRules) }
+        if rules.block.isEmpty && preset == nil { rules.block = SiteCategories.all[0].1 + SiteCategories.all[1].1 }
+        out.sites = rules.block; out.exceptions = rules.allow
+        out.allowFromOutside = rules.allowFromOutside.isEmpty ? nil : rules.allowFromOutside
+        out.hideRecommendations = rules.hideRecommendations.isEmpty ? nil : rules.hideRecommendations
+        out.apps = Array(Dictionary(chosen.flatMap(\.apps).map { ($0.bundleID, $0) }, uniquingKeysWith: { a, _ in a }).values)
+            .sorted { $0.name < $1.name }
+        return out
     }
 
     /// Switches a block off at a time (used by quick focus). Kept in the block itself so it survives restarts.

@@ -22,6 +22,8 @@ struct FocusSession: Codable, Identifiable, Hashable {
     var excludedSites: [String]? = nil
     /// Block the distraction lists during the session (work sites/apps stay open).
     var blockDistractions = true
+    /// «قائمة الحظر» of this session: one block list (preset); nil = all lists together.
+    var presetID: UUID? = nil
 
     // Review, filled at the end
     var rating: Int? = nil           // 1…5
@@ -241,6 +243,23 @@ final class FocusStore {
     private var offeredResume = Set<String>()
     /// Start sheet: «اجعلها تنتهي قبل الصلاة» picked on the Focus screen card.
     var startEndBeforePrayer = false
+    /// Start sheet: «قائمة الحظر» picked on the Focus screen card (nil = all lists).
+    var startPresetID: UUID?
+    var startPresetPicked = false
+
+    /// The block list used last for a session with this title (a calendar event's title, e.g. «السكربتات»).
+    static func rememberedPreset(for title: String) -> UUID? {
+        let t = title.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty, let d = UserDefaults.standard.dictionary(forKey: "presetForTitle") as? [String: String] else { return nil }
+        return d[t].flatMap(UUID.init)
+    }
+    static func rememberPreset(_ id: UUID?, for title: String) {
+        let t = title.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty, !AppDelegate.snapshotRun else { return }
+        var d = (UserDefaults.standard.dictionary(forKey: "presetForTitle") as? [String: String]) ?? [:]
+        d[t] = id?.uuidString
+        UserDefaults.standard.set(d, forKey: "presetForTitle")
+    }
     private var lastSlipScan = Date.distantPast
     private var warnedAt: Date?
     /// Events already turned into a session (so finishing one does not restart it).
@@ -418,6 +437,7 @@ final class FocusStore {
             guard !startedEvents.contains(key), let rule = ew.rule(for: e) else { continue }
             startedEvents.insert(key)
             var s = rule.session(for: e)
+            s.presetID = Self.rememberedPreset(for: s.title)
             s.start = max(e.startDate, now.addingTimeInterval(-60))
             s.updatedAt = Date()
             sessions.append(s)
@@ -456,21 +476,18 @@ final class FocusStore {
         if let s = sessions.last(where: { $0.endedAt == nil && !$0.isPaused && now >= $0.plannedEnd }) { finish(s.id); return }
         startSessionForCurrentEvent()
         if running == nil, engine.quickPause != nil { offerResumeIfReady() }
+        engine.sessionEndsAt = running?.plannedEnd
         guard let s = running else { engine.sessionBlock = nil; return }
         if s.isPaused { engine.sessionBlock = nil; offerResumeIfReady(); return }
         warnIfDistracted(s)
         guard s.blockDistractions else { engine.sessionBlock = nil; return }
-        // Everything on the block lists, minus what is work in this session.
-        let others = engine.blocks.filter { !BlockList.isQuickFocus($0) }
-        var sites = Set(others.flatMap(\.sites))
-        if sites.isEmpty { sites = Set(SiteCategories.all[0].1 + SiteCategories.all[1].1) }
-        sites = sites.filter { site in !s.workSites.contains { site == $0 || site.hasPrefix($0 + "/") || $0.hasPrefix(site) } }
-        var b = BlockList.new(String(localized: "جلسة: \(s.title)"))
+        // The session's block list (or all lists), minus what is work in this session.
+        var b = engine.contents(preset: s.presetID)
+        b.name = s.presetID == nil ? String(localized: "جلسة: \(s.title)") : b.name
         b.id = s.id
         b.enabled = true
-        b.sites = sites.sorted()
-        b.apps = Array(Dictionary(others.flatMap(\.apps).map { ($0.bundleID, $0) }, uniquingKeysWith: { a, _ in a }).values)
-            .filter { a in !s.workApps.contains { $0.bundleID == a.bundleID } }
+        b.sites = b.sites.filter { site in !s.workSites.contains { site == $0 || site.hasPrefix($0 + "/") || $0.hasPrefix(site) } }
+        b.apps = b.apps.filter { a in !s.workApps.contains { $0.bundleID == a.bundleID } }
         if engine.sessionBlock != b { engine.sessionBlock = b }
     }
 }

@@ -1,0 +1,52 @@
+{
+  "extName": {
+    "message": "Waqti · Bloqueo preciso"
+  },
+  "extDescription": {
+    "message": "Bloquea partes de sitios durante las sesiones de enfoque de Waqti (Reels, el inicio…) y deja abierto lo que necesitas. Totalmente local: no recoge datos."
+  },
+  "blockedTitle": {
+    "message": "Esta sección está bloqueada mientras te enfocas"
+  },
+  "blockedCalm": {
+    "message": "Respira y vuelve a lo que planeaste."
+  },
+  "remaining": {
+    "message": "quedan en la sesión"
+  },
+  "back": {
+    "message": "Volver"
+  },
+  "openNow": {
+    "message": "Abrir la página"
+  },
+  "ended": {
+    "message": "El bloqueo terminó; ya puedes abrir la página."
+  },
+  "popupConnected": {
+    "message": "Conectado a Waqti"
+  },
+  "popupNotConnected": {
+    "message": "Waqti no está abierto"
+  },
+  "popupOpenApp": {
+    "message": "Abre Waqti en este equipo para que funcione el bloqueo."
+  },
+  "popupNoBlock": {
+    "message": "No hay ningún bloqueo activo ahora."
+  },
+  "popupActive": {
+    "message": "Activo: «$NAME$» · $COUNT$ reglas",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "privacy": {
+    "message": "Lee las reglas de Waqti solo en este equipo (127.0.0.1). No envía nada a internet."
+  }
+}

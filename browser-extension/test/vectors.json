@@ -1,0 +1,111 @@
+{
+  "about": "Shared cases for WebRules.swift (WebRulesTests) and rules.js (node test/run.mjs). Both must agree.",
+  "groups": [
+    {
+      "name": "instagram: feed, reels tab, stories, direct and explore blocked; profiles, posts and reels by link allowed",
+      "rules": {
+        "block": ["instagram.com/$", "instagram.com/reels", "instagram.com/stories", "instagram.com/direct", "instagram.com/explore"],
+        "allow": ["instagram.com/*", "instagram.com/reel/*", "instagram.com/p/*"]
+      },
+      "cases": [
+        {"url": "https://www.instagram.com/", "blocked": true},
+        {"url": "https://www.instagram.com", "blocked": true},
+        {"url": "https://www.instagram.com/?variant=following", "blocked": true},
+        {"url": "https://www.instagram.com/reels/", "blocked": true},
+        {"url": "https://www.instagram.com/reels/C9xYz12AbCd/", "blocked": true},
+        {"url": "https://www.instagram.com/stories/natgeo/3412341234/", "blocked": true},
+        {"url": "https://www.instagram.com/direct/inbox/", "blocked": true},
+        {"url": "https://www.instagram.com/explore/", "blocked": true},
+        {"url": "https://www.instagram.com/explore/tags/design/", "blocked": true},
+        {"url": "https://www.instagram.com/natgeo/", "blocked": false},
+        {"url": "https://www.instagram.com/NatGeo/tagged/", "blocked": false},
+        {"url": "https://www.instagram.com/reel/C9xYz12AbCd/?igsh=abc", "blocked": false},
+        {"url": "https://www.instagram.com/p/C9xYz12AbCd/", "blocked": false},
+        {"url": "https://m.instagram.com/reels/", "blocked": true},
+        {"url": "https://www.instagramfake.com/reels/", "blocked": false}
+      ]
+    },
+    {
+      "name": "instagram: only listed accounts (whole site blocked, accounts and posts allowed)",
+      "rules": {
+        "block": ["instagram.com", "instagram.com/reels"],
+        "allow": ["instagram.com/natgeo", "instagram.com/p/*", "instagram.com/reel/*"]
+      },
+      "cases": [
+        {"url": "https://www.instagram.com/", "blocked": true},
+        {"url": "https://www.instagram.com/someoneelse/", "blocked": true},
+        {"url": "https://www.instagram.com/natgeo/", "blocked": false},
+        {"url": "https://www.instagram.com/natgeo/reels/", "blocked": false},
+        {"url": "https://www.instagram.com/p/ABC/", "blocked": false},
+        {"url": "https://www.instagram.com/reels/ABC/", "blocked": true}
+      ]
+    },
+    {
+      "name": "youtube: home, shorts, feed blocked; watch only when opened from outside",
+      "rules": {
+        "block": ["youtube.com/$", "youtube.com/shorts", "youtube.com/feed"],
+        "allow_from_outside": ["youtube.com/watch"],
+        "hide_recommendations": ["youtube.com"]
+      },
+      "cases": [
+        {"url": "https://www.youtube.com/", "blocked": true},
+        {"url": "https://www.youtube.com/shorts/abc123", "blocked": true},
+        {"url": "https://www.youtube.com/feed/subscriptions", "blocked": true},
+        {"url": "https://www.youtube.com/feed/history", "blocked": true},
+        {"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "outside": true, "blocked": false},
+        {"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s", "outside": true, "blocked": false},
+        {"url": "https://www.youtube.com/watch?v=other", "outside": false, "blocked": true},
+        {"url": "https://m.youtube.com/watch?v=x", "outside": false, "blocked": true},
+        {"url": "https://m.youtube.com/watch?v=x", "outside": true, "blocked": false},
+        {"url": "https://www.youtube.com/results?search_query=editing", "blocked": false},
+        {"url": "https://www.youtube.com/@veritasium", "blocked": false},
+        {"url": "https://studio.youtube.com/", "blocked": true}
+      ]
+    },
+    {
+      "name": "youtube: whole site blocked, one channel and outside links allowed",
+      "rules": {
+        "block": ["youtube.com"],
+        "allow": ["youtube.com/@veritasium"],
+        "allow_from_outside": ["youtube.com/watch"]
+      },
+      "cases": [
+        {"url": "https://www.youtube.com/", "blocked": true},
+        {"url": "https://www.youtube.com/results?search_query=x", "blocked": true},
+        {"url": "https://www.youtube.com/@veritasium/videos", "blocked": false},
+        {"url": "https://www.youtube.com/@other", "blocked": true},
+        {"url": "https://www.youtube.com/watch?v=1", "outside": true, "blocked": false},
+        {"url": "https://www.youtube.com/watch?v=1", "outside": false, "blocked": true}
+      ]
+    },
+    {
+      "name": "allow beats block on a tie; custom rules",
+      "rules": {
+        "block": ["example.com/docs", "reddit.com", "news.site.com"],
+        "allow": ["example.com/docs", "reddit.com/r/swift"]
+      },
+      "cases": [
+        {"url": "https://example.com/docs/intro", "blocked": false},
+        {"url": "https://example.com/", "blocked": false},
+        {"url": "https://www.reddit.com/", "blocked": true},
+        {"url": "https://old.reddit.com/r/swift/comments/1", "blocked": false},
+        {"url": "https://www.reddit.com/r/funny", "blocked": true},
+        {"url": "https://news.site.com/a", "blocked": true},
+        {"url": "https://site.com/a", "blocked": false},
+        {"url": "chrome://extensions", "blocked": false},
+        {"url": "not a url", "blocked": false}
+      ]
+    },
+    {
+      "name": "patterns are written loosely: scheme, www, upper case, trailing slash, query",
+      "rules": {
+        "block": ["https://www.TikTok.com/", "HTTPS://www.instagram.com/Reels/?x=1"]
+      },
+      "cases": [
+        {"url": "https://www.tiktok.com/foryou", "blocked": true},
+        {"url": "https://www.instagram.com/reels/", "blocked": true},
+        {"url": "https://www.instagram.com/natgeo/", "blocked": false}
+      ]
+    }
+  ]
+}

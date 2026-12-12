@@ -12,7 +12,7 @@ struct BlocksView: View {
         var title: String { self == .blocks ? String(localized: "المواقع والتطبيقات") : String(localized: "تجميد الجهاز") }
     }
     enum SheetKind: Identifiable {
-        case editor(UUID), schedule(UUID), lock(UUID), breaks(UUID), unlock(UUID)
+        case editor(UUID), schedule(UUID), lock(UUID), breaks(UUID), unlock(UUID), wizard, extensionHelp
         var id: String { "\(self)" }
     }
 
@@ -20,10 +20,17 @@ struct BlocksView: View {
     @State private var sheet: SheetKind?
     @State private var unlocked: Set<UUID> = []
     @State private var alert: String?
+    private let bridge = ExtensionBridge.shared
+
+    /// Any list with page rules (and the extension never talked to the app): say how to install it.
+    private var needsExtension: Bool {
+        !bridge.installed && engine.presets.contains { $0.webRules.needsExtension }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             if !service.installed { serviceBanner }
+            if needsExtension && tab == .blocks { extensionBanner }
             switch tab {
             case .blocks: blockList
             case .freeze: FreezePane()
@@ -37,10 +44,21 @@ struct BlocksView: View {
                     .pickerStyle(.segmented).labelsHidden().frame(width: 280)
             }
             ToolbarItem(placement: .primaryAction) {
+                Button { sheet = .wizard } label: { Label("أنشئ قائمة بمساعدة الذكاء الاصطناعي", systemImage: "sparkles") }
+                    .help("أنشئ قائمة بمساعدة الذكاء الاصطناعي")
+            }
+            ToolbarItem(placement: .primaryAction) {
                 Button { addBlock() } label: { Label("حظر جديد", systemImage: "plus") }
             }
         }
         .sheet(item: $sheet) { s in sheetView(s).environment(engine).environment(\.layoutDirection, AppLanguage.direction) }
+        .task {
+            // `--open-block-editor <name>` / `--open-block-wizard` (hidden, with --snapshot): open a sheet for screenshots.
+            let a = CommandLine.arguments
+            if AppDelegate.snapshotRun, a.contains("--demo-preset") { engine.addDemoPreset() }
+            if let i = a.firstIndex(of: "--open-block-editor"), i + 1 < a.count, let b = engine.blocks.first(where: { $0.name == a[i + 1] }) ?? engine.presets.first { sheet = .editor(b.id) }
+            if a.contains("--open-block-wizard") { sheet = .wizard }
+        }
         .alert(alert ?? "", isPresented: Binding(get: { alert != nil }, set: { if !$0 { alert = nil } })) { Button("حسنًا") {} }
     }
 
@@ -58,6 +76,10 @@ struct BlocksView: View {
                         Button("حظر جديد") { addBlock() }.buttonStyle(.borderedProminent)
                     }
                     .padding(.top, 40)
+                }
+                if !engine.blocks.isEmpty {
+                    Text("كل قائمة تصلح أيضًا «قائمة حظر» لجلسة تركيز: اخترها عند بدء الجلسة، فتعمل طوال الجلسة فقط، حتى لو كانت مطفأة هنا.")
+                        .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 ForEach(sortedBlocks) { b in card(b) }
                 if !engine.blocks.isEmpty {
@@ -100,6 +122,7 @@ struct BlocksView: View {
         }
         .contextMenu {
             Button("تعديل الاسم والمحتوى…") { open(.editor(b.id), b) }
+            Button("تصدير ملف…") { BlockListExport.save(b) }
             Button("نسخ") { var c = b; c.id = UUID(); c.name += String(localized: " (نسخة)"); c.enabled = false; c.lock = BlockLock(); engine.blocks.append(c) }
             Divider()
             Button("حذف", role: .destructive) {
@@ -119,9 +142,11 @@ struct BlocksView: View {
     }
 
     private func whatLabel(_ b: BlockList) -> String {
-        if b.sites.isEmpty && b.apps.isEmpty { return String(localized: "فارغ: أضف مواقع وتطبيقات") }
+        if b.sites.isEmpty && b.apps.isEmpty && b.exceptions.isEmpty { return String(localized: "فارغ: أضف مواقع وتطبيقات") }
         var parts: [String] = []
         if !b.sites.isEmpty { parts.append(String(localized: "\(b.sites.count) مواقع")) }
+        let allows = b.exceptions.count + (b.allowFromOutside ?? []).count
+        if allows > 0 { parts.append(String(localized: "\(allows) مسموح")) }
         if !b.apps.isEmpty { parts.append(String(localized: "\(b.apps.count) تطبيقات")) }
         return parts.joined(separator: " · ")
     }
@@ -178,6 +203,8 @@ struct BlocksView: View {
         case .lock(let id): LockSheet(blockID: id)
         case .breaks(let id): BreakSheet(blockID: id)
         case .unlock(let id): UnlockSheet(blockID: id) { unlocked.insert(id) }
+        case .wizard: BlockListWizardSheet { id in DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { sheet = .editor(id) } }
+        case .extensionHelp: ExtensionHelpSheet()
         }
     }
 
@@ -193,6 +220,16 @@ struct BlocksView: View {
         .font(.callout).padding(10).background(.orange.opacity(0.12))
     }
 
+    private var extensionBanner: some View {
+        HStack {
+            Image(systemName: "puzzlepiece.extension.fill").foregroundStyle(.orange)
+            Text("في قوائمك قواعد صفحات (مثل Reels)، وهي تحتاج إلى إضافة «وقتي» في المتصفح. بدونها لا تُحظر هذه الأقسام.")
+            Spacer()
+            Button("طريقة التثبيت") { sheet = .extensionHelp }
+        }
+        .font(.callout).padding(10).background(.orange.opacity(0.12))
+    }
+
     private var footer: some View {
         HStack(spacing: 14) {
             Label(service.installed ? "خدمة الحظر: مثبّتة" : "خدمة الحظر: غير مثبّتة",
@@ -201,6 +238,8 @@ struct BlocksView: View {
             Label(engine.blocks.contains { $0.enabled && $0.lock.kind != .none } ? "يوجد قفل فعّال" : "لا يوجد قفل", systemImage: "lock")
                 .foregroundStyle(.secondary)
             Spacer()
+            Label(bridge.installed ? "إضافة المتصفح: متصلة" : "إضافة المتصفح: غير مثبّتة", systemImage: "puzzlepiece.extension")
+                .foregroundStyle(bridge.installed ? .green : .secondary)
             Text("محاولات فتح المحظور اليوم: \(engine.attemptsToday)").foregroundStyle(.secondary)
             if let m = service.message { Text(m).foregroundStyle(.secondary) }
         }
@@ -275,16 +314,28 @@ struct BlockEditorSheet: View {
     @State private var input = ""
     @State private var selection = Set<String>()
     @State private var loaded = false
+    @State private var outsideOnly = false
 
     var body: some View {
         BlockSheetFrame(title: "ماذا يحظر «\(draft.name)»؟", onSave: save) {
             TextField("اسم الحظر", text: $draft.name).textFieldStyle(.roundedBorder).frame(maxWidth: 300)
-            Picker("", selection: $tab) { Text("المواقع").tag(0); Text("الاستثناءات").tag(1); Text("التطبيقات").tag(2) }
-                .pickerStyle(.segmented).labelsHidden().frame(width: 320)
-            if tab < 2 { sitesPane } else { appsPane }
+            Picker("", selection: $tab) {
+                Text("المواقع").tag(0); Text("الاستثناءات").tag(1); Text("قواعد جاهزة").tag(3); Text("التطبيقات").tag(2)
+            }
+            .pickerStyle(.segmented).labelsHidden().frame(width: 420)
+            switch tab {
+            case 0, 1: sitesPane
+            case 3: SiteRulesPane(draft: $draft)
+            default: appsPane
+            }
+            if draft.webRules.needsExtension && !ExtensionBridge.shared.installed { ExtensionNotice() }
         }
-        .frame(width: 560, height: 520)
-        .onAppear { if !loaded, let b = engine.blocks.first(where: { $0.id == blockID }) { draft = b; loaded = true } }
+        .frame(width: 660, height: 620)
+        .onAppear {
+            if !loaded, let b = engine.blocks.first(where: { $0.id == blockID }) { draft = b; loaded = true }
+            let a = CommandLine.arguments  // `--editor-tab 3` (hidden, for screenshots)
+            if let i = a.firstIndex(of: "--editor-tab"), i + 1 < a.count, let t = Int(a[i + 1]) { tab = t }
+        }
     }
 
     private var list: Binding<[String]> { tab == 0 ? $draft.sites : $draft.exceptions }
@@ -305,16 +356,26 @@ struct BlockEditorSheet: View {
                     .fixedSize()
                 }
             }
-            List(list.wrappedValue, id: \.self, selection: $selection) { s in
-                Label(s, systemImage: s.contains("/") ? "link" : "globe")
+            if tab == 1 {
+                Toggle("فقط إذا فُتحت الصفحة من رابط خارج الموقع (مثل فيديو YouTube أرسله لك أحد)", isOn: $outsideOnly).font(.callout)
             }
-            .onDeleteCommand { list.wrappedValue.removeAll { selection.contains($0) } }
-            .frame(minHeight: 240)
+            List(selection: $selection) {
+                ForEach(list.wrappedValue, id: \.self) { s in
+                    Label { Text(verbatim: s) } icon: { Image(systemName: s.contains("/") ? "link" : "globe") }
+                }
+                if tab == 1 {
+                    ForEach(draft.allowFromOutside ?? [], id: \.self) { s in
+                        Label { Text(verbatim: s) + Text("  · ") + Text("من رابط خارجي فقط").foregroundStyle(.secondary) } icon: { Image(systemName: "arrow.up.forward.square") }
+                    }
+                }
+            }
+            .onDeleteCommand(perform: removeSelected)
+            .frame(minHeight: 220)
             HStack {
-                Button("حذف المحدد") { list.wrappedValue.removeAll { selection.contains($0) } }.disabled(selection.isEmpty)
+                Button("حذف المحدد", action: removeSelected).disabled(selection.isEmpty)
                 Spacer()
-                Text(tab == 0 ? "يُحظر الموقع مع كل صفحاته. الرابط الذي فيه مسار (مثل /shorts) يحتاج إلى إضافة المتصفح." : "تعمل الاستثناءات مع إضافة المتصفح.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text(tab == 0 ? "الموقع وحده يُحظر بكل صفحاته. المسار (مثل youtube.com/shorts) و* (أي اسم) و$ (هذه الصفحة فقط) تحتاج إلى إضافة المتصفح." : "المسموح يغلب المحظور. يعمل مع إضافة المتصفح.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -343,9 +404,23 @@ struct BlockEditorSheet: View {
 
     private func add() {
         for part in input.split(whereSeparator: { $0 == "," || $0 == " " || $0 == "\n" }) {
-            if let s = normalizeSite(String(part)), !list.wrappedValue.contains(s) { list.wrappedValue.append(s) }
+            guard let s = BlockListFile.canonical(String(part)), WebRules.parse(s) != nil else { continue }
+            if tab == 1 && outsideOnly {
+                var a = draft.allowFromOutside ?? []
+                if !a.contains(s) { a.append(s) }
+                draft.allowFromOutside = a
+            } else if !list.wrappedValue.contains(s) { list.wrappedValue.append(s) }
         }
         input = ""
+    }
+
+    private func removeSelected() {
+        list.wrappedValue.removeAll { selection.contains($0) }
+        if tab == 1, let a = draft.allowFromOutside {
+            let rest = a.filter { !selection.contains($0) }
+            draft.allowFromOutside = rest.isEmpty ? nil : rest
+        }
+        selection = []
     }
 
     private func pickApps() {
