@@ -4,8 +4,9 @@ import Observation
 import SwiftUI
 
 // Update checks (recommended, never forced). The only request is a plain GET of the public
-// GitHub "latest release" of aminellkadaoui/waqti with User-Agent "Waqti-Updater": no tracking,
-// no identifiers, no extra data. «تحديث الآن» downloads Waqti-macOS.zip from the release.
+// GitHub release list of aminellkadaoui/waqti (`releases?per_page=10`) with User-Agent "Waqti-Updater":
+// no tracking, no identifiers, no extra data. The list gives the newest version and the notes of every
+// version the user skipped. «تحديث الآن» downloads Waqti-macOS.zip from the release.
 
 /// `1.2.3` / `v1.2.3` / `1.2` (missing parts are 0). A suffix like `-beta` is ignored.
 struct SemVer: Comparable, Hashable, CustomStringConvertible {
@@ -64,6 +65,9 @@ struct GitHubRelease: Decodable, Equatable {
     }
 
     static func decode(_ data: Data) throws -> GitHubRelease { try JSONDecoder().decode(GitHubRelease.self, from: data) }
+    static func decodeList(_ data: Data) throws -> [GitHubRelease] { try JSONDecoder().decode([GitHubRelease].self, from: data) }
+
+    var isPublished: Bool { draft != true && prerelease != true }
 }
 
 /// Pure decisions, kept apart for the unit tests.
@@ -82,8 +86,33 @@ enum UpdateLogic {
     }
 
     static func shouldOffer(_ release: GitHubRelease, current: String, skipped: String?) -> Bool {
-        release.draft != true && release.prerelease != true && release.macAsset != nil
+        release.isPublished && release.macAsset != nil
             && shouldOffer(remote: release.version, current: current, skipped: skipped)
+    }
+
+    /// The newest published release that has a Mac zip (the list from GitHub is not always in version order).
+    static func newest(_ releases: [GitHubRelease]) -> GitHubRelease? {
+        releases.filter { $0.isPublished && $0.macAsset != nil && SemVer($0.tagName) != nil }
+            .max { SemVer($0.tagName)! < SemVer($1.tagName)! }
+    }
+
+    /// Every published release newer than the running version, newest first: their notes are shown together.
+    static func newer(_ releases: [GitHubRelease], than current: String) -> [GitHubRelease] {
+        releases.filter { $0.isPublished && isNewer($0.version, than: current) }
+            .sorted { SemVer($0.tagName)! > SemVer($1.tagName)! }
+    }
+
+    /// The release of exactly this version («ما الجديد» after updating).
+    static func release(_ releases: [GitHubRelease], version: String) -> GitHubRelease? {
+        guard let v = SemVer(version) else { return nil }
+        return releases.first { $0.isPublished && SemVer($0.tagName) == v }
+    }
+
+    /// «ما الجديد» once per new version. `seen` is the last version the user ran; a fresh install
+    /// (not onboarded yet) shows nothing, an install from before this setting existed counts as an update.
+    static func shouldShowWhatsNew(seen: String?, current: String, onboarded: Bool) -> Bool {
+        guard let seen else { return onboarded }
+        return isNewer(current, than: seen)
     }
 }
 
@@ -91,11 +120,12 @@ enum UpdateLogic {
 final class Updater {
     static let shared = Updater()
 
-    static let latestURL = URL(string: "https://api.github.com/repos/aminellkadaoui/waqti/releases/latest")!
+    nonisolated static let releasesURL = URL(string: "https://api.github.com/repos/aminellkadaoui/waqti/releases?per_page=10")!
     static let releasesPage = URL(string: "https://github.com/aminellkadaoui/waqti/releases/latest")!
     nonisolated static let bundleID = "app.waqt.mac"
     nonisolated static let userAgent = "Waqti-Updater"
     private static let autoKey = "updates.autoCheck", skippedKey = "updates.skippedVersion"
+    private static let seenKey = "updates.lastSeenVersion"
 
     enum Phase: Equatable {
         case idle, checking, upToDate
@@ -108,7 +138,15 @@ final class Updater {
 
     /// A newer release the user did not skip (shown as the blue banner).
     var available: GitHubRelease?
+    /// Notes of every release newer than the running one (several when versions were skipped), newest first.
+    var notes: [ReleaseNotesEntry] = []
     var showPopup = false
+
+    /// «ما الجديد في وقتي X.Y.Z»: the notes of the running version.
+    var whatsNew: ReleaseNotesEntry?
+    var showWhatsNew = false
+    var loadingWhatsNew = false
+    var whatsNewError: String?
     var phase: Phase = .idle
     var lastChecked: Date?
 
@@ -129,10 +167,23 @@ final class Updater {
 
     private init() {
         // `--fake-update 9.9.9` (hidden): pretend that version is out, to look at the popup. No network.
+        // `--fake-notes` (hidden) adds a categorized sample body, and a second skipped version to merge.
+        // `--fake-whats-new` (hidden) shows «ما الجديد» for the running version with the sample notes.
         let a = CommandLine.arguments
+        let sample = a.contains("--fake-notes")
         if let i = a.firstIndex(of: "--fake-update"), i + 1 < a.count {
-            available = Self.fakeRelease(a[i + 1])
+            let r = Self.fakeRelease(a[i + 1], sample: sample)
+            available = r
+            var list = [r]
+            if sample, let v = SemVer(a[i + 1]), v.patch > 0 {
+                list.append(Self.fakeRelease("\(v.major).\(v.minor).\(v.patch - 1)", sample: true, older: true))
+            }
+            notes = ReleaseNotes.entries(UpdateLogic.newer(list, than: Self.currentVersion), languageCode: AppLanguage.code)
             showPopup = true
+        }
+        if a.contains("--fake-whats-new") {
+            whatsNew = ReleaseNotes.entry(version: Self.currentVersion, body: Self.sampleBody, languageCode: AppLanguage.code)
+            showWhatsNew = true
         }
     }
 
@@ -140,7 +191,10 @@ final class Updater {
     func start() {
         guard !started else { return }
         started = true
-        guard !AppDelegate.snapshotRun, available == nil else { return }
+        guard !AppDelegate.snapshotRun, available == nil, whatsNew == nil else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
+            Task { await self?.whatsNewAtLaunch() }
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
             Task { await self?.check(manual: false) }
         }
@@ -156,21 +210,19 @@ final class Updater {
         if phase == .installing || phase == .checking { return }
         phase = .checking
         do {
-            var req = URLRequest(url: Self.latestURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
-            req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
-            req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-            let (data, resp) = try await Self.session.data(for: req)
-            guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-            let release = try GitHubRelease.decode(data)
+            let list = try await Self.fetchReleases()
             lastChecked = .now
             // «تحقّق الآن» shows a skipped version again (the user asked).
-            if UpdateLogic.shouldOffer(release, current: Self.currentVersion, skipped: manual ? nil : skippedVersion) {
+            if let release = UpdateLogic.newest(list),
+               UpdateLogic.shouldOffer(release, current: Self.currentVersion, skipped: manual ? nil : skippedVersion) {
                 let isNew = available?.tagName != release.tagName
                 available = release
+                notes = ReleaseNotes.entries(UpdateLogic.newer(list, than: Self.currentVersion), languageCode: AppLanguage.code)
                 phase = .idle
                 if isNew || manual { showPopup = true }
             } else {
                 available = nil
+                notes = []
                 phase = manual ? .upToDate : .idle
             }
         } catch {
@@ -178,11 +230,67 @@ final class Updater {
         }
     }
 
+    /// GET `releases?per_page=10` (the only API request the app makes).
+    nonisolated static func fetchReleases() async throws -> [GitHubRelease] {
+        var req = URLRequest(url: releasesURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+        req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        let (data, resp) = try await session.data(for: req)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return try GitHubRelease.decodeList(data)
+    }
+
+    // MARK: «ما الجديد»
+
+    /// First launch of a new version: show its notes once. Offline: try again at the next launch.
+    /// With automatic checks off, nothing is fetched (the button in Settings still works).
+    private func whatsNewAtLaunch() async {
+        let d = UserDefaults.standard, current = Self.currentVersion
+        guard UpdateLogic.shouldShowWhatsNew(seen: d.string(forKey: Self.seenKey), current: current,
+                                             onboarded: d.bool(forKey: "onboarded")) else {
+            d.set(current, forKey: Self.seenKey); return
+        }
+        guard autoCheck else { d.set(current, forKey: Self.seenKey); return }
+        guard let list = try? await Self.fetchReleases() else { return }
+        d.set(current, forKey: Self.seenKey)
+        guard let r = UpdateLogic.release(list, version: current) else { return }
+        let e = ReleaseNotes.entry(version: r.version, body: r.body, languageCode: AppLanguage.code)
+        guard !e.isEmpty, !showPopup else { return }
+        whatsNew = e
+        showWhatsNew = true
+    }
+
+    /// «ما الجديد» in Settings › التحديثات.
+    func openWhatsNew() async {
+        guard !loadingWhatsNew else { return }
+        if whatsNew != nil { showWhatsNew = true; return }
+        loadingWhatsNew = true
+        whatsNewError = nil
+        defer { loadingWhatsNew = false }
+        do {
+            let list = try await Self.fetchReleases()
+            guard let r = UpdateLogic.release(list, version: Self.currentVersion) else {
+                whatsNewError = String(localized: "لا توجد ملاحظات لهذا الإصدار على GitHub."); return
+            }
+            let e = ReleaseNotes.entry(version: r.version, body: r.body, languageCode: AppLanguage.code)
+            guard !e.isEmpty else { whatsNewError = String(localized: "لا توجد ملاحظات لهذا الإصدار على GitHub."); return }
+            whatsNew = e
+            showWhatsNew = true
+        } catch {
+            whatsNewError = String(localized: "تعذّر الاتصال بـ GitHub. تحقّق من الإنترنت وحاول مرة أخرى.")
+        }
+    }
+
+    var currentReleasePage: URL {
+        URL(string: "https://github.com/aminellkadaoui/waqti/releases/tag/v\(Self.currentVersion)") ?? Self.releasesPage
+    }
+
     func later() { showPopup = false; if case .failed = phase { phase = .idle } }
 
     func skip() {
         if let v = available?.version { skippedVersion = v }
         available = nil
+        notes = []
         showPopup = false
         phase = .idle
     }
@@ -319,13 +427,45 @@ final class Updater {
         }
     }
 
-    static func fakeRelease(_ version: String) -> GitHubRelease {
-        GitHubRelease(
+    static func fakeRelease(_ version: String, sample: Bool = false, older: Bool = false) -> GitHubRelease {
+        let plain = "- تحسينات في شاشة الصلاة.\n- إصلاح أخطاء صغيرة في التتبع.\n\n**Improvements** to the Prayer screen and small tracking fixes."
+        return GitHubRelease(
             tagName: "v\(version)", name: "وقتي \(version)",
-            body: "- تحسينات في شاشة الصلاة.\n- إصلاح أخطاء صغيرة في التتبع.\n\n**Improvements** to the Prayer screen and small tracking fixes.",
+            body: sample ? (older ? sampleOlderBody : sampleBody) : plain,
             htmlURL: releasesPage, draft: false, prerelease: false,
             assets: [.init(name: GitHubRelease.macAssetName, browserDownloadURL: URL(string: "https://example.invalid/Waqti-macOS.zip")!, size: 3_800_000)])
     }
+
+    /// Sample notes in the release format (for `--fake-notes` / `--fake-whats-new` snapshots only).
+    static let sampleBody = """
+    ## ✨ جديد
+    - شاشة «ما الجديد» بعد كل تحديث.
+    - ملخص ملوّن لأنواع التغييرات في نافذة التحديث.
+    ## 🛠️ إصلاحات
+    - إشعار الاستعداد لا يتكرر بعد الأذان.
+    - الرسوم البيانية تظهر كاملة في الشاشات الصغيرة.
+    - حفظ ترتيب المهام بعد إعادة التشغيل.
+    ## ⚡ تحسينات
+    - فتح شاشة الإحصائيات أسرع.
+    ---
+    ## ✨ New
+    - A «What's new» screen after every update.
+    - A coloured summary of the kinds of changes in the update popup.
+    ## 🛠️ Fixes
+    - The get-ready notice no longer repeats after the adhan.
+    - Charts show in full on small screens.
+    - Task order is kept after a restart.
+    ## ⚡ Improvements
+    - The Stats screen opens faster.
+    """
+
+    static let sampleOlderBody = """
+    ## 🔁 تغييرات
+    - زر «تحقّق الآن» انتقل إلى قسم التحديثات في الإعدادات.
+    ---
+    ## 🔁 Changes
+    - «Check now» moved to the Updates section of Settings.
+    """
 }
 
 private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
@@ -377,19 +517,10 @@ struct UpdatePopup: View {
                 }
             }
             Text("ليس إلزاميًا، لكنه يمنحك تجربة أفضل.").foregroundStyle(.secondary)
-            if let body = r?.body?.trimmingCharacters(in: .whitespacesAndNewlines), !body.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
+            if !entries.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
                     Text("ما الجديد").font(.headline)
-                    // Short notes take only their height; long ones scroll inside 180 pt.
-                    Group {
-                        if body.count <= 420 && body.split(separator: "\n", omittingEmptySubsequences: false).count <= 8 {
-                            notesText(body).fixedSize(horizontal: false, vertical: true)
-                        } else {
-                            ScrollView { notesText(body) }.frame(height: 180)
-                        }
-                    }
-                    .padding(10)
-                    .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+                    ReleaseNotesBox(entries: entries)
                 }
             }
             status
@@ -403,6 +534,14 @@ struct UpdatePopup: View {
         }
         .padding(22)
         .frame(width: 480)
+    }
+
+    /// Notes of all versions newer than this one; the release alone when the list is missing.
+    private var entries: [ReleaseNotesEntry] {
+        if !updater.notes.isEmpty { return updater.notes }
+        guard let r = updater.available else { return [] }
+        let e = ReleaseNotes.entry(version: r.version, body: r.body, languageCode: AppLanguage.code)
+        return e.isEmpty ? [] : [e]
     }
 
     private var busy: Bool {
@@ -437,13 +576,29 @@ struct UpdatePopup: View {
         }
     }
 
-    private func notesText(_ body: String) -> some View {
-        Text(Self.notes(body)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-    }
+}
 
-    /// Release notes from GitHub: Markdown when it parses, else plain text.
-    static func notes(_ s: String) -> AttributedString {
-        (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s)
+/// «ما الجديد في وقتي X.Y.Z»: once after an update, or from Settings › التحديثات.
+struct WhatsNewPopup: View {
+    @Environment(\.closePopup) private var closePopup
+    private var updater: Updater { .shared }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                Image(systemName: "sparkles").font(.system(size: 26)).foregroundStyle(Color.accentColor)
+                Text("ما الجديد في وقتي \(updater.whatsNew?.version ?? Updater.currentVersion)").font(Typo.heading(20))
+            }
+            if let e = updater.whatsNew { ReleaseNotesBox(entries: [e], maxHeight: 340) }
+            HStack {
+                Button("افتح صفحة الإصدار") { NSWorkspace.shared.open(updater.currentReleasePage) }.buttonStyle(.link)
+                Spacer()
+                Button("حسنًا") { closePopup?() }
+                    .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(22)
+        .frame(width: 480)
     }
 }
 
@@ -484,8 +639,11 @@ struct UpdateSettings: View {
                 .disabled(updater.phase == .checking)
             if updater.phase == .checking { ProgressView().controlSize(.small) }
             Spacer()
+            if updater.loadingWhatsNew { ProgressView().controlSize(.small) }
+            Button("ما الجديد") { Task { await updater.openWhatsNew() } }.disabled(updater.loadingWhatsNew)
             if updater.available != nil { Button("عرض التحديث") { updater.showPopup = true } }
         }
+        if let err = updater.whatsNewError { Text(err).foregroundStyle(.orange) }
         switch updater.phase {
         case .upToDate: Text("لديك أحدث إصدار.").foregroundStyle(.secondary)
         case .failed(let msg): Text(msg).foregroundStyle(.orange)

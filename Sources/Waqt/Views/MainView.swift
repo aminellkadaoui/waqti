@@ -75,6 +75,7 @@ struct MainView: View {
             .popup(isPresented: $showPrayerSetup) { PrayerSetupSheet() }
             .popup(item: $labels.noteRequest) { LabelNoteEditor(request: $0) }
             .popup(isPresented: $updater.showPopup) { UpdatePopup() }
+            .popup(isPresented: $updater.showWhatsNew) { WhatsNewPopup() }
             .onAppear { if !UserDefaults.standard.bool(forKey: "onboarded") { showOnboarding = true } }
             .task {
                 // Give the launch refresh a moment before saying the times are missing.

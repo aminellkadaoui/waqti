@@ -8,7 +8,7 @@ Waqti («وقتي») is a free, open-source (MIT), **local-only** app: tasks (No
 
 ## Hard rules
 
-- **Never add a server, an account, telemetry/analytics, ads, or AI/LLM calls inside the app.** The only allowed network use is fetching prayer times (the yabiladi page the user chose, `api.aladhan.com`, `data.gov.sg`, `www.e-solat.gov.my`; no API keys) and site favicons from the sites themselves, plus update checks only (`Sources/Waqt/Shared/Updater.swift`): a plain GET of `api.github.com/repos/aminellkadaoui/waqti/releases/latest` (User-Agent `Waqti-Updater`, no other data) and, when the user taps «تحديث الآن», the release zip from `github.com` / `objects.githubusercontent.com`. Anything else needs an issue and the owner's approval first.
+- **Never add a server, an account, telemetry/analytics, ads, or AI/LLM calls inside the app.** The only allowed network use is fetching prayer times (the yabiladi page the user chose, `api.aladhan.com`, `data.gov.sg`, `www.e-solat.gov.my`; no API keys) and site favicons from the sites themselves, plus update checks only (`Sources/Waqt/Shared/Updater.swift`): a plain GET of `api.github.com/repos/aminellkadaoui/waqti/releases?per_page=10` (User-Agent `Waqti-Updater`, no other data; used for the update check and «ما الجديد») and, when the user taps «تحديث الآن», the release zip from `github.com` / `objects.githubusercontent.com`. Anything else needs an issue and the owner's approval first.
 - **Keep the UX identical across platforms** (macOS, Windows, iPhone): same sections, same wording, same order, same behaviour. A change on one platform is incomplete until the other platforms have it or an issue tracks it.
 - **Arabic is the source language.** Wording is simple Modern Standard Arabic (not dialect), short and clear. Product terms that users know in English (Pomodoro, Reels, Notion, CSV…) stay in English.
 - **Right-to-left first.** Every screen must work in RTL (Arabic) and LTR (en/fr/es). Use leading/trailing, never left/right.
@@ -51,11 +51,42 @@ swift test                         # all unit tests
 open build/Waqti.app
 ```
 
-## Versions and releases
+## Versions and releases (Releasing)
 
 - The version lives in one place: `VERSION` (e.g. `0.2.7`). `scripts/build-app.sh` writes it into `CFBundleShortVersionString` and `CFBundleVersion`; don't edit those in `Resources/Info.plist`.
 - **Bump `VERSION` before every release, and the tag must equal it** (`v` + `VERSION`, e.g. `v0.2.7`), with the Mac asset named `Waqti-macOS.zip`. The in-app updater compares the tag with the running version and refuses a zip whose bundle version differs from the tag.
-- `--fake-update 9.9.9` (hidden) shows the update popup without network, e.g. with `--snapshot file.png`.
+- `--fake-update 9.9.9` (hidden) shows the update popup without network, e.g. with `--snapshot file.png`. Add `--fake-notes` for a categorized sample body (plus a skipped 9.9.8 to show merged notes); `--fake-whats-new` shows the «ما الجديد في وقتي X.Y.Z» popup with the same sample.
+
+### Release notes format (required)
+
+The app parses the release body (`Sources/Waqt/Shared/ReleaseNotes.swift`) into coloured groups with a count summary, so every release body uses these sections: **Arabic first, then a `---` line, then English**. Each section is a bullet list (`- `); leave out sections with nothing in them. Allowed headings, in this order:
+
+| Arabic | English | Shown as |
+|---|---|---|
+| `## ✨ جديد` | `## ✨ New` | new feature (blue) |
+| `## 🛠️ إصلاحات` | `## 🛠️ Fixes` | bug fix (green) |
+| `## ⚡ تحسينات` | `## ⚡ Improvements` | improvement (purple) |
+| `## 🔁 تغييرات` | `## 🔁 Changes` | change in behaviour (orange) |
+
+Any other heading or text goes to «ملاحظات» (Notes). Arabic UI shows the Arabic part; en/fr/es show the English part (fallback: whichever exists). When the user skipped versions, the popup merges the notes of every release newer than theirs, newest first. Write only what really changed (from the commits), short, one line per item, same items in both languages.
+
+Example (`gh release create vX.Y.Z … --title "وقتي X.Y.Z · Waqti X.Y.Z" --notes-file notes.md`):
+
+```markdown
+## ✨ جديد
+- شاشة «ما الجديد» بعد كل تحديث.
+## 🛠️ إصلاحات
+- إشعار الاستعداد لا يتكرر بعد الأذان.
+## ⚡ تحسينات
+- فتح شاشة الإحصائيات أسرع.
+---
+## ✨ New
+- A «What's new» screen after every update.
+## 🛠️ Fixes
+- The get-ready notice no longer repeats after the adhan.
+## ⚡ Improvements
+- The Stats screen opens faster.
+```
 
 Strings only resolve to translations inside the `.app` bundle; `swift run` shows the Arabic source.
 `Waqt --import file.csv` imports a prayer CSV from the command line.
