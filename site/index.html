@@ -497,6 +497,10 @@ html[lang="en"] .hero h1 .hicon{margin-left:.27em;margin-right:.01em}
 /* CTA glass edge: white all around (no brownish/grey band) */
 .btn-mac::before,.btn-win::before,.btn-pri::before{padding:1.5px;
   background:linear-gradient(155deg,rgba(255,255,255,.85),rgba(255,255,255,.45) 35%,rgba(255,255,255,.35) 65%,rgba(255,255,255,.7))}
+
+.np{margin-top:16px;padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--side,#F9F9F9);display:grid;gap:10px;text-align:start}
+.np p{margin:0;font-size:15px;line-height:1.75;color:var(--mut)}
+.np b{color:var(--fg)}
 </style>
 </head>
 <body>
@@ -1622,6 +1626,10 @@ html[dir="rtl"] .shot .on>.wq-tog::after{transform:translateX(-13px)}
           <span class="kicker"><span class="ar">ساهم</span><span class="en">Contribute</span></span>
           <h2><span class="ar">الشيفرة لك: انسخها وحسّنها</span><span class="en">The code is yours: fork it and improve it</span></h2>
           <p><span class="ar">وقتي مفتوح المصدر برخصة MIT. يمكنك إصلاح خطأ، أو ترجمة الواجهة إلى لغتك، أو اقتراح ميزة. المستودع مجهّز للعمل مع Claude Code وغيره من وكلاء البرمجة: فيه ملفا <code>CLAUDE.md</code> و<code>AGENTS.md</code> يشرحان بنية المشروع وقواعده.</span><span class="en">Waqti is open source under the MIT licence. Fix a bug, translate the interface into your language, or propose a feature. The repository is ready for Claude Code and other coding agents: <code>CLAUDE.md</code> and <code>AGENTS.md</code> explain the project map and its rules.</span></p>
+          <div class="np">
+            <p><span class="ar"><b>مشروع غير ربحي.</b> وقتي ليس منافسًا لأحد، وهدفه ليس الربح. الهدف أن تصل هذه الفكرة: أن ينظّم الناس يومهم حول الصلاة. فإن أردت أن تأخذ الشيفرة وتنشرها في App Store أو Google Play، أو تبني تطبيقًا على نفس الطريقة، فافعل بكل صدر رحب، بلا إذن منّا.</span><span class="en"><b>A non-profit project.</b> Waqti competes with no one and isn't about profit. The goal is for the idea to spread: people organising their day around prayer. If you want to take the code and publish it on the App Store or Google Play, or build an app the same way, go ahead, no permission needed.</span></p>
+            <p><span class="ar"><b>طُوّر بمساعدة Claude.</b> بُني وقتي مع Claude (Anthropic) خطوة بخطوة، وكل قراراته وخطواته موثّقة في المستودع لمن يريد أن يعرف التفاصيل أو يكمل عليه.</span><span class="en"><b>Built with Claude.</b> Waqti was built step by step with Claude (Anthropic); every decision is documented in the repository for anyone who wants the details or to continue it.</span></p>
+          </div>
         </div>
         <div class="two">
           <div class="term"><span class="c"># macOS 14+, Swift 6 (Xcode command-line tools)</span>

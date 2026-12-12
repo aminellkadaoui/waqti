@@ -86,9 +86,22 @@ enum PrayerFile {
                            importedAt: now)
     }
 
+    #if os(macOS)
     /// Text the user pastes into Claude (or any assistant) together with the Habous sheet.
     static var assistantPrompt: String {
         PrayerWizard.aiPrompt(city: "", countryName: PrayerCountries.name("MA"),
                               timeZone: TimeZone(identifier: "Africa/Casablanca") ?? .current)
     }
+    #else
+    /// iPhone: same idea, short version (the full wizard lives in the Mac app).
+    static var assistantPrompt: String {
+        """
+        حوّل جدول مواقيت الصلاة الشهري المرفق (صورة أو PDF أو رابط) إلى ملف CSV بهذا الشكل بالضبط، بدون أي كلام آخر:
+        date,fajr,sunrise,dhuhr,asr,maghrib,isha
+        2026-12-01,05:20,06:50,12:05,14:40,17:05,18:25
+        الأوقات بنظام 24 ساعة، والتاريخ YYYY-MM-DD، وسطر لكل يوم.
+        Convert the attached monthly prayer timetable into this exact CSV (24h times, one line per day), nothing else.
+        """
+    }
+    #endif
 }
