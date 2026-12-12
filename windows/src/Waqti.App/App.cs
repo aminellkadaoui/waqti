@@ -90,6 +90,7 @@ public sealed class App : Application
     {
         Quitting = true;
         Sounds.Stop();
+        TasksHost.OnQuit();
         AppState.Shared?.Tracker.Dispose();
         if (Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime d) d.Shutdown();
     }
@@ -102,15 +103,73 @@ public sealed class App : Application
 
     // MARK: Tray (the Mac app's menu bar item)
 
+    private string _traySignature = "";
+
+    /// <summary>What the tray menu shows besides the countdown: rebuilt when it changes.</summary>
+    private static string TraySignature(AppState state)
+    {
+        var r = state.Focus.Running;
+        return $"{r?.Id}|{r?.IsPaused}|{r?.BlockDistractions}|{state.Tracker.IsTracking}|{L.Code}|" + string.Join(",", state.Engine.Active.Select(b => b.Id));
+    }
+
     private void SetupTray(AppState state)
     {
+        _traySignature = TraySignature(state);
         _trayTitle = new NativeMenuItem { Header = "", IsEnabled = false };
-        _traySession = new NativeMenuItem { Header = L.T("ابدأ جلسة تركيز…") };
-        _traySession.Click += (_, _) =>
+        var menu = new NativeMenu();
+        menu.Items.Add(_trayTitle);
+        // Today on the PC, with the tracking switch (the Mac menu bar card's header).
+        var tracking = new NativeMenuItem { Header = L.T("تسجيل النشاط"), ToggleType = NativeMenuItemToggleType.CheckBox, IsChecked = state.Tracker.IsTracking };
+        tracking.Click += (_, _) => { state.Tracker.IsTracking = !state.Tracker.IsTracking; SetupTray(state); };
+        menu.Items.Add(tracking);
+        menu.Items.Add(new NativeMenuItemSeparator());
+
+        // Blocks on now.
+        var active = state.Engine.Active.Where(b => state.Engine.Blocks.Any(x => x.Id == b.Id)).ToList();
+        if (active.Count == 0) menu.Items.Add(new NativeMenuItem { Header = L.T("لا يوجد حظر يعمل الآن."), IsEnabled = false });
+        foreach (var b in active.Take(6))
         {
-            if (state.Focus.Running is { } s) state.Focus.Finish(s.Id);
-            else { ShowMain(); state.RequestStartSession(); }
-        };
+            var line = L.T("«%@» يعمل", b.Name);
+            if (state.Engine.NextChange(b, DateTime.Now) is DateTime c) line += " · " + L.T("استراحة %@", Format.Clock(c));
+            menu.Items.Add(new NativeMenuItem { Header = line, IsEnabled = false });
+        }
+        menu.Items.Add(new NativeMenuItemSeparator());
+
+        _traySession = null;
+        if (state.Focus.Running is { } s)
+        {
+            var id = s.Id;
+            var title = new NativeMenuItem { Header = s.IsPaused ? $"{s.Title} · {L.T("متوقفة للصلاة")}" : s.Title, IsEnabled = false };
+            menu.Items.Add(title);
+            var block = new NativeMenuItem { Header = L.T("احجب المشتتات"), ToggleType = NativeMenuItemToggleType.CheckBox, IsChecked = s.BlockDistractions };
+            block.Click += (_, _) =>
+            {
+                if (state.Focus.Running is { } x && x.Id == id) { x.BlockDistractions = !x.BlockDistractions; x.UpdatedAt = DateTime.Now; state.Focus.Save(); }
+                SetupTray(state);
+            };
+            menu.Items.Add(block);
+            if (s.IsPaused)
+            {
+                var resume = new NativeMenuItem { Header = L.T("استئناف") };
+                resume.Click += (_, _) => { state.Focus.Resume(id); SetupTray(state); };
+                menu.Items.Add(resume);
+            }
+            var more = new NativeMenuItem { Header = L.T("+10 د") };
+            more.Click += (_, _) =>
+            {
+                if (state.Focus.Running is { } x && x.Id == id) { x.PlannedEnd = x.PlannedEnd.AddMinutes(10); x.UpdatedAt = DateTime.Now; state.Focus.Save(); }
+            };
+            menu.Items.Add(more);
+            var end = new NativeMenuItem { Header = L.T("إنهاء ومراجعة") };
+            end.Click += (_, _) => { ShowMain(); state.Focus.Finish(id); };
+            menu.Items.Add(end);
+        }
+        else
+        {
+            _traySession = new NativeMenuItem { Header = L.T("ابدأ جلسة تركيز…") };
+            _traySession.Click += (_, _) => { ShowMain(); state.RequestStartSession(); };
+            menu.Items.Add(_traySession);
+        }
         var quick = new NativeMenuItem { Header = L.T("حظر سريع") };
         var quickMenu = new NativeMenu();
         foreach (var m in new[] { 15, 25, 45, 60, 90 })
@@ -120,17 +179,12 @@ public sealed class App : Application
             quickMenu.Items.Add(item);
         }
         quick.Menu = quickMenu;
+        menu.Items.Add(quick);
+        menu.Items.Add(new NativeMenuItemSeparator());
         var open = new NativeMenuItem { Header = L.T("فتح وقتي") };
         open.Click += (_, _) => ShowMain();
         var quit = new NativeMenuItem { Header = L.T("خروج") };
         quit.Click += (_, _) => Quit();
-
-        var menu = new NativeMenu();
-        menu.Items.Add(_trayTitle);
-        menu.Items.Add(new NativeMenuItemSeparator());
-        menu.Items.Add(_traySession);
-        menu.Items.Add(quick);
-        menu.Items.Add(new NativeMenuItemSeparator());
         menu.Items.Add(open);
         menu.Items.Add(quit);
 
@@ -148,6 +202,7 @@ public sealed class App : Application
     private void UpdateTray(AppState state)
     {
         if (_tray == null) return;
+        if (TraySignature(state) != _traySignature) { SetupTray(state); return; }
         var now = DateTime.Now;
         string title;
         if (state.Focus.Running is { } s)
@@ -165,6 +220,5 @@ public sealed class App : Application
         }
         _tray.ToolTipText = $"{title}\n{L.T("على الجهاز اليوم: %@", Format.Duration(_todayTotal))}";
         if (_trayTitle != null) _trayTitle.Header = title;
-        if (_traySession != null) _traySession.Header = state.Focus.Running != null ? L.T("إنهاء الجلسة") : L.T("ابدأ جلسة تركيز…");
     }
 }

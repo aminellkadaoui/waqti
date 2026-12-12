@@ -21,15 +21,17 @@ public sealed class TaskDetailView : UserControl
     private readonly Guid _id;
     private readonly Action _close;
     private readonly Action _changed;
+    private readonly Action<Guid>? _open;
+    private string _newSubtask = "";
     private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(600) };
     private readonly Dictionary<Guid, TextBox> _fields = new();
     private Guid? _focusNext;
     private static AppState S => AppState.Shared;
     private TaskStore Store => S.Tasks;
 
-    public TaskDetailView(Guid id, Action close, Action changed)
+    public TaskDetailView(Guid id, Action close, Action changed, Action<Guid>? open = null)
     {
-        _id = id; _close = close; _changed = changed;
+        _id = id; _close = close; _changed = changed; _open = open;
         _saveTimer.Tick += (_, _) => { _saveTimer.Stop(); Store.Save(); };
         DetachedFromVisualTree += (_, _) => { if (_saveTimer.IsEnabled) { _saveTimer.Stop(); Store.Save(); } };
         Background = Ui.Window;
@@ -44,9 +46,25 @@ public sealed class TaskDetailView : UserControl
         var v = Ui.V(16);
         v.Margin = new Thickness(20);
 
+        var parentId = t.ParentId;
         var menu = Ui.MenuButton(Ui.Glyph("⋯", 16, Ui.Primary), m =>
-            m.Items.Add(Ui.Item(L.T("حذف المهمة"), () => { Store.Remove(_id); _close(); })));
-        v.Children.Add(Ui.Bar(new Control[] { Ui.IconBtn("⇥", _close, L.T("إغلاق")) }, new Control[] { menu }));
+        {
+            if (parentId != null) m.Items.Add(Ui.Item(L.T("فصلها عن المهمة الرئيسية"), () => { Store.SetParent(_id, null); _changed(); Render(); }));
+            m.Items.Add(Ui.Item(L.T("حذف المهمة"), () => TasksView.ConfirmDelete(_id, () =>
+            {
+                _changed();
+                if (parentId is Guid p && _open != null) _open(p); else _close();
+            })));
+        });
+        Control? crumb = null;
+        if (parentId is Guid pid && Store.Get(pid) is { } parent)
+        {
+            var c = Ui.Link("↰ " + (parent.Title.Length == 0 ? L.T("بدون عنوان") : parent.Title), () => _open?.Invoke(pid));
+            ((TextBlock)c.Content!).FontSize = 12;
+            ((TextBlock)c.Content!).MaxWidth = 260;
+            crumb = c;
+        }
+        v.Children.Add(Ui.Bar(new Control?[] { Ui.IconBtn("⇥", _close, L.T("إغلاق")), crumb }, new Control[] { menu }));
 
         var title = new TextBox
         {
@@ -63,11 +81,18 @@ public sealed class TaskDetailView : UserControl
             S.RequestStartSession(t.Title, t.Id);
         })));
         v.Children.Add(Ui.Separator());
+        v.Children.Add(Subtasks(t));
+        v.Children.Add(Ui.Separator());
         v.Children.Add(Blocks(t));
         v.Children.Add(Ui.Separator());
         v.Children.Add(Activity());
         Content = Ui.Scroll(v);
 
+        if (_focusSubtaskField && _subtaskField is { } sf)
+        {
+            _focusSubtaskField = false;
+            Dispatcher.UIThread.Post(() => sf.Focus(), DispatcherPriority.Background);
+        }
         if (_focusNext is Guid f && _fields.TryGetValue(f, out var tb))
         {
             _focusNext = null;
@@ -103,7 +128,7 @@ public sealed class TaskDetailView : UserControl
 
     private Control Properties(TaskItem t)
     {
-        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto") };
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto") };
         int row = 0;
         void Add(string glyph, string label, Control value)
         {
@@ -116,6 +141,9 @@ public sealed class TaskDetailView : UserControl
             g.Children.Add(l); g.Children.Add(value);
             row++;
         }
+
+        // In the calendar: link to an event of the iCal feeds (they are read-only here, so no «create event»).
+        Add("calendar", L.T("في التقويم"), EventLink(t));
 
         // Due date
         Control due;
@@ -156,6 +184,36 @@ public sealed class TaskDetailView : UserControl
         return g;
     }
 
+    private Control EventLink(TaskItem t)
+    {
+        var cal = S.Calendar;
+        if (!cal.HasFeeds)
+            return Ui.Link(L.T("فتح التقويم"), () => MainWindow.Current.Select(AppSection.Schedule));
+        if (t.EventId is string uid)
+        {
+            var evs = cal.Events(DateTime.Today.AddDays(-30), DateTime.Today.AddDays(60), includeHidden: true).Where(e => e.Uid == uid).ToList();
+            var e = evs.FirstOrDefault(x => x.End >= DateTime.Now) ?? evs.LastOrDefault();
+            if (e != null)
+            {
+                var color = cal.Feed(e.FeedId) is { } f ? Ui.Hex(f.Color) : Ui.Accent;
+                return Ui.H(6, Ui.Dot(color),
+                    Ui.T($"{e.Title} · {Format.RelativeDay(e.Start, true)}–{Format.Clock(e.End)}", 13),
+                    Ui.IconBtn("✕", () => Change(x => x.EventId = null), L.T("إلغاء الربط"), 11));
+            }
+        }
+        return Ui.MenuButton(Ui.T(L.T("ربط بحدث…"), 13, FontWeight.Normal, Ui.Accent), m =>
+        {
+            var now = DateTime.Now;
+            var up = cal.Events(now, now.AddDays(7)).Where(e => !e.AllDay && e.End > now).GroupBy(e => e.Uid).Select(gr => gr.First()).Take(20).ToList();
+            foreach (var e in up)
+            {
+                var ev = e;
+                m.Items.Add(Ui.Item($"{ev.Title} · {Format.RelativeDay(ev.Start, true)}", () => Change(x => x.EventId = ev.Uid)));
+            }
+            if (m.Items.Count == 0) m.Items.Add(Ui.Item(L.T("لا يوجد بعد"), () => { }, false));
+        });
+    }
+
     // MARK: Body blocks
 
     private Control Blocks(TaskItem t)
@@ -174,7 +232,7 @@ public sealed class TaskDetailView : UserControl
             else lead = Ui.Glyph("¶", 12, Ui.Tertiary);
             var field = new TextBox
             {
-                Text = b.Text, Watermark = b.Kind == BlockKindT.Check ? L.T("مهمة فرعية") : L.T("اكتب ملاحظة…"),
+                Text = b.Text, Watermark = b.Kind == BlockKindT.Check ? L.T("بند") : L.T("اكتب ملاحظة…"),
                 BorderThickness = new Thickness(0), Background = Brushes.Transparent, TextWrapping = TextWrapping.Wrap,
                 AcceptsReturn = b.Kind == BlockKindT.Text, Padding = new Thickness(2),
                 Foreground = b.Kind == BlockKindT.Check && b.Checked ? Ui.Secondary : Ui.Primary,
@@ -186,15 +244,85 @@ public sealed class TaskDetailView : UserControl
             var del = Ui.IconBtn("⊖", () => Change(x => x.Blocks.RemoveAll(y => y.Id == id)), L.T("حذف السطر"), 12);
             del.Foreground = Ui.Tertiary;
             var line = new DockPanel();
+            var lineMenu = new ContextMenu();
+            if (b.Kind == BlockKindT.Check)
+                lineMenu.Items.Add(Ui.Item(L.T("تحويل إلى مهمة فرعية"), () => { Store.ConvertBlockToSubtask(_id, id); _changed(); Render(); }));
+            lineMenu.Items.Add(Ui.Item(L.T("حذف السطر"), () => Change(x => x.Blocks.RemoveAll(y => y.Id == id))));
+            line.ContextMenu = lineMenu;
             DockPanel.SetDock(lead, Dock.Left); DockPanel.SetDock(del, Dock.Right);
             line.Children.Add(lead); line.Children.Add(del); line.Children.Add(field);
             v.Children.Add(line);
         }
         v.Children.Add(Ui.H(14,
-            Ui.Plain(Ui.H(4, Ui.Glyph("☑", 12), Ui.Sec(L.T("مهمة فرعية"))), () => Add(BlockKindT.Check)),
+            Ui.Plain(Ui.H(4, Ui.Glyph("☑", 12), Ui.Sec(L.T("بند"))), () => Add(BlockKindT.Check)),
             Ui.Plain(Ui.H(4, Ui.Glyph("¶", 12), Ui.Sec(L.T("ملاحظة"))), () => Add(BlockKindT.Text))));
         return v;
     }
+
+    // MARK: Sub-tasks (like Notion's Sub-items)
+
+    private Control Subtasks(TaskItem t)
+    {
+        var kids = Store.Subtasks(_id);
+        var v = Ui.V(6, Ui.H(8, Ui.Glyph("list", 13, Ui.Secondary), Ui.T(L.T("المهام الفرعية"), 13, FontWeight.SemiBold),
+            kids.Count > 0 ? TasksView.SubtaskCount(kids.Count(k => k.Status == TaskItemStatus.Done), kids.Count) : null));
+        if (Store.AllSubtasksDone(_id))
+            v.Children.Add(new Border
+            {
+                Background = Ui.Tint(Ui.Green, 0.12), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 6),
+                Child = Ui.Bar(new Control[] { Ui.Glyph("✓", 13, Ui.Green), Ui.T(L.T("كل المهام الفرعية أُنجزت · أنجز المهمة الرئيسية؟"), 12, wrap: true) },
+                    new Control[] { Ui.Btn(L.T("إنجاز"), () => Change(x => x.Status = TaskItemStatus.Done), small: true) }),
+            });
+        for (int i = 0; i < kids.Count; i++)
+        {
+            var k = kids[i];
+            var kid = k.Id;
+            int index = i;
+            var dot = Ui.Plain(Ui.Glyph(k.Status == TaskItemStatus.Done ? "✔" : "○", 14, k.Status == TaskItemStatus.Done ? Ui.Green : Ui.Hex(k.Status.Color())), () =>
+            {
+                Store.Update(kid, x => x.Status = x.Status == TaskItemStatus.Done ? TaskItemStatus.NotStarted : TaskItemStatus.Done);
+                _changed(); Render();
+            });
+            var title = new TextBlock
+            {
+                Text = k.Title.Length == 0 ? L.T("بدون عنوان") : k.Title, VerticalAlignment = VerticalAlignment.Center,
+                Foreground = k.Status == TaskItemStatus.Done || k.Title.Length == 0 ? Ui.Secondary : Ui.Primary,
+                TextDecorations = k.Status == TaskItemStatus.Done ? TextDecorations.Strikethrough : null, TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+            var openBtn = Ui.Plain(title, () => _open?.Invoke(kid));
+            var row = Ui.Bar(new Control?[] { dot, openBtn, Store.SubtaskProgress(kid) is { } p ? TasksView.SubtaskCount(p.done, p.total) : null },
+                new Control?[]
+                {
+                    k.Due is DateTime d ? TasksView.DueLabel(d, k.DueHasTime, k.Status.IsOpen()) : null,
+                    index > 0 ? Ui.IconBtn("chevron.up", () => { Store.MoveSubtask(kid, index - 1); _changed(); Render(); }, L.T("نقل لأعلى"), 10) : null,
+                    index < kids.Count - 1 ? Ui.IconBtn("chevron.down", () => { Store.MoveSubtask(kid, index + 1); _changed(); Render(); }, L.T("نقل لأسفل"), 10) : null,
+                }, 4);
+            var menu = new ContextMenu();
+            menu.Items.Add(Ui.Item(L.T("فتح"), () => _open?.Invoke(kid)));
+            menu.Items.Add(Ui.Item(L.T("فصلها عن المهمة الرئيسية"), () => { Store.SetParent(kid, null); _changed(); Render(); }));
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Ui.Item(L.T("حذف المهمة"), () => TasksView.ConfirmDelete(kid, () => { _changed(); Render(); })));
+            row.ContextMenu = menu;
+            v.Children.Add(row);
+        }
+        var field = Ui.Field(_newSubtask, L.T("مهمة فرعية"), s => _newSubtask = s);
+        field.BorderThickness = new Thickness(0); field.Background = Brushes.Transparent;
+        Ui.OnEnter(field, () =>
+        {
+            var title = _newSubtask.Trim();
+            if (title.Length == 0) return;
+            Store.AddSubtask(_id, title);
+            _newSubtask = "";
+            _focusSubtaskField = true;
+            _changed(); Render();
+        });
+        _subtaskField = field;
+        v.Children.Add(Ui.H(6, Ui.Glyph("+", 13, Ui.Secondary), field));
+        return v;
+    }
+
+    private TextBox? _subtaskField;
+    private bool _focusSubtaskField;
 
     private void Add(BlockKindT kind)
     {

@@ -179,6 +179,81 @@ public sealed class Updater
         _timer.Tick += (_, _) => { if (AppState.Shared.Settings.UpdatesAutoCheck) _ = Check(manual: false); };
         _timer.Start();
         DispatcherTimer.RunOnce(() => { if (AppState.Shared.Settings.UpdatesAutoCheck) _ = Check(manual: false); }, TimeSpan.FromSeconds(8));
+        DispatcherTimer.RunOnce(() => _ = WhatsNewAtLaunch(), TimeSpan.FromSeconds(12));
+    }
+
+    // MARK: «ما الجديد»
+
+    /// <summary>The notes of the running version, once fetched.</summary>
+    public NotesEntry? WhatsNew { get; private set; }
+    public bool LoadingWhatsNew { get; private set; }
+    public string? WhatsNewError { get; private set; }
+    /// <summary>Raised on the UI thread when «ما الجديد» should be shown.</summary>
+    public event Action? ShowWhatsNew;
+
+    /// <summary>«ما الجديد» once per new version. `seen` is the last version the user ran; a fresh install (not
+    /// onboarded yet) shows nothing, an install from before this setting existed counts as an update.</summary>
+    public static bool ShouldShowWhatsNew(string? seen, string current, bool onboarded) => UpdateLogic.ShouldShowWhatsNew(seen, current, onboarded);
+
+    /// <summary>The release of exactly this version.</summary>
+    public static Release? ReleaseFor(IEnumerable<Release> releases, string version)
+    {
+        var v = Parse(version);
+        return releases.FirstOrDefault(r => Parse(r.Version).SequenceEqual(v));
+    }
+
+    private static async Task<List<Release>> FetchReleases()
+    {
+        using var resp = await Http.GetAsync(ReleasesUrl);
+        resp.EnsureSuccessStatusCode();
+        return ParseReleases(await resp.Content.ReadAsStringAsync());
+    }
+
+    /// <summary>First launch of a new version: show its notes once. Offline: try again at the next launch. With automatic
+    /// checks off, nothing is fetched (the button in Settings still works).</summary>
+    public async Task WhatsNewAtLaunch()
+    {
+        var st = AppState.Shared.Settings;
+        var current = CurrentVersion;
+        if (!ShouldShowWhatsNew(st.UpdatesLastSeenVersion, current, st.Onboarded) || !st.UpdatesAutoCheck)
+        {
+            st.UpdatesLastSeenVersion = current; st.Save(); return;
+        }
+        List<Release> list;
+        try { list = await FetchReleases(); } catch { return; }
+        st.UpdatesLastSeenVersion = current; st.Save();
+        if (ReleaseFor(list, current) is not Release r) return;
+        var e = ReleaseNotes.Entry(r);
+        if (e.Sections.Count == 0 || Available != null) return;
+        WhatsNew = e;
+        Dispatcher.UIThread.Post(() => ShowWhatsNew?.Invoke());
+    }
+
+    /// <summary>«ما الجديد» in Settings › التحديثات.</summary>
+    public async Task OpenWhatsNew()
+    {
+        if (LoadingWhatsNew) return;
+        if (WhatsNew != null) { ShowWhatsNew?.Invoke(); return; }
+        LoadingWhatsNew = true; WhatsNewError = null; Notify();
+        try
+        {
+            var list = await FetchReleases();
+            var e = ReleaseFor(list, CurrentVersion) is Release r ? ReleaseNotes.Entry(r) : null;
+            if (e == null || e.Sections.Count == 0) WhatsNewError = L.T("لا توجد ملاحظات لهذا الإصدار على GitHub.");
+            else { WhatsNew = e; Dispatcher.UIThread.Post(() => ShowWhatsNew?.Invoke()); }
+        }
+        catch { WhatsNewError = L.T("تعذّر الاتصال بـ GitHub. تحقّق من الإنترنت وحاول مرة أخرى."); }
+        LoadingWhatsNew = false;
+        Notify();
+    }
+
+    public string CurrentReleasePage => $"https://github.com/aminellkadaoui/waqti/releases/tag/v{CurrentVersion}";
+
+    /// <summary>Hidden `--fake-whats-new` (with --snapshot): the «ما الجديد» popup with the sample notes.</summary>
+    public void FakeWhatsNew()
+    {
+        var body = "## ✨ جديد\n- شاشة «ما الجديد» بعد كل تحديث.\n## 🛠️ إصلاحات\n- إشعار الاستعداد لا يتكرر بعد الأذان.\n## ⚡ تحسينات\n- فتح شاشة الإحصائيات أسرع.\n---\n## ✨ New\n- A «What's new» screen after every update.\n## 🛠️ Fixes\n- The get-ready notice no longer repeats after the adhan.\n## ⚡ Improvements\n- The Stats screen opens faster.";
+        WhatsNew = ReleaseNotes.Entry(new Release(CurrentVersion, body, null, ReleasesPage));
     }
 
     public static void CleanOldCopy()

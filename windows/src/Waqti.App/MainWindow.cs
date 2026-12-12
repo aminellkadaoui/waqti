@@ -82,6 +82,7 @@ public sealed class MainWindow : Window
             if (_updateSlot != null) _updateSlot.Content = UpdateViews.SidebarBanner();
             if (_screen is SettingsView) _screen.Render();
         };
+        Updater.Shared.ShowWhatsNew += () => ShowPopup(new WhatsNewPopup(), 520);
         state.AwayEnded += p => ShowPopup(new AwaySheet(p), 480);
         state.ReviewSession += s => ShowPopup(new SessionReviewSheet(s), 640);
         state.StartSessionRequested += (title, task) => ShowPopup(new StartSessionSheet(title, task), 620);

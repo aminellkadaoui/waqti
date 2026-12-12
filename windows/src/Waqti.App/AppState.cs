@@ -89,6 +89,7 @@ public sealed class AppState
         Tracker.CameBack += p => Dispatcher.UIThread.Post(() => AwayEnded?.Invoke(p));
         Focus.ReviewRequested += s => Dispatcher.UIThread.Post(() => ReviewSession?.Invoke(s));
         AssistantHost.Attach(this);
+        TasksHost.Attach(this, Snapshot.Running);
     }
 
     public List<ActivityEvent> Events(DateTime from, DateTime to)
@@ -161,6 +162,7 @@ public sealed class AppState
         PrayerAlerts(now);
         Nag.Tick();
         TrackingHost.Tick(this);
+        TasksHost.Tick(now);
         if (_ticks % 450 == 0) { _ = Calendar.RefreshAsync(); }          // every 15 minutes
         if (_ticks % 5400 == 0) { _ = AutoRefreshPrayers(); }            // every 3 hours
         if (_ticks % 5 == 0) Task.Run(RefreshServiceState);

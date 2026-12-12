@@ -140,7 +140,8 @@ public sealed class CalendarView : Screen
             ? (used.Count > 0 ? Ui.Caption(L.T("على الجهاز: %@", Format.Duration(ActivitySummary.Total(used)))) : Ui.Caption(L.T("لم يُسجَّل نشاط على الجهاز في هذا الوقت.")))
             : null;
         var close = Ui.IconBtn("✕", () => { _open = null; Render(); });
-        var card = Ui.Card(Ui.Bar(new Control[] { Ui.Dot(Ui.Hex(f?.Color ?? "#0A84FF"), 10), lead }, new Control?[] { info, chips, close }), 10, 10);
+        var work = Ui.Btn(L.T("ما الذي تستخدمه في هذا الحدث؟…"), () => Main.ShowPopup(new EventWorkSheet(e, Render), 600), small: true);
+        var card = Ui.Card(Ui.Bar(new Control[] { Ui.Dot(Ui.Hex(f?.Color ?? "#0A84FF"), 10), lead }, new Control?[] { info, chips, work, close }), 10, 10);
         card.Margin = new Thickness(12, 0, 12, 4);
         return card;
     }
