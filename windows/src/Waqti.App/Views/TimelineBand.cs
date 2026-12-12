@@ -117,7 +117,9 @@ public sealed class TimelineBand : Control
         foreach (var e in _events)
         {
             double x0 = X(e.Start), w = Math.Max(1, X(e.End) - x0);
-            ctx.FillRectangle(IsDistraction(e) ? Ui.Red : Ui.AppColor(e.BundleId), new Rect(x0, Top, w, LaneH));
+            IBrush fill = e.BundleId == ActivityLabels.ManualBundle ? AwayIcon.Color(AwayKinds.Of(e.AppName))
+                : IsDistraction(e) ? Ui.Red : Ui.AppColor(e.BundleId);
+            ctx.FillRectangle(fill, new Rect(x0, Top, w, LaneH));
         }
         // Calendar lane
         foreach (var b in _calendar)
@@ -164,9 +166,15 @@ public sealed class TimelineBand : Control
             if (e != null)
             {
                 lines.Add(Text(e.AppName, 11, Ui.Primary, true));
-                var detail = e.Domain ?? e.Title;
+                var detail = e.BundleId == ActivityLabels.ManualBundle ? e.ManualNote() ?? "" : e.Domain ?? e.Title;
                 if (detail.Length > 40) detail = detail[..40] + "…";
-                lines.Add(Text(detail, 11, Ui.Secondary));
+                if (detail.Length > 0) lines.Add(Text(detail, 11, Ui.Secondary));
+                if (ActivityLabels.Shared.Entry(e) is ActivityLabel lb)
+                {
+                    var tag = lb.Label == LabelKind.Distraction ? L.T("تشتت") : L.T("عمل");
+                    var note = lb.Note is string n ? " · " + (n.Length > 40 ? n[..40] + "…" : n) : "";
+                    lines.Add(Text(tag + note, 11, lb.Label == LabelKind.Distraction ? Ui.Red : Ui.Green, true));
+                }
             }
             double bw = lines.Max(l => l.Width) + 16, bh = lines.Sum(l => l.Height) + 10;
             double bx = Math.Clamp(hxv - bw / 2, LabelWidth, Math.Max(LabelWidth, Bounds.Width - bw));
@@ -202,6 +210,12 @@ public sealed class TimelineBand : Control
     {
         base.OnPointerPressed(e);
         var p = e.GetPosition(this);
+        if (e.GetCurrentPoint(this).Properties.IsRightButtonPressed)
+        {
+            ShowLabelMenu(p);
+            e.Handled = true;
+            return;
+        }
         _pressAt = p;
         _dragStart = DateAt(p.X);
         e.Pointer.Capture(this);
@@ -216,6 +230,44 @@ public sealed class TimelineBand : Control
         e.Pointer.Capture(null);
         if (click) Tap(p);
         InvalidateVisual();
+    }
+
+    /// <summary>Right-click: label the selected time (or the block under the pointer) as distraction or work.</summary>
+    private void ShowLabelMenu(Point p)
+    {
+        var d = DateAt(p.X);
+        List<ActivityEvent> chosen;
+        if (Selection is { } sel && d >= sel.from && d <= sel.to)
+            chosen = _events.Where(x => x.End > sel.from && x.Start < sel.to)
+                .Select(x => x with { Start = x.Start > sel.from ? x.Start : sel.from, End = x.End < sel.to ? x.End : sel.to }).ToList();
+        else
+        {
+            var under = _events.FirstOrDefault(x => x.Start <= d && x.End >= d && x.BundleId != ActivityLabels.ManualBundle);
+            if (under == null) return;
+            chosen = _events.Where(x => x.BundleId == under.BundleId && (x.Domain ?? x.Title) == (under.Domain ?? under.Title)
+                                        && x.End >= under.Start.AddSeconds(-30) && x.Start <= under.End.AddSeconds(30)).ToList();
+        }
+        var spans = LabelSpan.From(chosen);
+        if (spans.Count == 0) return;
+        var names = chosen.GroupBy(x => x.Domain ?? x.BundleId).ToDictionary(g => g.Key, g => g.First().Domain ?? g.First().AppName);
+        var menu = LabelViews.Menu(spans, names);
+        menu.Closed += (_, _) => Changed?.Invoke(Selection, null);
+        menu.Open(this);
+    }
+
+    /// <summary>What each colour means (the Mac's TimelineLegend).</summary>
+    public static Control Legend()
+    {
+        var wrap = new WrapPanel { Margin = new Thickness(16, 0, 16, 4) };
+        void Add(IBrush color, string label) =>
+            wrap.Children.Add(Ui.H(5, new Border { Width = 14, Height = 8, CornerRadius = new CornerRadius(2), Background = color }, Ui.Caption(label)).Also(x => x.Margin = new Thickness(0, 0, 14, 2)));
+        Add(new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative),
+            GradientStops = { new GradientStop(Colors.DodgerBlue, 0), new GradientStop(Colors.LimeGreen, 0.5), new GradientStop(Colors.Cyan, 1) },
+        }, L.T("تطبيقات"));
+        foreach (var k in Enum.GetValues<AwayKind>()) Add(k == AwayKind.Distraction ? Ui.Red : AwayIcon.Color(k), AwayKinds.Title(k));
+        return wrap;
     }
 
     private void Tap(Point p)

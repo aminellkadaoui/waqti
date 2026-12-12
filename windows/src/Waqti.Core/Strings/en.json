@@ -1226,6 +1226,7 @@
 "مثل تطبيق الملاحظات أو القرآن. تفتحه من شاشة التجميد، وإذا انتقلت إلى غيره تعود الشاشة فورًا.": "Like Notes or a Quran app. You open it from the freeze screen; switch to anything else and the cover comes back at once.",
 "مثلًا في المطبخ. لفتح القفل تذهب إليه وتمسحه بتطبيق وقتي في الآيفون («من الماك» › «افتح قفل الحظر»)، فيُفتح الماك عبر Wi-Fi. لن يظهر الرمز هنا بعد قفل الحظر.": "In the kitchen, for example. To unlock, go there and scan it with Waqti on the iPhone («From PC» › «Unlock a block»); the PC opens over Wi-Fi. The code won’t show here once the block is locked.",
 "مثلًا: بحث للتقرير، أو تصفّح بلا هدف": "e.g. research for the report, or aimless scrolling",
+"مثلًا: زيارة الأهل، مكالمة": "e.g. visiting family, a phone call",
 "مثلًا: زيارة الأهل، مكالمة مع عميل": "e.g. visiting family, a call with a client",
 "مثلًا: صلاة، اجتماع، استراحة": "e.g. prayer, meeting, break",
 "مجاني ويعمل بدون إنترنت: ثبّت Ollama، ثم نزّل نموذجًا يدعم الأدوات، مثل: ollama pull qwen3": "Free and works offline: install Ollama, then download a model that supports tools, e.g. ollama pull qwen3",

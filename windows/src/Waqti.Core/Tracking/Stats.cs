@@ -213,6 +213,31 @@ public static class Report
         return big;
     }
 
+    /// <summary>One row per event, in time order (consecutive pieces of the same program+window merged when &lt; 60 s apart).</summary>
+    public static List<ReportNode> Raw(IEnumerable<ActivityEvent> events, bool includeShort)
+    {
+        var outList = new List<ReportNode>();
+        foreach (var e in events.OrderBy(e => e.Start))
+        {
+            var detail = e.Domain ?? e.Title;
+            if (outList.Count > 0 && outList[^1] is var last && last.Title == e.AppName && last.Detail == detail && (e.Start - last.End).TotalSeconds < 60)
+            {
+                last.End = e.End;
+                last.Seconds += e.Seconds;
+            }
+            else outList.Add(new ReportNode { Id = $"raw|{e.Id}|{e.Start.Ticks}", Title = e.AppName, Detail = detail, Seconds = e.Seconds, Start = e.Start, End = e.End });
+        }
+        return includeShort ? outList : outList.Where(n => n.Seconds >= 60).ToList();
+    }
+
+    /// <summary>"09:10–10:40", or "3/12 23:10–4/12 00:40" across midnight.</summary>
+    public static string Timespan(ReportNode n)
+    {
+        if (n.Start.Date == n.End.AddMilliseconds(-1).Date) return $"{Format.Clock(n.Start)}–{Format.Clock(n.End)}";
+        string F(DateTime d) => $"{d.Day}/{d.Month} {Format.Clock(d)}";
+        return $"{F(n.Start)}–{F(n.End)}";
+    }
+
     public static IEnumerable<ActivityEvent> SplitByDay(ActivityEvent e)
     {
         foreach (var s in Stats.Slices(e, BucketUnit.Day))
@@ -251,14 +276,15 @@ public static class Report
         return "﻿" + string.Join("\r\n", lines) + "\r\n";
     }
 
-    public static string Html(IEnumerable<ReportNode> nodes, string title)
+    public static string Html(IEnumerable<ReportNode> nodes, string title, bool timespans = false)
     {
         static string Esc(string s) => s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
         var rows = new StringBuilder();
         void Add(ReportNode n, int depth)
         {
             var name = Esc(n.Title) + (n.Detail != null ? $" <span class=\"d\">{Esc(n.Detail)}</span>" : "");
-            rows.Append($"<tr class=\"l{depth}\"><td>{name}</td><td class=\"n\">{Esc(Format.Duration(n.Seconds))}</td></tr>\n");
+            var span = timespans ? $"<td class=\"t\">{Esc(Timespan(n))}</td>" : "";
+            rows.Append($"<tr class=\"l{depth}\"><td>{name}</td>{span}<td class=\"n\">{Esc(Format.Duration(n.Seconds))}</td></tr>\n");
             if (n.Children != null) foreach (var c in n.Children) Add(c, depth + 1);
         }
         foreach (var n in nodes) Add(n, 0);
@@ -270,6 +296,7 @@ h1{{font-size:22px;margin:0 0 16px}}
 table{{border-collapse:collapse;width:100%;font-size:14px}}
 td{{padding:6px 8px;border-bottom:1px solid #e5e5e5}}
 .n{{white-space:nowrap;color:#555;text-align:end}}
+.t{{white-space:nowrap;color:#888;direction:ltr}}
 .l0 td:first-child{{font-weight:600}}
 .l1 td:first-child{{padding-inline-start:28px}}
 .d{{color:#888}}

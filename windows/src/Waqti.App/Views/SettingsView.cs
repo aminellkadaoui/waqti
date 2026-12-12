@@ -57,6 +57,7 @@ public sealed class SettingsView : Screen
                     Ui.Combo(idle.Select(m => L.T("%lld دقائق بدون حركة", m)).ToList(), Math.Max(0, Array.IndexOf(idle, st.IdleMinutes)), i => { st.IdleMinutes = idle[i]; st.Save(); }, 220)),
                 Ui.FormRow(L.T("اسألني عمّا فعلته عند عودتي"), Ui.Switch(st.AskWhenBack, on => { st.AskWhenBack = on; st.Save(); })),
                 Ui.FormRow(L.T("سجّل عنوان الصفحة في المتصفح (Chrome، Edge، Brave، Firefox)"), Ui.Switch(st.TrackBrowserUrls, on => { st.TrackBrowserUrls = on; st.Save(); }))),
+            Ui.Section(L.T("يومك والتقارير"), DayReportSettings.Rows(st, Render)),
             Ui.Section(L.T("الأصوات"), new SoundSettings()),
             Ui.Section(L.T("التشغيل مع Windows"),
                 Ui.FormRow(L.T("شغّل وقتي مع بدء Windows"), StartSwitch()),
