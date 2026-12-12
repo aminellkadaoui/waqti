@@ -501,6 +501,14 @@ html[lang="en"] .hero h1 .hicon{margin-left:.27em;margin-right:.01em}
 .np{margin-top:16px;padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--side,#F9F9F9);display:grid;gap:10px;text-align:start}
 .np p{margin:0;font-size:15px;line-height:1.75;color:var(--mut)}
 .np b{color:var(--fg)}
+
+/* live download counter (GitHub release asset counts, public data) */
+.dlcount{margin:22px auto 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 14px;font-size:16px;color:var(--mut)}
+.dlcount b{color:var(--fg);font-weight:700;font-size:18px}
+.dlcount .dot{width:9px;height:9px;border-radius:50%;background:#34C759;box-shadow:0 0 0 4px rgba(52,199,89,.18);animation:dlp 2s ease-in-out infinite}
+.dlcount .split{padding:4px 12px;border-radius:999px;background:var(--muted);font-size:14px}
+.dlcount .split b{font-size:14px}
+@keyframes dlp{50%{box-shadow:0 0 0 7px rgba(52,199,89,.06)}}
 </style>
 </head>
 <body>
@@ -1667,6 +1675,11 @@ swift test
           <svg aria-hidden="true"><use href="#i-gh"/></svg><span class="ar">الكود على GitHub</span><span class="en">Source on GitHub</span>
         </a>
       </div>
+      <div class="dlcount" id="dlcount" hidden>
+        <span class="dot" aria-hidden="true"></span>
+        <span class="ar">حُمِّل وقتي <b class="num" id="dlTotal">—</b> مرة</span><span class="en">Downloaded <b class="num" id="dlTotalEn">—</b> times</span>
+        <span class="split"><span class="ar">ماك <b class="num" id="dlMac">—</b> · ويندوز <b class="num" id="dlWin">—</b></span><span class="en">Mac <b class="num" id="dlMacEn">—</b> · Windows <b class="num" id="dlWinEn">—</b></span></span>
+      </div>
     <div class="meta">
         <span class="mono">MACOS 14+ · WINDOWS X64 · MIT</span>
         <p>
@@ -1734,6 +1747,26 @@ swift test
 <script>
 (function(){var w=/Windows/i.test(navigator.userAgent);var u="https://github.com/aminellkadaoui/waqti/releases/latest/download/"+(w?"Waqti-Windows-x64.zip":"Waqti-macOS.zip");
 document.querySelectorAll('a[href$="/releases/latest"]').forEach(function(a){a.href=u;a.setAttribute("download","")});})();
+</script>
+<script>
+(function(){
+  var el=document.getElementById('dlcount'); if(!el) return;
+  function fmt(n){return n.toLocaleString(document.documentElement.lang==='en'?'en-US':'ar-MA-u-nu-latn');}
+  function load(){
+    fetch('https://api.github.com/repos/aminellkadaoui/waqti/releases?per_page=100',{headers:{'Accept':'application/vnd.github+json'}})
+    .then(function(r){return r.ok?r.json():Promise.reject();})
+    .then(function(rel){
+      var mac=0,win=0;
+      rel.forEach(function(r){(r.assets||[]).forEach(function(a){if(/mac/i.test(a.name))mac+=a.download_count;else if(/win/i.test(a.name))win+=a.download_count;});});
+      var t=mac+win;
+      ['dlTotal','dlTotalEn'].forEach(function(id){document.getElementById(id).textContent=fmt(t);});
+      ['dlMac','dlMacEn'].forEach(function(id){document.getElementById(id).textContent=fmt(mac);});
+      ['dlWin','dlWinEn'].forEach(function(id){document.getElementById(id).textContent=fmt(win);});
+      el.hidden=false;
+    }).catch(function(){});
+  }
+  load(); setInterval(load,5*60*1000);
+})();
 </script>
 </body>
 </html>
