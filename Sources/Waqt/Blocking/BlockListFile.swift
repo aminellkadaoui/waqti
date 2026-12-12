@@ -10,6 +10,7 @@ import Foundation
 ///       "allow": ["instagram.com/*", "instagram.com/p/*"],
 ///       "allow_from_outside": ["youtube.com/watch"],
 ///       "hide_recommendations": ["youtube.com"],
+///       "keywords": ["poker"],
 ///       "apps": [{"name": "Discord", "bundle_id": "com.hnc.Discord"}]
 ///     }
 enum BlockListFile {
@@ -27,9 +28,10 @@ enum BlockListFile {
         var allow: [String]? = nil
         var allowFromOutside: [String]? = nil
         var hideRecommendations: [String]? = nil
+        var keywords: [String]? = nil
         var apps: [App]? = nil
         enum CodingKeys: String, CodingKey {
-            case format, version, name, block, allow, apps
+            case format, version, name, block, allow, apps, keywords
             case allowFromOutside = "allow_from_outside", hideRecommendations = "hide_recommendations"
         }
     }
@@ -74,7 +76,12 @@ enum BlockListFile {
             }
             return r
         }
-        out.list.sites = clean(c.block)
+        // "*" in block = the whole internet («احظر الإنترنت كله إلا…»), kept as a flag on the list.
+        if (c.block ?? []).contains(where: { $0.trimmingCharacters(in: .whitespaces) == WebRules.everything }) { out.list.blockAllWeb = true }
+        out.list.sites = clean(c.block?.filter { $0.trimmingCharacters(in: .whitespaces) != WebRules.everything })
+        var words: [String] = []
+        for k in c.keywords ?? [] { if let w = WebRules.keyword(k) { if !words.contains(w) { words.append(w) } } else { out.skippedRules.append(k) } }
+        out.list.keywords = words.isEmpty ? nil : words
         out.list.exceptions = clean(c.allow)
         let outside = clean(c.allowFromOutside), hide = clean(c.hideRecommendations)
         out.list.allowFromOutside = outside.isEmpty ? nil : outside
@@ -96,6 +103,8 @@ enum BlockListFile {
         var s = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         for p in ["https://", "http://"] where s.hasPrefix(p) { s.removeFirst(p.count) }
         if s.hasPrefix("www.") { s.removeFirst(4) }
+        // "*.site.com" (Cold Turkey style) = the site and its subdomains, which "site.com" already means.
+        if s.hasPrefix("*.") { s.removeFirst(2) }
         if let q = s.firstIndex(where: { $0 == "?" || $0 == "#" }) { s = String(s[..<q]) }
         let exact = s.hasSuffix("$")
         if exact { s.removeLast() }
@@ -107,8 +116,10 @@ enum BlockListFile {
 
     /// The list as a file (same format), for «تصدير».
     static func export(_ b: BlockList) -> Data {
-        let c = Contents(name: b.name, block: b.sites, allow: b.exceptions.isEmpty ? nil : b.exceptions,
+        let c = Contents(name: b.name, block: ((b.blockAllWeb ?? false) ? [WebRules.everything] : []) + b.sites,
+                         allow: b.exceptions.isEmpty ? nil : b.exceptions,
                          allowFromOutside: b.allowFromOutside, hideRecommendations: b.hideRecommendations,
+                         keywords: (b.keywords ?? []).isEmpty ? nil : b.keywords,
                          apps: b.apps.isEmpty ? nil : b.apps.map { App(name: $0.name, bundleID: $0.bundleID) })
         let enc = JSONEncoder(); enc.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return (try? enc.encode(c)) ?? Data()
@@ -133,6 +144,7 @@ enum BlockListFile {
             lists[i].sites = p.list.sites; lists[i].exceptions = p.list.exceptions
             lists[i].allowFromOutside = p.list.allowFromOutside; lists[i].hideRecommendations = p.list.hideRecommendations
             lists[i].apps = p.list.apps
+            lists[i].keywords = p.list.keywords; lists[i].blockAllWeb = p.list.blockAllWeb
             return lists[i].id
         }
         lists.append(p.list)
@@ -177,6 +189,8 @@ enum BlockListFile {
         - The most specific rule wins; on a tie, "allow" wins. So "allow" can open parts of a blocked site, and a named path in "block" ("instagram.com/reels") beats the wildcard "allow" ("instagram.com/*").
         - "allow_from_outside": pages allowed only when opened from a link outside that site (a message, another site), and blocked when reached from inside it (e.g. YouTube's next suggested video).
         - "hide_recommendations": sites whose suggested-content areas are hidden. Supported: "youtube.com".
+        - "keywords": words that block any page whose address or tab title contains them, and any app window whose title contains them (e.g. "poker"). Use whole words, at least 2 letters.
+        - "*" alone in "block" blocks the whole internet; then "allow" lists the only sites that stay open.
         - To allow only some accounts or channels, block the whole site and allow each one: "block": ["instagram.com"], "allow": ["instagram.com/natgeo", "instagram.com/p/*"]; YouTube channels are "youtube.com/@name".
         - "apps": Mac apps to close during the session. "name" is the app's name as in the Applications folder; add "bundle_id" only if you are sure of it.
         - Leave out any key that has nothing in it, except "format", "version" and "name".

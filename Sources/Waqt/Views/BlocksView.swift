@@ -2,8 +2,9 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Cold Turkey-style Blocks screen: one card per block that reads like a sentence
-/// (name · switch / sites · schedule · break · lock · prayer), each part opens its own sheet.
+/// Cold Turkey-style Blocks screen: a stats strip, then one card per block with a big switch and a live
+/// status («مقفل حتى 18:00», «في استراحة 4 د», «يبدأ 21:00»). Every part of a card opens the block's
+/// editor on its tab: المواقع · التطبيقات · الجدول · الاستراحة · القفل.
 struct BlocksView: View {
     @Environment(BlockEngine.self) private var engine
     @Environment(BlockerService.self) private var service
@@ -12,14 +13,15 @@ struct BlocksView: View {
         var title: String { self == .blocks ? String(localized: "المواقع والتطبيقات") : String(localized: "تجميد الجهاز") }
     }
     enum SheetKind: Identifiable {
-        case editor(UUID), schedule(UUID), lock(UUID), breaks(UUID), unlock(UUID), wizard, extensionHelp
+        case editor(UUID, BlockEditorTab), unlock(UUID), wizard, extensionHelp
         var id: String { "\(self)" }
     }
 
-    @State private var tab: Tab = .blocks
+    @State private var tab: Tab = CommandLine.arguments.contains("--blocks-freeze") ? .freeze : .blocks
     @State private var sheet: SheetKind?
     @State private var unlocked: Set<UUID> = []
     @State private var alert: String?
+    @State private var confirmRemoveService = false
     private let bridge = ExtensionBridge.shared
 
     /// Any list with page rules (and the extension never talked to the app): say how to install it.
@@ -29,7 +31,7 @@ struct BlocksView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if !service.installed { serviceBanner }
+            if !service.installed { serviceBanner } else if service.needsUpdate { serviceUpdateBanner }
             if needsExtension && tab == .blocks { extensionBanner }
             switch tab {
             case .blocks: blockList
@@ -51,77 +53,145 @@ struct BlocksView: View {
                 Button { addBlock() } label: { Label("حظر جديد", systemImage: "plus") }
             }
         }
-        .sheet(item: $sheet) { s in sheetView(s).environment(engine).environment(\.layoutDirection, AppLanguage.direction) }
+        .sheet(item: $sheet) { s in
+            sheetView(s).environment(engine).environment(\.layoutDirection, AppLanguage.direction)
+        }
         .task {
-            // `--open-block-editor <name>` / `--open-block-wizard` (hidden, with --snapshot): open a sheet for screenshots.
+            // Hidden, with --snapshot: `--demo-preset` sample lists, `--open-block-editor <name>` (+ `--editor-tab 0…4`),
+            // `--open-block-wizard`, `--blocks-freeze` (the freeze tab).
             let a = CommandLine.arguments
             if AppDelegate.snapshotRun, a.contains("--demo-preset") { engine.addDemoPreset() }
-            if let i = a.firstIndex(of: "--open-block-editor"), i + 1 < a.count, let b = engine.blocks.first(where: { $0.name == a[i + 1] }) ?? engine.presets.first { sheet = .editor(b.id) }
+            if let i = a.firstIndex(of: "--open-block-editor"), i + 1 < a.count,
+               let b = engine.blocks.first(where: { $0.name == a[i + 1] }) ?? engine.presets.first {
+                let t = a.firstIndex(of: "--editor-tab").flatMap { $0 + 1 < a.count ? Int(a[$0 + 1]) : nil }.flatMap(BlockEditorTab.init(rawValue:)) ?? .sites
+                sheet = .editor(b.id, t)
+            }
             if a.contains("--open-block-wizard") { sheet = .wizard }
         }
         .alert(alert ?? "", isPresented: Binding(get: { alert != nil }, set: { if !$0 { alert = nil } })) { Button("حسنًا") {} }
+        .confirmationDialog("حذف خدمة الحظر؟", isPresented: $confirmRemoveService) {
+            Button("حذف الخدمة", role: .destructive) { service.uninstall() }
+        } message: { Text("تتوقف المواقع عن الحظر في كل المتصفحات، ويبقى حظر التطبيقات فقط.") }
     }
 
     // MARK: List
 
     private var blockList: some View {
-        ScrollView {
-            VStack(spacing: 10) {
-                if engine.blocks.isEmpty {
-                    ContentUnavailableView {
-                        Label("لا يوجد لديك أي حظر", systemImage: "hand.raised")
-                    } description: {
-                        Text("أنشئ أول حظر: ضع فيه المواقع والتطبيقات التي تشتّتك، وحدّد متى يعمل.")
-                    } actions: {
-                        Button("حظر جديد") { addBlock() }.buttonStyle(.borderedProminent)
+        // Re-read the live statuses every 15 s even when nothing else changes.
+        TimelineView(.periodic(from: .now, by: 15)) { _ in
+            ScrollView {
+                VStack(spacing: 10) {
+                    statsStrip
+                    if engine.blocks.isEmpty {
+                        ContentUnavailableView {
+                            Label("لا يوجد لديك أي حظر", systemImage: "hand.raised")
+                        } description: {
+                            Text("أنشئ أول حظر: ضع فيه المواقع والتطبيقات التي تشتّتك، وحدّد متى يعمل.")
+                        } actions: {
+                            Button("حظر جديد") { addBlock() }.buttonStyle(.borderedProminent)
+                        }
+                        .padding(.top, 30)
+                    } else {
+                        Text("كل قائمة تصلح أيضًا «قائمة حظر» لجلسة تركيز: اخترها عند بدء الجلسة، فتعمل طوال الجلسة فقط، حتى لو كانت مطفأة هنا.")
+                            .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(.top, 40)
+                    ForEach(sortedBlocks) { b in card(b) }
+                    if !engine.blocks.isEmpty {
+                        Button { addBlock() } label: { Label("إضافة حظر جديد", systemImage: "plus.circle") }
+                            .buttonStyle(.borderless).padding(.top, 4)
+                    }
                 }
-                if !engine.blocks.isEmpty {
-                    Text("كل قائمة تصلح أيضًا «قائمة حظر» لجلسة تركيز: اخترها عند بدء الجلسة، فتعمل طوال الجلسة فقط، حتى لو كانت مطفأة هنا.")
-                        .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
-                }
-                ForEach(sortedBlocks) { b in card(b) }
-                if !engine.blocks.isEmpty {
-                    Button { addBlock() } label: { Label("إضافة حظر جديد", systemImage: "plus.circle") }
-                        .buttonStyle(.borderless).padding(.top, 4)
-                }
+                .padding(16)
             }
-            .padding(16)
+            .defaultScrollAnchor(.top)
         }
     }
+
+    // MARK: Stats strip
+
+    private var statsStrip: some View {
+        let cal = Calendar.current
+        let week = (0..<7).reduce(0) { sum, d in
+            sum + UserDefaults.standard.integer(forKey: "attempts-\(BlockEngine.dayKey(cal.date(byAdding: .day, value: -d, to: .now) ?? .now))")
+        }
+        let live = engine.blocks.filter { engine.status($0).isLive }.count
+        let locked = engine.blocks.filter { engine.lockState($0) != .free }.count
+        return HStack(spacing: 10) {
+            stat("hand.raised.fill", engine.attemptsToday, "محاولات محظورة اليوم")
+            stat("calendar", max(week, engine.attemptsToday), "آخر 7 أيام")
+            stat("bolt.fill", live, "يعمل الآن")
+            stat("lock.fill", locked, "مقفل")
+        }
+    }
+
+    private func stat(_ symbol: String, _ value: Int, _ label: LocalizedStringKey) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).font(.title3).foregroundStyle(.secondary).frame(width: 24)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: "\(value)").font(.title2.weight(.semibold)).monospacedDigit()
+                Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 9)
+        .frame(maxWidth: .infinity)
+        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    // MARK: Cards
 
     /// Blocks that are on go to the top, like Cold Turkey.
     private var sortedBlocks: [BlockList] {
         engine.blocks.sorted { a, b in (a.enabled ? 0 : 1, a.name) < (b.enabled ? 0 : 1, b.name) }
     }
 
+    private func statusColor(_ s: BlockStatus) -> Color {
+        switch s {
+        case .on: .green
+        case .onBreak, .allowance, .prayerPause: .accentColor
+        case .off, .startsAt, .waiting: .secondary
+        }
+    }
+
     private func card(_ b: BlockList) -> some View {
-        let live = engine.active.contains { $0.id == b.id }
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(b.name).font(.headline)
-                if live { Text("يعمل الآن").font(.caption.weight(.semibold)).padding(.horizontal, 7).padding(.vertical, 2).background(.green.opacity(0.2), in: Capsule()) }
-                else if b.enabled { Text("في انتظار وقته").font(.caption).foregroundStyle(.secondary) }
-                Spacer()
-                if b.lock.kind != .none && b.enabled { Image(systemName: "lock.fill").foregroundStyle(.secondary).help(b.lock.label) }
-                Toggle("", isOn: Binding(get: { b.enabled }, set: { setEnabled(b, $0) })).toggleStyle(.switch).labelsHidden()
+        let st = engine.status(b)
+        let lockedNow = engine.lockState(b) != .free
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(b.name).font(.title3.weight(.semibold)).lineLimit(1)
+                    HStack(spacing: 6) {
+                        Circle().fill(statusColor(st)).frame(width: 7, height: 7)
+                        Text(st.text(now: engine.trustedNow)).font(.callout).foregroundStyle(st.isLive ? .primary : .secondary).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 8)
+                if lockedNow {
+                    Image(systemName: "lock.fill").foregroundStyle(.orange).help(Text(verbatim: b.lock.label))
+                }
+                Toggle("", isOn: Binding(get: { b.enabled }, set: { setEnabled(b, $0) }))
+                    .toggleStyle(.switch).controlSize(.large).labelsHidden()
+                    .help(b.enabled ? "أوقف الحظر" : "شغّل الحظر")
             }
-            HStack(spacing: 6) {
-                chip("globe", whatLabel(b)) { open(.editor(b.id), b) }
-                chip(b.schedule.mode == .calendar ? "calendar" : "clock", b.schedule.label) { open(.schedule(b.id), b) }
-                chip("cup.and.saucer", b.breakRule.label) { open(.breaks(b.id), b) }
-                chip(b.lock.kind == .none ? "lock.open" : "lock", b.lock.label) { open(.lock(b.id), b) }
-                chip("moon.stars", b.prayerPauseMinutes > 0 ? String(localized: "يتوقف \(b.prayerPauseMinutes) د عند الأذان") : String(localized: "يستمر وقت الصلاة")) { open(.breaks(b.id), b) }
+            FlowLayout(spacing: 6) {
+                chip("globe", whatLabel(b)) { sheet = .editor(b.id, .sites) }
+                chip(b.apps.isEmpty ? "app.dashed" : "app.badge", b.apps.isEmpty ? String(localized: "بدون تطبيقات") : String(localized: "\(b.apps.count) تطبيقات")) { sheet = .editor(b.id, .apps) }
+                chip(b.schedule.mode == .calendar ? "calendar" : "clock", b.schedule.label) { sheet = .editor(b.id, .schedule) }
+                chip("cup.and.saucer", b.breakRule.label) { sheet = .editor(b.id, .breaks) }
+                chip(b.lock.kind == .none ? "lock.open" : "lock", b.lock.label) { sheet = .editor(b.id, .lock) }
+                if b.prayerPauseMinutes > 0 {
+                    chip("moon.stars", String(localized: "يتوقف \(b.prayerPauseMinutes) د عند الأذان")) { sheet = .editor(b.id, .breaks) }
+                }
             }
         }
-        .padding(12)
-        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
+        .padding(14)
+        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 12))
         .overlay(alignment: .leading) {
-            if b.enabled { Rectangle().fill(live ? Color.green : Color.secondary.opacity(0.4)).frame(width: 3).clipShape(RoundedRectangle(cornerRadius: 2)) }
+            if b.enabled { Rectangle().fill(statusColor(st)).frame(width: 3).clipShape(RoundedRectangle(cornerRadius: 2)) }
         }
         .contextMenu {
-            Button("تعديل الاسم والمحتوى…") { open(.editor(b.id), b) }
+            Button("تعديل…") { sheet = .editor(b.id, .sites) }
             Button("تصدير ملف…") { BlockListExport.save(b) }
             Button("نسخ") { var c = b; c.id = UUID(); c.name += String(localized: " (نسخة)"); c.enabled = false; c.lock = BlockLock(); engine.blocks.append(c) }
             Divider()
@@ -142,13 +212,13 @@ struct BlocksView: View {
     }
 
     private func whatLabel(_ b: BlockList) -> String {
-        if b.sites.isEmpty && b.apps.isEmpty && b.exceptions.isEmpty { return String(localized: "فارغ: أضف مواقع وتطبيقات") }
         var parts: [String] = []
+        if b.blockAllWeb ?? false { parts.append(String(localized: "الإنترنت كله")) }
         if !b.sites.isEmpty { parts.append(String(localized: "\(b.sites.count) مواقع")) }
         let allows = b.exceptions.count + (b.allowFromOutside ?? []).count
         if allows > 0 { parts.append(String(localized: "\(allows) مسموح")) }
-        if !b.apps.isEmpty { parts.append(String(localized: "\(b.apps.count) تطبيقات")) }
-        return parts.joined(separator: " · ")
+        if let k = b.keywords, !k.isEmpty { parts.append(String(localized: "\(k.count) كلمات")) }
+        return parts.isEmpty ? String(localized: "بدون مواقع") : parts.joined(separator: " · ")
     }
 
     // MARK: Locks
@@ -169,17 +239,14 @@ struct BlocksView: View {
         }
     }
 
-    private func open(_ s: SheetKind, _ b: BlockList) {
-        // Adding things (stricter) is always allowed; the sheets check again before loosening.
-        guard ensureEditable(b) else { return }
-        sheet = s
-    }
-
     private func setEnabled(_ b: BlockList, _ on: Bool) {
         guard let i = engine.blocks.firstIndex(where: { $0.id == b.id }) else { return }
         if on {
             engine.blocks[i].enabled = true
-            if engine.blocks[i].lock.kind != .none { engine.blocks[i].lock.lockedAt = Date() }
+            if engine.blocks[i].lock.kind != .none {
+                engine.blocks[i].lock.lockedAt = Date()
+                engine.blocks[i].lock.lockedBoot = ClockGuard.bootSession()
+            }
         } else if ensureEditable(b) {
             engine.blocks[i].enabled = false
             engine.blocks[i].lock.unlockRequestedAt = nil
@@ -192,30 +259,43 @@ struct BlocksView: View {
         while engine.blocks.contains(where: { $0.name == name }) { name = String(localized: "حظر جديد \(n)"); n += 1 }
         let b = BlockList.new(name)
         engine.blocks.append(b)
-        sheet = .editor(b.id)
+        sheet = .editor(b.id, .sites)
     }
 
     @ViewBuilder
     private func sheetView(_ s: SheetKind) -> some View {
         switch s {
-        case .editor(let id): BlockEditorSheet(blockID: id)
-        case .schedule(let id): ScheduleSheet(blockID: id)
-        case .lock(let id): LockSheet(blockID: id)
-        case .breaks(let id): BreakSheet(blockID: id)
+        case .editor(let id, let t):
+            BlockEditorSheet(blockID: id, startTab: t, unlocked: unlocked.contains(id)) {
+                // Random-text lock: type the text first (the editor closes, the challenge opens).
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { sheet = .unlock(id) }
+            }
         case .unlock(let id): UnlockSheet(blockID: id) { unlocked.insert(id) }
-        case .wizard: BlockListWizardSheet { id in DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { sheet = .editor(id) } }
+        case .wizard: BlockListWizardSheet { id in DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { sheet = .editor(id, .sites) } }
         case .extensionHelp: ExtensionHelpSheet()
         }
     }
 
-    // MARK: Banner + footer
+    // MARK: Banners + footer
 
     private var serviceBanner: some View {
         HStack {
             Image(systemName: "exclamationmark.shield.fill").foregroundStyle(.orange)
             Text("تُحظر التطبيقات الآن. أما المواقع فتحتاج إلى «خدمة الحظر»، ويطلب تثبيتها كلمة سر الماك مرة واحدة.")
+                .layoutPriority(1)
             Spacer()
-            Button("تثبيت خدمة الحظر") { service.install() }
+            Button("تثبيت خدمة الحظر") { service.install() }.fixedSize()
+        }
+        .font(.callout).padding(10).background(.orange.opacity(0.12))
+    }
+
+    private var serviceUpdateBanner: some View {
+        HStack {
+            Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(.orange)
+            Text("حدّث «خدمة الحظر» لتعمل الحماية الجديدة: تغيير الساعة لا يفتح القفل، ويعود وقتي إذا أُغلق أثناء القفل.")
+                .layoutPriority(1)
+            Spacer()
+            Button("تحديث الخدمة") { service.install() }.fixedSize()
         }
         .font(.callout).padding(10).background(.orange.opacity(0.12))
     }
@@ -224,8 +304,9 @@ struct BlocksView: View {
         HStack {
             Image(systemName: "puzzlepiece.extension.fill").foregroundStyle(.orange)
             Text("في قوائمك قواعد صفحات (مثل Reels)، وهي تحتاج إلى إضافة «وقتي» في المتصفح. بدونها لا تُحظر هذه الأقسام.")
+                .layoutPriority(1)
             Spacer()
-            Button("طريقة التثبيت") { sheet = .extensionHelp }
+            Button("طريقة التثبيت") { sheet = .extensionHelp }.fixedSize()
         }
         .font(.callout).padding(10).background(.orange.opacity(0.12))
     }
@@ -235,36 +316,77 @@ struct BlocksView: View {
             Label(service.installed ? "خدمة الحظر: مثبّتة" : "خدمة الحظر: غير مثبّتة",
                   systemImage: service.installed ? "checkmark.shield" : "xmark.shield")
                 .foregroundStyle(service.installed ? .green : .orange)
-            Label(engine.blocks.contains { $0.enabled && $0.lock.kind != .none } ? "يوجد قفل فعّال" : "لا يوجد قفل", systemImage: "lock")
-                .foregroundStyle(.secondary)
+            if service.installed {
+                Button("حذف الخدمة…") {
+                    if engine.hasActiveLock { alert = String(localized: "يوجد قفل فعّال: لا يمكن حذف خدمة الحظر قبل انتهائه.") }
+                    else { confirmRemoveService = true }
+                }
+                .buttonStyle(.link).foregroundStyle(.secondary)
+            }
             Spacer()
             Label(bridge.installed ? "إضافة المتصفح: متصلة" : "إضافة المتصفح: غير مثبّتة", systemImage: "puzzlepiece.extension")
                 .foregroundStyle(bridge.installed ? .green : .secondary)
-            Text("محاولات فتح المحظور اليوم: \(engine.attemptsToday)").foregroundStyle(.secondary)
-            if let m = service.message { Text(m).foregroundStyle(.secondary) }
+            if let m = service.message { Text(m).foregroundStyle(.secondary).lineLimit(1) }
         }
         .font(.callout).padding(.horizontal, 16).padding(.vertical, 8)
     }
 }
 
-// MARK: - Freeze (Frozen Turkey)
+// MARK: - Freeze (Frozen Turkey-like)
 
 struct FreezePane: View {
     @Environment(BlockEngine.self) private var engine
     @State private var minutes = 30
     @State private var confirm = false
+    @State private var cells = Set<WeekCell>()
+    @State private var loaded = false
 
     var body: some View {
         @Bindable var engine = engine
         Form {
             Section("جمّد الجهاز الآن") {
-                Text("يغطي الشاشة كلها بعدّ تنازلي، ولا يمكنك استخدام الجهاز حتى ينتهي الوقت. مفيد عندما تريد إجبار نفسك على الابتعاد عن المكتب.")
-                    .foregroundStyle(.secondary)
+                Text("يغطي الشاشة كلها بعدّ تنازلي، فلا تستخدم الجهاز حتى ينتهي الوقت، إلا التطبيقات المسموحة أدناه. لا يوقفه إنهاء وقتي ولا إغلاقه بالقوة ولا تغيير الساعة.")
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Picker("المدة", selection: $minutes) {
-                    ForEach([5, 10, 15, 30, 45, 60, 90, 120], id: \.self) { Text("\($0) دقيقة").tag($0) }
+                    ForEach([5, 10, 15, 30, 45, 60, 90, 120, 180, 240], id: \.self) { Text("\($0) دقيقة").tag($0) }
                 }
-                Button("جمّد الجهاز \(minutes) دقيقة") { confirm = true }.buttonStyle(.borderedProminent)
-                if let u = engine.freezeUntil { Text("مجمّد حتى \(clockFormatter.string(from: u))") }
+                HStack {
+                    Button("جمّد الجهاز \(minutes) دقيقة") { confirm = true }.buttonStyle(.borderedProminent)
+                    if let u = engine.frozenUntil { Text("مجمّد حتى \(clockFormatter.string(from: u))").foregroundStyle(.secondary) }
+                }
+            }
+            Section("جدول التجميد") {
+                Toggle("جمّد الجهاز تلقائيًا في هذه الأوقات", isOn: Binding(get: { engine.freezePlan.scheduleOn }, set: { on in
+                    // Turning a running scheduled freeze off would end it early: not while frozen.
+                    if !on && engine.frozenUntil != nil { return }
+                    engine.freezePlan.scheduleOn = on
+                }))
+                Text("اسحب على الشبكة لتلوين أوقات التجميد (كل خانة نصف ساعة)، واسحب على الملوّن لمسحه.")
+                    .font(.callout).foregroundStyle(.secondary)
+                WeekGridView(cells: cells, cellColor: .accentColor, editable: engine.frozenUntil == nil, hourH: 11, step: 30) { new in
+                    cells = new
+                    engine.freezePlan.slots = BlockSchedule.merged(new)
+                }
+                .opacity(engine.freezePlan.scheduleOn ? 1 : 0.5)
+            }
+            Section("مسموح أثناء التجميد") {
+                if engine.freezePlan.allowedApps.isEmpty {
+                    Text("لا شيء: الشاشة مغطاة بالكامل.").foregroundStyle(.secondary)
+                }
+                ForEach(engine.freezePlan.allowedApps) { a in
+                    HStack {
+                        AppIconView(bundleID: a.bundleID)
+                        Text(a.name)
+                        Spacer()
+                        Button { engine.freezePlan.allowedApps.removeAll { $0.bundleID == a.bundleID } } label: { Image(systemName: "xmark.circle.fill") }
+                            .buttonStyle(.borderless).foregroundStyle(.secondary).disabled(engine.frozenUntil != nil).help("إزالة")
+                    }
+                }
+                Button("إضافة تطبيق مسموح…") {
+                    for a in pickApps() where !engine.freezePlan.allowedApps.contains(where: { $0.bundleID == a.bundleID }) { engine.freezePlan.allowedApps.append(a) }
+                }
+                Text("مثل تطبيق الملاحظات أو القرآن. تفتحه من شاشة التجميد، وإذا انتقلت إلى غيره تعود الشاشة فورًا.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Section("عند الأذان") {
                 Picker("جمّد الشاشة عند كل أذان", selection: $engine.prayerFreezeMinutes) {
@@ -275,223 +397,354 @@ struct FreezePane: View {
             }
         }
         .formStyle(.grouped)
+        .onAppear { if !loaded { cells = engine.freezePlan.cells; loaded = true } }
         .confirmationDialog("تجميد الجهاز \(minutes) دقيقة؟", isPresented: $confirm) {
-            Button("جمّد") { engine.freezeUntil = Date().addingTimeInterval(TimeInterval(minutes * 60)) }
+            Button("جمّد") { engine.freezeUntil = engine.trustedNow.addingTimeInterval(TimeInterval(minutes * 60)) }
         } message: { Text("لا يمكنك إيقافه قبل انتهاء الوقت.") }
     }
 }
 
-// MARK: - Sheets
+/// Choose apps in /Applications (the open panel), as block entries.
+func pickApps() -> [BlockedApp] {
+    let p = NSOpenPanel()
+    p.directoryURL = URL(fileURLWithPath: "/Applications")
+    p.allowedContentTypes = [.application]
+    p.allowsMultipleSelection = true
+    guard p.runModal() == .OK else { return [] }
+    return p.urls.compactMap { url in
+        guard let id = Bundle(url: url)?.bundleIdentifier else { return nil }
+        return BlockedApp(bundleID: id, name: FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: ""))
+    }
+}
 
-/// Common sheet frame: a question as title, content, "close without saving / save" footer.
-struct BlockSheetFrame<Content: View>: View {
-    let title: LocalizedStringKey
-    var saveTitle: LocalizedStringKey = "حفظ"
-    var canSave = true
-    let onSave: () -> Void
-    @ViewBuilder let content: Content
-    @Environment(\.dismiss) private var dismiss
+// MARK: - Editor (one sheet, five tabs)
 
-    var body: some View {
-        VStack(spacing: 14) {
-            Text(title).font(Typo.heading(20))
-            content
-            HStack {
-                Button("إغلاق بدون حفظ") { dismiss() }.keyboardShortcut(.cancelAction)
-                Spacer()
-                Button(saveTitle) { onSave(); dismiss() }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).disabled(!canSave)
-            }
+enum BlockEditorTab: Int, CaseIterable, Identifiable {
+    case sites, apps, schedule, breaks, lock
+    var id: Int { rawValue }
+    var title: String {
+        switch self {
+        case .sites: String(localized: "المواقع")
+        case .apps: String(localized: "التطبيقات")
+        case .schedule: String(localized: "الجدول")
+        case .breaks: String(localized: "الاستراحة")
+        case .lock: String(localized: "القفل")
         }
-        .padding(20)
     }
 }
 
 struct BlockEditorSheet: View {
     @Environment(BlockEngine.self) private var engine
+    @Environment(CalendarSync.self) private var calendar
+    @Environment(PrayerStore.self) private var prayers
+    @Environment(\.dismiss) private var dismiss
     let blockID: UUID
+    var startTab: BlockEditorTab = .sites
+    /// The random text was typed in this visit: everything may be changed.
+    var unlocked = false
+    var onTypeToUnlock: () -> Void = {}
+
     @State private var draft = BlockList(name: "")
-    @State private var tab = 0
-    @State private var input = ""
-    @State private var selection = Set<String>()
+    @State private var original = BlockList(name: "")
+    @State private var tab: BlockEditorTab = .sites
+    @State private var cells = Set<WeekCell>()
     @State private var loaded = false
+    @State private var locked = false
+    @State private var refusal: [String] = []
+    @State private var blockInput = ""
+    @State private var allowInput = ""
+    @State private var keywordInput = ""
     @State private var outsideOnly = false
+    @State private var showRules = false
 
     var body: some View {
-        BlockSheetFrame(title: "ماذا يحظر «\(draft.name)»؟", onSave: save) {
-            TextField("اسم الحظر", text: $draft.name).textFieldStyle(.roundedBorder).frame(maxWidth: 300)
-            Picker("", selection: $tab) {
-                Text("المواقع").tag(0); Text("الاستثناءات").tag(1); Text("قواعد جاهزة").tag(3); Text("التطبيقات").tag(2)
+        VStack(spacing: 12) {
+            HStack {
+                TextField("اسم الحظر", text: $draft.name).textFieldStyle(.roundedBorder).font(.title3).frame(maxWidth: 320)
+                Spacer()
             }
-            .pickerStyle(.segmented).labelsHidden().frame(width: 420)
-            switch tab {
-            case 0, 1: sitesPane
-            case 3: SiteRulesPane(draft: $draft)
-            default: appsPane
+            if locked { lockedBanner }
+            Picker("", selection: $tab) { ForEach(BlockEditorTab.allCases) { Text($0.title).tag($0) } }
+                .pickerStyle(.segmented).labelsHidden().frame(width: 540)
+            ScrollView {
+                Group {
+                    switch tab {
+                    case .sites: sitesTab
+                    case .apps: appsTab
+                    case .schedule: scheduleTab
+                    case .breaks: breaksTab
+                    case .lock: lockTab
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .padding(.horizontal, 2)
             }
-            if draft.webRules.needsExtension && !ExtensionBridge.shared.installed { ExtensionNotice() }
+            if !refusal.isEmpty {
+                Label("الحظر مقفل، فلا يُحفظ ما يخفّفه: \(refusal.joined(separator: "، ")).", systemImage: "lock.fill")
+                    .font(.callout).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Button("إغلاق بدون حفظ") { dismiss() }.keyboardShortcut(.cancelAction)
+                Spacer()
+                Button("حفظ", action: save).keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+            }
         }
-        .frame(width: 660, height: 620)
-        .onAppear {
-            if !loaded, let b = engine.blocks.first(where: { $0.id == blockID }) { draft = b; loaded = true }
-            let a = CommandLine.arguments  // `--editor-tab 3` (hidden, for screenshots)
-            if let i = a.firstIndex(of: "--editor-tab"), i + 1 < a.count, let t = Int(a[i + 1]) { tab = t }
-        }
+        .padding(20)
+        .frame(width: 820, height: 720)
+        .onAppear(perform: load)
     }
 
-    private var list: Binding<[String]> { tab == 0 ? $draft.sites : $draft.exceptions }
+    private func load() {
+        guard !loaded, let b = engine.blocks.first(where: { $0.id == blockID }) else { return }
+        draft = b; original = b; cells = b.schedule.cells; tab = startTab; loaded = true
+        locked = !unlocked && engine.lockState(b) != .free
+    }
 
-    private var sitesPane: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                TextField(tab == 0 ? "اكتب موقعًا واضغط Enter، مثل instagram.com أو youtube.com/shorts" : "موقع يبقى مفتوحًا، مثل youtube.com/@channel",
-                          text: $input)
-                    .textFieldStyle(.roundedBorder).onSubmit(add)
-                Button("إضافة", action: add)
-                if tab == 0 {
-                    Menu("استيراد") {
-                        ForEach(SiteCategories.all, id: \.0) { cat in
-                            Button(cat.0) { for s in cat.1 where !draft.sites.contains(s) { draft.sites.append(s) } }
+    // MARK: Locked
+
+    private var lockedBanner: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "lock.fill").foregroundStyle(.orange)
+            Text("هذا الحظر مقفل (\(original.lock.label)). يمكنك أن تضيف مواقع وتطبيقات وأوقاتًا، لكن لا يمكنك الحذف أو التخفيف حتى يُفتح القفل.")
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if case .needsText = engine.lockState(original) {
+                Button("اكتب النص لفتح القفل") { dismiss(); onTypeToUnlock() }
+            } else if original.lock.kind == .delay && original.lock.unlockRequestedAt == nil {
+                Button("اطلب فتح القفل") { engine.requestDelayUnlock(blockID); original.lock.unlockRequestedAt = Date() }
+            }
+        }
+        .font(.callout).padding(10)
+        .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    // MARK: Sites
+
+    private var sitesTab: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Toggle("احظر الإنترنت كله إلا الاستثناءات", isOn: Binding(get: { draft.blockAllWeb ?? false }, set: { draft.blockAllWeb = $0 ? true : nil }))
+                    .toggleStyle(.switch)
+                Spacer()
+                Menu("قوائم جاهزة") {
+                    ForEach(SiteCategories.all, id: \.0) { cat in
+                        Button(cat.0) { for s in cat.1 where !draft.sites.contains(s) { draft.sites.append(s) } }
+                    }
+                }
+                .fixedSize()
+                Button("قواعد Instagram وYouTube…") { showRules = true }
+                    .popover(isPresented: $showRules) {
+                        SiteRulesPane(draft: $draft).padding(14).frame(width: 580, height: 480)
+                            .environment(\.layoutDirection, AppLanguage.direction)
+                    }
+            }
+            HStack(alignment: .top, spacing: 12) {
+                column(title: (draft.blockAllWeb ?? false) ? "محظور أيضًا" : "المحظور", symbol: "nosign", color: .red,
+                       prompt: "instagram.com أو youtube.com/shorts", input: $blockInput, add: addBlocked) {
+                    if draft.blockAllWeb ?? false {
+                        Label { Text("كل المواقع") } icon: { Image(systemName: "network") }.foregroundStyle(.secondary)
+                    }
+                    ForEach(draft.sites, id: \.self) { s in
+                        row(s, symbol: s.contains("/") ? "link" : "globe", removable: !locked) { draft.sites.removeAll { $0 == s } }
+                    }
+                }
+                column(title: "الاستثناءات (مسموح)", symbol: "checkmark.circle", color: .green,
+                       prompt: "youtube.com/@channel", input: $allowInput, add: addAllowed) {
+                    ForEach(draft.exceptions, id: \.self) { s in
+                        row(s, symbol: s.contains("/") ? "link" : "globe", removable: true) { draft.exceptions.removeAll { $0 == s } }
+                    }
+                    ForEach(draft.allowFromOutside ?? [], id: \.self) { s in
+                        row(s, symbol: "arrow.up.forward.square", note: String(localized: "من رابط خارجي فقط"), removable: true) {
+                            let rest = (draft.allowFromOutside ?? []).filter { $0 != s }
+                            draft.allowFromOutside = rest.isEmpty ? nil : rest
                         }
                     }
-                    .fixedSize()
                 }
             }
-            if tab == 1 {
-                Toggle("فقط إذا فُتحت الصفحة من رابط خارج الموقع (مثل فيديو YouTube أرسله لك أحد)", isOn: $outsideOnly).font(.callout)
-            }
-            List(selection: $selection) {
-                ForEach(list.wrappedValue, id: \.self) { s in
-                    Label { Text(verbatim: s) } icon: { Image(systemName: s.contains("/") ? "link" : "globe") }
-                }
-                if tab == 1 {
-                    ForEach(draft.allowFromOutside ?? [], id: \.self) { s in
-                        Label { Text(verbatim: s) + Text("  · ") + Text("من رابط خارجي فقط").foregroundStyle(.secondary) } icon: { Image(systemName: "arrow.up.forward.square") }
-                    }
-                }
-            }
-            .onDeleteCommand(perform: removeSelected)
-            .frame(minHeight: 220)
-            HStack {
-                Button("حذف المحدد", action: removeSelected).disabled(selection.isEmpty)
-                Spacer()
-                Text(tab == 0 ? "الموقع وحده يُحظر بكل صفحاته. المسار (مثل youtube.com/shorts) و* (أي اسم) و$ (هذه الصفحة فقط) تحتاج إلى إضافة المتصفح." : "المسموح يغلب المحظور. يعمل مع إضافة المتصفح.")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
+            Toggle("الاستثناء الجديد يُسمح فقط إذا فُتح من رابط خارج الموقع (مثل فيديو YouTube أرسله لك أحد)", isOn: $outsideOnly)
+                .font(.callout)
+            keywordsBox
+            // String, not a literal: the * signs must not be read as Markdown italics.
+            Text(String(localized: "الموقع وحده (instagram.com) يُحظر بكل صفحاته وفروعه، ومثله *.instagram.com. وفي المسار: * أي اسم (instagram.com/p/*)، و$ هذه الصفحة فقط (youtube.com/$). المسموح يغلب المحظور. قواعد الصفحات والكلمات والإنترنت كله تحتاج إلى إضافة المتصفح."))
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if draft.webRules.needsExtension && !ExtensionBridge.shared.installed { ExtensionNotice() }
         }
     }
 
-    private var appsPane: some View {
-        VStack(alignment: .leading, spacing: 8) {
+    private func column<Rows: View>(title: LocalizedStringKey, symbol: String, color: Color, prompt: LocalizedStringKey,
+                                    input: Binding<String>, add: @escaping () -> Void, @ViewBuilder rows: () -> Rows) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(title, systemImage: symbol).font(.headline).foregroundStyle(color)
             HStack {
-                Button("إضافة تطبيق…", action: pickApps)
-                Spacer()
-                Text("يُغلق التطبيق المحظور بمجرد فتحه.").font(.caption).foregroundStyle(.secondary)
+                TextField(prompt, text: input).textFieldStyle(.roundedBorder).onSubmit(add)
+                Button("إضافة", action: add)
             }
-            List(draft.apps, selection: $selection) { a in
-                HStack {
-                    if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: a.bundleID) {
-                        Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 18, height: 18)
-                    }
-                    Text(a.name)
-                }
-                .tag(a.bundleID)
-            }
-            .onDeleteCommand { draft.apps.removeAll { selection.contains($0.bundleID) } }
-            .frame(minHeight: 260)
-            Button("حذف المحدد") { draft.apps.removeAll { selection.contains($0.bundleID) } }.disabled(selection.isEmpty)
+            List { rows() }
+                .frame(height: 200)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func row(_ s: String, symbol: String, note: String? = nil, removable: Bool, remove: @escaping () -> Void) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol).foregroundStyle(.secondary).frame(width: 16)
+            Text(verbatim: s).lineLimit(1).truncationMode(.middle).environment(\.layoutDirection, .leftToRight)
+            if let note { Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+            Spacer(minLength: 4)
+            Button(action: remove) { Image(systemName: "xmark.circle.fill") }
+                .buttonStyle(.borderless).foregroundStyle(.secondary).disabled(!removable)
+                .help(removable ? "إزالة" : "مقفل: لا يمكن الحذف")
         }
     }
 
-    private func add() {
-        for part in input.split(whereSeparator: { $0 == "," || $0 == " " || $0 == "\n" }) {
-            guard let s = BlockListFile.canonical(String(part)), WebRules.parse(s) != nil else { continue }
-            if tab == 1 && outsideOnly {
+    private var keywordsBox: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("كلمات محظورة", systemImage: "textformat").font(.headline)
+            Text("تُحظر أي صفحة في عنوانها أو اسم تبويبها هذه الكلمة، وتُخفى أي نافذة تطبيق في عنوانها.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                TextField("كلمة، مثل poker", text: $keywordInput).textFieldStyle(.roundedBorder).frame(maxWidth: 260).onSubmit(addKeyword)
+                Button("إضافة", action: addKeyword)
+            }
+            if let words = draft.keywords, !words.isEmpty {
+                FlowLayout(spacing: 6) {
+                    ForEach(words, id: \.self) { w in
+                        HStack(spacing: 4) {
+                            Text(verbatim: w)
+                            Button { let r = words.filter { $0 != w }; draft.keywords = r.isEmpty ? nil : r } label: { Image(systemName: "xmark").font(.caption2) }
+                                .buttonStyle(.plain).disabled(locked).help(locked ? "مقفل: لا يمكن الحذف" : "إزالة")
+                        }
+                        .font(.callout).padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Color.red.opacity(0.16), in: Capsule())
+                    }
+                }
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    /// Splits typed text into rules.
+    private func tokens(_ raw: String) -> [String] {
+        raw.split(whereSeparator: { $0 == "," || $0 == " " || $0 == "\n" || $0 == "،" }).map(String.init)
+    }
+
+    /// `*word*` or a word without a dot goes to the keywords; `*` alone blocks the whole internet.
+    private func addBlocked() {
+        for t in tokens(blockInput) {
+            if t == WebRules.everything { draft.blockAllWeb = true; continue }
+            if (t.hasPrefix("*") && t.hasSuffix("*") && t.count > 2) || !t.contains(".") { addWord(t); continue }
+            guard let s = BlockListFile.canonical(t), WebRules.parse(s) != nil, !draft.sites.contains(s) else { continue }
+            draft.sites.append(s)
+        }
+        blockInput = ""
+    }
+
+    private func addAllowed() {
+        for t in tokens(allowInput) {
+            guard let s = BlockListFile.canonical(t), WebRules.parse(s) != nil else { continue }
+            if outsideOnly {
                 var a = draft.allowFromOutside ?? []
                 if !a.contains(s) { a.append(s) }
                 draft.allowFromOutside = a
-            } else if !list.wrappedValue.contains(s) { list.wrappedValue.append(s) }
+            } else if !draft.exceptions.contains(s) { draft.exceptions.append(s) }
         }
-        input = ""
+        allowInput = ""
     }
 
-    private func removeSelected() {
-        list.wrappedValue.removeAll { selection.contains($0) }
-        if tab == 1, let a = draft.allowFromOutside {
-            let rest = a.filter { !selection.contains($0) }
-            draft.allowFromOutside = rest.isEmpty ? nil : rest
+    private func addKeyword() {
+        for t in tokens(keywordInput) { addWord(t) }
+        keywordInput = ""
+    }
+
+    private func addWord(_ t: String) {
+        guard let w = WebRules.keyword(t) else { return }
+        var k = draft.keywords ?? []
+        if !k.contains(w) { k.append(w) }
+        draft.keywords = k
+    }
+
+    // MARK: Apps
+
+    private var appsTab: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Button("إضافة تطبيق…") {
+                    for a in pickApps() where !draft.apps.contains(where: { $0.bundleID == a.bundleID }) { draft.apps.append(a) }
+                }
+                Menu("من التطبيقات المفتوحة") {
+                    ForEach(runningApps, id: \.bundleID) { a in
+                        Button(a.name) { if !draft.apps.contains(where: { $0.bundleID == a.bundleID }) { draft.apps.append(a) } }
+                    }
+                }
+                .fixedSize()
+                Spacer()
+            }
+            List {
+                if draft.apps.isEmpty { Text("لا تطبيقات بعد.").foregroundStyle(.secondary) }
+                ForEach(draft.apps) { a in
+                    HStack {
+                        AppIconView(bundleID: a.bundleID)
+                        Text(a.name)
+                        Spacer()
+                        Button { draft.apps.removeAll { $0.bundleID == a.bundleID } } label: { Image(systemName: "xmark.circle.fill") }
+                            .buttonStyle(.borderless).foregroundStyle(.secondary).disabled(locked)
+                            .help(locked ? "مقفل: لا يمكن الحذف" : "إزالة")
+                    }
+                }
+            }
+            .frame(height: 330)
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            Text("يُغلق التطبيق المحظور بمجرد فتحه. والكلمات المحظورة (في تبويب المواقع) تُخفي أيضًا أي نافذة في عنوانها هذه الكلمة، وهذا يحتاج إلى إذن «تسهيلات الاستخدام».")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
-        selection = []
     }
 
-    private func pickApps() {
-        let p = NSOpenPanel()
-        p.directoryURL = URL(fileURLWithPath: "/Applications")
-        p.allowedContentTypes = [.application]
-        p.allowsMultipleSelection = true
-        guard p.runModal() == .OK else { return }
-        for url in p.urls {
-            guard let b = Bundle(url: url), let id = b.bundleIdentifier, !draft.apps.contains(where: { $0.bundleID == id }) else { continue }
-            let name = FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
-            draft.apps.append(BlockedApp(bundleID: id, name: name))
-        }
+    private var runningApps: [BlockedApp] {
+        NSWorkspace.shared.runningApplications
+            .filter { $0.activationPolicy == .regular && $0.bundleIdentifier != Bundle.main.bundleIdentifier }
+            .compactMap { a in a.bundleIdentifier.map { BlockedApp(bundleID: $0, name: a.localizedName ?? $0) } }
+            .sorted { $0.name < $1.name }
     }
 
-    private func save() {
-        guard let i = engine.blocks.firstIndex(where: { $0.id == blockID }) else { return }
-        if draft.name.trimmingCharacters(in: .whitespaces).isEmpty { draft.name = String(localized: "حظر") }
-        engine.blocks[i] = draft
-    }
-}
+    // MARK: Schedule
 
-struct ScheduleSheet: View {
-    @Environment(BlockEngine.self) private var engine
-    @Environment(CalendarSync.self) private var calendar
-    @Environment(PrayerStore.self) private var prayers
-    let blockID: UUID
-    @State private var draft = BlockSchedule()
-    @State private var cells = Set<WeekCell>()
-    @State private var name = ""
-    @State private var loaded = false
-
-    var body: some View {
-        BlockSheetFrame(title: "متى يعمل حظر «\(name)»؟", onSave: save) {
-            Picker("", selection: $draft.mode) {
+    private var scheduleTab: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Picker("", selection: $draft.schedule.mode) {
                 Text("دائم").tag(BlockSchedule.Mode.always)
                 Text("جدول أسبوعي").tag(BlockSchedule.Mode.weekly)
                 Text("من التقويم").tag(BlockSchedule.Mode.calendar)
             }
             .pickerStyle(.segmented).labelsHidden().frame(width: 340)
-            switch draft.mode {
+            switch draft.schedule.mode {
             case .always:
                 ContentUnavailableView("يعمل طوال مدة تفعيله", systemImage: "infinity",
                                        description: Text("من لحظة تشغيله حتى تُوقفه (إن سمح القفل بذلك)."))
             case .weekly:
-                Text("اسحب على الشبكة لتلوين أوقات الحظر، واسحب على الملوّن لمسحه. الخانات الباهتة حظر آخر، والخط البرتقالي وقت الصلاة.")
-                    .font(.callout).foregroundStyle(.secondary)
-                WeekGridView(cells: cells, ghosts: ghosts, prayerLines: prayerLines, editable: true, hourH: 15) { cells = $0 }
+                Text("اسحب على الشبكة لتلوين أوقات الحظر (كل خانة نصف ساعة)، واسحب على الملوّن لمسحه. الخانات الباهتة حظر آخر، والخط البرتقالي وقت الصلاة.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                WeekGridView(cells: cells, ghosts: ghosts, prayerLines: prayerLines, editable: true, hourH: 14, step: 30) { cells = $0 }
                 addRow
                 HStack {
                     Button("نسخ الأحد إلى كل الأيام") {
                         let sunday = cells.filter { $0.weekday == 1 }
-                        cells = Set((1...7).flatMap { d in sunday.map { WeekCell(weekday: d, minute: $0.minute) } })
+                        cells = cells.union((1...7).flatMap { d in sunday.map { WeekCell(weekday: d, minute: $0.minute) } })
                     }
                     Button("نسخ الأحد إلى أيام الأسبوع (دون الجمعة والسبت)") {
                         let sunday = cells.filter { $0.weekday == 1 }
-                        cells = cells.filter { $0.weekday == 6 || $0.weekday == 7 }
-                            .union((1...5).flatMap { d in sunday.map { WeekCell(weekday: d, minute: $0.minute) } })
+                        cells = cells.union((1...5).flatMap { d in sunday.map { WeekCell(weekday: d, minute: $0.minute) } })
                     }
                     Spacer()
-                    Button("مسح الكل") { cells = [] }
+                    Button("مسح الكل") { cells = [] }.disabled(locked)
                 }
                 .font(.callout)
             case .calendar:
                 calendarPicker
             }
-        }
-        .frame(width: 760, height: 640)
-        .onAppear {
-            guard !loaded, let b = engine.blocks.first(where: { $0.id == blockID }) else { return }
-            draft = b.schedule; cells = b.schedule.cells; name = b.name; loaded = true
         }
     }
 
@@ -538,15 +791,15 @@ struct ScheduleSheet: View {
                 Text("يحتاج وقتي إلى إذن التقويم لمعرفة أوقات أحداثك.")
                 Button("السماح بالوصول إلى التقويم") { Task { await calendar.requestAccess() } }
             }
-            .frame(maxHeight: .infinity)
+            .frame(maxWidth: .infinity).padding(.top, 30)
         } else {
             Text("يعمل الحظر ما دام هناك حدث جارٍ في التقاويم التي تختارها، وينتهي بانتهاء الحدث. وإذا أجّلت الحدث، يتأجل الحظر معه.")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             List(calendar.store.calendars(for: .event), id: \.calendarIdentifier) { c in
                 Toggle(isOn: Binding(
-                    get: { draft.calendarIDs.contains(c.calendarIdentifier) },
+                    get: { draft.schedule.calendarIDs.contains(c.calendarIdentifier) },
                     set: { on in
-                        if on { draft.calendarIDs.append(c.calendarIdentifier) } else { draft.calendarIDs.removeAll { $0 == c.calendarIdentifier } }
+                        if on { draft.schedule.calendarIDs.append(c.calendarIdentifier) } else { draft.schedule.calendarIDs.removeAll { $0 == c.calendarIdentifier } }
                     })) {
                     HStack {
                         Circle().fill(Color(cgColor: c.cgColor)).frame(width: 10, height: 10)
@@ -555,133 +808,158 @@ struct ScheduleSheet: View {
                     }
                 }
             }
+            .frame(height: 320)
         }
     }
 
-    private func save() {
-        guard let i = engine.blocks.firstIndex(where: { $0.id == blockID }) else { return }
-        draft.slots = BlockSchedule.merged(cells)
-        engine.blocks[i].schedule = draft
-    }
-}
+    // MARK: Breaks
 
-struct BreakSheet: View {
-    @Environment(BlockEngine.self) private var engine
-    let blockID: UUID
-    @State private var draft = BreakRule()
-    @State private var prayerPause = 0
-    @State private var name = ""
-    @State private var loaded = false
-
-    var body: some View {
-        BlockSheetFrame(title: "اختر استراحة «\(name)»", onSave: save) {
-            Picker("", selection: $draft.kind) {
+    private var breaksTab: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Picker("", selection: $draft.breakRule.kind) {
                 Text("بدون").tag(BreakRule.Kind.none)
                 Text("بومودورو").tag(BreakRule.Kind.pomodoro)
                 Text("وقت مسموح").tag(BreakRule.Kind.allowance)
             }
             .pickerStyle(.segmented).labelsHidden().frame(width: 320)
             Form {
-                switch draft.kind {
+                switch draft.breakRule.kind {
                 case .none: Text("يعمل الحظر دون توقف طوال وقته.").foregroundStyle(.secondary)
                 case .pomodoro:
-                    Stepper("عمل \(draft.workMinutes) دقيقة", value: $draft.workMinutes, in: 5...180, step: 5)
-                    Stepper("استراحة \(draft.restMinutes) دقيقة", value: $draft.restMinutes, in: 1...60)
-                    Text("يبدأ بالعمل. يتوقف الحظر أثناء الاستراحة، ثم يعود تلقائيًا.").foregroundStyle(.secondary)
+                    Stepper("عمل \(draft.breakRule.workMinutes) دقيقة", value: $draft.breakRule.workMinutes, in: 5...180, step: 5)
+                    Stepper("استراحة \(draft.breakRule.restMinutes) دقيقة", value: $draft.breakRule.restMinutes, in: 1...60)
+                    Text("يبدأ بالعمل. يتوقف الحظر أثناء الاستراحة، ثم يعود تلقائيًا. ترى على البطاقة كم بقي من الاستراحة.").foregroundStyle(.secondary)
                 case .allowance:
-                    Stepper("مسموح \(draft.allowanceMinutes) دقيقة في اليوم", value: $draft.allowanceMinutes, in: 5...240, step: 5)
+                    Stepper("مسموح \(draft.breakRule.allowanceMinutes) دقيقة في اليوم", value: $draft.breakRule.allowanceMinutes, in: 5...240, step: 5)
                     Text("يمكنك استخدام المحظور حتى تنتهي الدقائق، ثم يُحظر حتى نهاية اليوم.").foregroundStyle(.secondary)
                 }
                 Section("وقت الصلاة") {
-                    Picker("عند الأذان", selection: $prayerPause) {
+                    Picker("عند الأذان", selection: $draft.prayerPauseMinutes) {
                         Text("يستمر الحظر").tag(0)
                         ForEach([5, 10, 15, 20, 30], id: \.self) { Text("يتوقف \($0) دقائق").tag($0) }
                     }
                 }
             }
             .formStyle(.grouped)
-        }
-        .frame(width: 480, height: 420)
-        .onAppear {
-            guard !loaded, let b = engine.blocks.first(where: { $0.id == blockID }) else { return }
-            draft = b.breakRule; prayerPause = b.prayerPauseMinutes; name = b.name; loaded = true
+            .frame(height: 300)
+            if locked { Text("الحظر مقفل: يمكنك تقصير الاستراحة أو إلغاؤها، لا إطالتها.").font(.callout).foregroundStyle(.secondary) }
         }
     }
 
-    private func save() {
-        guard let i = engine.blocks.firstIndex(where: { $0.id == blockID }) else { return }
-        engine.blocks[i].breakRule = draft
-        engine.blocks[i].prayerPauseMinutes = prayerPause
+    // MARK: Lock
+
+    private func kindTitle(_ k: BlockLock.Kind) -> String {
+        switch k {
+        case .none: String(localized: "بدون قفل")
+        case .timer: String(localized: "مؤقت")
+        case .randomText: String(localized: "نص عشوائي")
+        case .range: String(localized: "فترة للتعديل")
+        case .delay: String(localized: "مهلة")
+        case .restart: String(localized: "حتى إعادة التشغيل")
+        }
     }
-}
 
-struct LockSheet: View {
-    @Environment(BlockEngine.self) private var engine
-    let blockID: UUID
-    @State private var draft = BlockLock()
-    @State private var name = ""
-    @State private var loaded = false
-    @State private var confirm = false
-    @State private var rangeStart = Date()
-    @State private var rangeEnd = Date()
+    private func kindSymbol(_ k: BlockLock.Kind) -> String {
+        switch k {
+        case .none: "lock.open"
+        case .timer: "timer"
+        case .randomText: "character.cursor.ibeam"
+        case .range: "clock.badge.checkmark"
+        case .delay: "hourglass"
+        case .restart: "arrow.clockwise.circle"
+        }
+    }
 
-    var body: some View {
-        BlockSheetFrame(title: "اختر قفل «\(name)»", saveTitle: draft.kind == .none ? "حفظ" : "قفل", onSave: save) {
-            Picker("", selection: $draft.kind) {
-                Text("بدون").tag(BlockLock.Kind.none)
-                Text("مؤقت").tag(BlockLock.Kind.timer)
-                Text("نص عشوائي").tag(BlockLock.Kind.randomText)
-                Text("فترة").tag(BlockLock.Kind.range)
-                Text("مهلة").tag(BlockLock.Kind.delay)
-                Text("إعادة تشغيل").tag(BlockLock.Kind.restart)
-            }
-            .pickerStyle(.segmented).labelsHidden()
-            Form {
-                switch draft.kind {
-                case .none:
-                    Text("يمكنك إيقاف الحظر أو تعديله في أي وقت.").foregroundStyle(.secondary)
-                case .timer:
-                    DatePicker("مقفل حتى", selection: Binding(get: { draft.until ?? Date().addingTimeInterval(3600) }, set: { draft.until = $0 }), in: Date()...)
-                    Text("لا يمكنك إيقافه أو تعديله قبل هذا الوقت. وتبقى المواقع محظورة عبر خدمة الحظر حتى لو حذفت التطبيق.").foregroundStyle(.secondary)
-                case .randomText:
-                    Stepper("\(draft.textLength) حرف", value: $draft.textLength, in: 10...999, step: 10)
-                    Text("لإيقافه أو تعديله، يجب أن تكتب \(draft.textLength) حرفًا عشوائيًا دون خطأ.").foregroundStyle(.secondary)
-                case .range:
-                    DatePicker("من", selection: $rangeStart, displayedComponents: .hourAndMinute)
-                    DatePicker("إلى", selection: $rangeEnd, displayedComponents: .hourAndMinute)
-                    Text("التعديل مسموح فقط بين هاتين الساعتين.").foregroundStyle(.secondary)
-                case .delay:
-                    Stepper("\(draft.delayMinutes) دقيقة", value: $draft.delayMinutes, in: 1...1440, step: 5)
-                    Text("تطلب فتح القفل، فيصبح متاحًا بعد هذه المدة. وغالبًا تزول الرغبة قبلها.").foregroundStyle(.secondary)
-                case .restart:
-                    Text("لا يُفتح القفل إلا بعد إعادة تشغيل الجهاز.").foregroundStyle(.secondary)
+    private var lockTab: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("القفل يمنعك من إيقاف الحظر أو تخفيفه في لحظة ضعف. يبدأ عند تشغيل الحظر، ويمكنك دائمًا إضافة المزيد إلى حظر مقفل.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            ForEach(BlockLock.Kind.allCases, id: \.self) { k in
+                let on = draft.lock.kind == k
+                Button { draft.lock.kind = k } label: {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: on ? "largecircle.fill.circle" : "circle").foregroundStyle(on ? Color.accentColor : .secondary)
+                        Image(systemName: kindSymbol(k)).frame(width: 18).foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(kindTitle(k)).font(.headline)
+                            Text(BlockLock.explanation(k)).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(8)
+                    .contentShape(Rectangle())
+                    .background(on ? Color.accentColor.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
                 }
+                .buttonStyle(.plain)
+                .disabled(locked && k != original.lock.kind)
+                if on { lockSettings(k).padding(.leading, 54).padding(.bottom, 4) }
             }
-            .formStyle(.grouped)
-        }
-        .frame(width: 600, height: 380)
-        .onAppear {
-            guard !loaded, let b = engine.blocks.first(where: { $0.id == blockID }) else { return }
-            draft = b.lock; name = b.name; loaded = true
-            let day = Calendar.current.startOfDay(for: .now)
-            rangeStart = day.addingTimeInterval(TimeInterval(draft.rangeStart * 60))
-            rangeEnd = day.addingTimeInterval(TimeInterval(draft.rangeEnd * 60))
         }
     }
 
+    @ViewBuilder private func lockSettings(_ k: BlockLock.Kind) -> some View {
+        switch k {
+        case .none, .restart: EmptyView()
+        case .timer:
+            HStack {
+                Text("مقفل حتى")
+                // Date and time as two fields: in one right-to-left field they run together ("23:272026/12/12").
+                let until = Binding(get: { draft.lock.until ?? Date().addingTimeInterval(3600) }, set: { draft.lock.until = $0 })
+                let from = locked ? (original.lock.until ?? Date()) : Date()
+                DatePicker("مقفل حتى", selection: until, in: from..., displayedComponents: .date).labelsHidden().fixedSize()
+                DatePicker("مقفل حتى", selection: until, in: from..., displayedComponents: .hourAndMinute).labelsHidden().fixedSize()
+                Button("أضف ساعة") { draft.lock.until = max(draft.lock.until ?? Date(), Date()).addingTimeInterval(3600) }
+                Spacer()
+            }
+        case .randomText:
+            Stepper("\(draft.lock.textLength) حرف", value: $draft.lock.textLength, in: (locked ? original.lock.textLength : 10)...999, step: 10)
+        case .range:
+            HStack {
+                DatePicker("من", selection: minutes(\.rangeStart), displayedComponents: .hourAndMinute)
+                DatePicker("إلى", selection: minutes(\.rangeEnd), displayedComponents: .hourAndMinute)
+                Spacer()
+            }
+            .disabled(locked)
+        case .delay:
+            Stepper("\(draft.lock.delayMinutes) دقيقة", value: $draft.lock.delayMinutes, in: (locked ? original.lock.delayMinutes : 1)...1440, step: 5)
+        }
+    }
+
+    private func minutes(_ kp: WritableKeyPath<BlockLock, Int>) -> Binding<Date> {
+        let day = Calendar.current.startOfDay(for: .now)
+        return Binding(
+            get: { day.addingTimeInterval(TimeInterval(draft.lock[keyPath: kp] * 60)) },
+            set: { d in
+                let c = Calendar.current
+                draft.lock[keyPath: kp] = c.component(.hour, from: d) * 60 + c.component(.minute, from: d)
+            })
+    }
+
+    // MARK: Save
+
     private func save() {
-        guard let i = engine.blocks.firstIndex(where: { $0.id == blockID }) else { return }
-        let c = Calendar.current
-        draft.rangeStart = c.component(.hour, from: rangeStart) * 60 + c.component(.minute, from: rangeStart)
-        draft.rangeEnd = c.component(.hour, from: rangeEnd) * 60 + c.component(.minute, from: rangeEnd)
-        if draft.kind == .timer && draft.until == nil { draft.until = Date().addingTimeInterval(3600) }
-        draft.lockedAt = Date()
-        draft.unlockRequestedAt = nil
-        engine.blocks[i].lock = draft
+        guard let i = engine.blocks.firstIndex(where: { $0.id == blockID }) else { dismiss(); return }
+        var n = draft
+        if n.name.trimmingCharacters(in: .whitespaces).isEmpty { n.name = String(localized: "حظر") }
+        n.schedule.slots = BlockSchedule.merged(cells)
+        if n.lock.kind == .timer && n.lock.until == nil { n.lock.until = Date().addingTimeInterval(3600) }
+        if n.lock != original.lock {
+            n.lock.lockedAt = Date(); n.lock.lockedBoot = ClockGuard.bootSession(); n.lock.unlockRequestedAt = nil
+        }
+        if locked {
+            let why = Tightening.loosenings(from: original, to: n)
+            guard why.isEmpty else { refusal = why; return }
+        }
+        n.enabled = engine.blocks[i].enabled
+        engine.blocks[i] = n
+        dismiss()
     }
 }
 
-/// Random-text challenge before a locked block can be changed.
+// MARK: - Random-text unlock
+
+/// Random-text challenge before a locked block can be changed. The text can't be selected or copied,
+/// and the answer must be typed: paste, drop and inserting many characters at once are refused.
 struct UnlockSheet: View {
     @Environment(BlockEngine.self) private var engine
     @Environment(\.dismiss) private var dismiss
@@ -693,12 +971,16 @@ struct UnlockSheet: View {
     var body: some View {
         VStack(spacing: 12) {
             Text("اكتب النص كما هو تمامًا لفتح القفل").font(Typo.heading(18))
-            Text(target).font(.system(.body, design: .monospaced)).textSelection(.disabled)
-                .padding(10).frame(maxWidth: .infinity).background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
+            Text("اكتبه بيدك حرفًا حرفًا: النسخ واللصق لا يعملان.").font(.callout).foregroundStyle(.secondary)
+            Text(verbatim: target).font(.system(.body, design: .monospaced)).textSelection(.disabled)
+                .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
                 .environment(\.layoutDirection, .leftToRight)
-            TextEditor(text: $typed).font(.system(.body, design: .monospaced)).frame(height: 90)
+                .accessibilityHidden(true)
+            TypeOnlyField(text: $typed).frame(height: 90)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
                 .environment(\.layoutDirection, .leftToRight)
-            Text(verbatim: "\(typed.count) / \(target.count)").foregroundStyle(.secondary).monospacedDigit()
+            Text(verbatim: "\(correctPrefix) / \(target.count)").foregroundStyle(.secondary).monospacedDigit()
             HStack {
                 Button("إلغاء") { dismiss() }
                 Spacer()
@@ -711,5 +993,61 @@ struct UnlockSheet: View {
             let n = engine.blocks.first { $0.id == blockID }?.lock.textLength ?? 100
             target = LockCheck.randomText(n)
         }
+    }
+
+    /// Characters typed correctly from the start.
+    private var correctPrefix: Int { zip(typed, target).prefix { $0 == $1 }.count }
+}
+
+/// A plain text box that only accepts typing (no paste, drag-and-drop, services or big insertions).
+struct TypeOnlyField: NSViewRepresentable {
+    @Binding var text: String
+
+    final class TypeOnlyTextView: NSTextView {
+        override func paste(_ sender: Any?) { NSSound.beep() }
+        override func pasteAsPlainText(_ sender: Any?) { NSSound.beep() }
+        override func pasteAsRichText(_ sender: Any?) { NSSound.beep() }
+        override var readablePasteboardTypes: [NSPasteboard.PasteboardType] { [] }
+        override func readSelection(from pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool { false }
+        override func shouldChangeText(in range: NSRange, replacementString: String?) -> Bool {
+            let old = string
+            let new = (old as NSString).replacingCharacters(in: range, with: replacementString ?? "")
+            guard UnlockTyping.accepts(old: old, new: new) else { NSSound.beep(); return false }
+            return super.shouldChangeText(in: range, replacementString: replacementString)
+        }
+    }
+
+    final class Coordinator: NSObject, NSTextViewDelegate {
+        var parent: TypeOnlyField
+        init(_ p: TypeOnlyField) { parent = p }
+        func textDidChange(_ n: Notification) { if let tv = n.object as? NSTextView { parent.text = tv.string } }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let tv = TypeOnlyTextView()
+        tv.isRichText = false
+        tv.allowsUndo = false
+        tv.isAutomaticTextReplacementEnabled = false
+        tv.isAutomaticSpellingCorrectionEnabled = false
+        tv.isAutomaticQuoteSubstitutionEnabled = false
+        tv.isAutomaticDashSubstitutionEnabled = false
+        tv.isContinuousSpellCheckingEnabled = false
+        tv.font = .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        tv.unregisterDraggedTypes()
+        tv.delegate = context.coordinator
+        tv.isVerticallyResizable = true
+        tv.autoresizingMask = [.width]
+        tv.textContainer?.widthTracksTextView = true
+        let sv = NSScrollView()
+        sv.documentView = tv
+        sv.hasVerticalScroller = true
+        sv.drawsBackground = false
+        return sv
+    }
+
+    func updateNSView(_ sv: NSScrollView, context: Context) {
+        if let tv = sv.documentView as? NSTextView, tv.string != text { tv.string = text }
     }
 }

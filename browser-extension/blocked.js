@@ -20,7 +20,7 @@
     const s = state || {};
     $('name').textContent = s.name || '';
     $('sep').hidden = !s.name;
-    const stillBlocked = s.active && info.u && WaqtiRules.decide(info.u, false, s.rules).blocked;
+    const stillBlocked = s.active && info.u && WaqtiRules.decide(info.u, false, s.rules, info.t).blocked;
     $('ended').hidden = !!stillBlocked || !info.u;
     $('calm').hidden = !stillBlocked;
     const left = s.ends_at ? Math.max(0, Math.round(s.ends_at - Date.now() / 1000)) : null;

@@ -59,6 +59,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static var reallyQuit = false
     /// Launched at login (or with --background): don't open the window or take focus.
     static var quietLaunch = false
+    /// An update or a language change opens a new copy right after quitting: allowed even while locked.
+    static var relaunching = false
+    /// Log out, restart or shut down: always allowed (the «until restart» lock needs it).
+    static var poweringOff = false
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         if Self.snapshotRun { NSApp.setActivationPolicy(.prohibited) }
@@ -70,6 +74,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Self.quietLaunch = CommandLine.arguments.contains("--background")
             || (ev?.eventID == kAEOpenApplication && ev?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem)
         if Self.snapshotRun { hideForSnapshot(); return }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willPowerOffNotification, object: nil, queue: .main) { _ in
+            AppDelegate.poweringOff = true
+        }
         NSApp.setActivationPolicy(Self.quietLaunch ? .accessory : .regular)
         Notifier.refresh()
         if !Self.quietLaunch { NSApp.activate(ignoringOtherApps: true) }
@@ -116,7 +123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Clicking Waqti in the Dock, Launchpad, Spotlight or Finder while it runs in the background
     /// must bring the window back (it used to do nothing).
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !flag {
+        if !flag, !Self.snapshotRun {
             NSApp.setActivationPolicy(.regular)
             if let open = Self.openMainWindow { open() }
             else { NSApp.windows.first { $0.styleMask.contains(.titled) }?.makeKeyAndOrderFront(nil) }
@@ -127,5 +134,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// «إنهاء وقتي» (app menu, ⌘Q or the menu-bar icon) really quits, like any Mac app.
     /// Closing the window (red button) is what keeps Waqti running in the background.
-    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply { .terminateNow }
+    /// While a locked block is on or the Mac is frozen, Waqti can't be quit (like Cold Turkey); the root
+    /// service also opens it again if it is force-quit. Log out / restart / shut down and updates still work.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let reason = NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: kAEQuitReason)?.enumCodeValue
+        let systemQuit = reason.map { [kAELogOut, kAEReallyLogOut, kAEShowRestartDialog, kAERestart, kAEShowShutdownDialog, kAEShutDown].map { OSType($0) }.contains($0) } ?? false
+        guard !Self.snapshotRun, !Self.relaunching, !Self.poweringOff, !systemQuit,
+              let engine = BlockEngine.current, engine.hasActiveLock else { return .terminateNow }
+        Notifier.show(String(localized: "لا يمكن إنهاء وقتي الآن"),
+                      String(localized: "يوجد حظر مقفل أو تجميد يعمل. يمكنك إنهاء وقتي بعد انتهاء القفل."), kind: .blocked)
+        return .terminateCancel
+    }
 }

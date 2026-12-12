@@ -131,7 +131,7 @@ final class ActivityTracker {
         }
     }
 
-    private func windowTitle(pid: pid_t) -> String? {
+    func windowTitle(pid: pid_t) -> String? {
         guard hasAccessibility else { return nil }
         let app = AXUIElementCreateApplication(pid)
         var win: CFTypeRef?

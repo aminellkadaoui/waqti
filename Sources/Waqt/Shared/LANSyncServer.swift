@@ -357,7 +357,9 @@ final class LANSyncServer {
     init() {
         let d = UserDefaults.standard
         let id = d.string(forKey: "lan.macID") ?? { let n = UUID().uuidString; d.set(n, forKey: "lan.macID"); return n }()
-        service = LANSyncService(macID: id, name: Self.computerName, secrets: KeychainSecretStore(), defaults: d)
+        // A snapshot run (hidden second copy) never reads the keychain: a keychain prompt would block it.
+        let secrets: LANSecretStore = AppDelegate.snapshotRun ? MemorySecretStore() : KeychainSecretStore()
+        service = LANSyncService(macID: id, name: Self.computerName, secrets: secrets, defaults: d)
         service.hosts = { Self.localHosts() }
         devices = service.devices
         service.onChange = { [weak self] in self?.refresh() }

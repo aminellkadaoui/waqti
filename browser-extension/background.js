@@ -2,6 +2,8 @@
 // Asks the Waqti app on this Mac (127.0.0.1 only, never the internet) which page rules are on now,
 // and keeps the answer in chrome.storage.local for the tabs. Nothing else is sent or stored.
 const RULES_URL = 'http://127.0.0.1:47615/v1/rules';
+// Only a count goes back: «one blocked page was opened» (for «محاولات اليوم»), never the address.
+const BLOCKED_URL = 'http://127.0.0.1:47615/v1/blocked';
 let lastFetch = 0;
 let inflight = null;
 
@@ -37,6 +39,10 @@ chrome.runtime.onInstalled.addListener(() => { ensureAlarm(); refresh(true); });
 chrome.runtime.onStartup.addListener(() => { ensureAlarm(); refresh(true); });
 chrome.alarms.onAlarm.addListener(() => refresh(true));
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+  if (msg && msg.t === 'blocked') {
+    fetch(BLOCKED_URL, { cache: 'no-store', headers: { 'X-Waqti-Extension': '1' } }).catch(() => {});
+    return false;
+  }
   if (msg && msg.t === 'poll') {
     refresh(!!msg.force).then(() => reply({ ok: true }));
     return true;

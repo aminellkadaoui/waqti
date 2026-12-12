@@ -17,6 +17,8 @@ struct WeekGridView: View {
     var prayerLines: [(name: String, minute: Int)] = []
     var editable = false
     var hourH: CGFloat = 26
+    /// Minutes painted per cell when dragging (15, or 30 like Cold Turkey's schedule). Stored cells stay 15 minutes.
+    var step = 15
     var onChange: (Set<WeekCell>) -> Void = { _ in }
     /// Day headers with dates ("الأحد 13"); defaults to day names.
     var dayTitles: [String]? = nil
@@ -210,7 +212,7 @@ struct WeekGridView: View {
         let fromStart = rtl ? width - ruler - p.x : p.x - ruler
         guard fromStart >= 0, p.y >= head else { return nil }
         let col = Int(fromStart / colW)
-        let minute = Int((p.y - head) / hourH * 60) / 15 * 15
+        let minute = Int((p.y - head) / hourH * 60) / step * step
         guard (0..<7).contains(col), (0..<1440).contains(minute) else { return nil }
         return WeekCell(weekday: col + 1, minute: minute)
     }
@@ -226,9 +228,11 @@ struct WeekGridView: View {
                 // Fill the rectangle between the start cell and the current cell (days × times).
                 set = cells
                 for day in min(a.weekday, b.weekday)...max(a.weekday, b.weekday) {
-                    for m in stride(from: min(a.minute, b.minute), through: max(a.minute, b.minute), by: 15) {
-                        let c = WeekCell(weekday: day, minute: m)
-                        if paint { set.insert(c) } else { set.remove(c) }
+                    for m in stride(from: min(a.minute, b.minute), through: max(a.minute, b.minute), by: step) {
+                        for q in stride(from: m, to: min(1440, m + step), by: 15) {
+                            let c = WeekCell(weekday: day, minute: q)
+                            if paint { set.insert(c) } else { set.remove(c) }
+                        }
                     }
                 }
                 draft = set

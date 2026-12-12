@@ -6,17 +6,32 @@ import Observation
 /// blocked sites into /etc/hosts between Waqt's markers, so every browser and app on the Mac is blocked.
 /// It also turns off browsers' "Secure DNS", which would otherwise skip /etc/hosts.
 /// Installing it needs the Mac's password once; macOS shows its own password dialog.
+///
+/// Anti-tamper (Cold Turkey-like): it keeps timed blocks and the freeze's end itself (guard.json), so
+/// editing the app's files, quitting or killing Waqti, or changing the clock does not lift them; it
+/// relaunches Waqti while a lock or a freeze is on; and `--blocker-clean` (uninstall) refuses while locked.
 @Observable
 final class BlockerService {
     static let label = "app.waqt.blocker"
     static let installDir = "/Library/Application Support/Waqt"
     static let binary = installDir + "/waqt-blocker"
     static let plistPath = "/Library/LaunchDaemons/\(label).plist"
+    static let versionPath = installDir + "/daemon-version"
+    /// Bumped when the service's behaviour changes: an older copy asks to be updated (one password prompt).
+    static let daemonVersion = 2
 
     var installed = FileManager.default.fileExists(atPath: plistPath)
+    var installedVersion = BlockerService.readVersion()
     var message: String?
 
-    func refresh() { installed = FileManager.default.fileExists(atPath: Self.plistPath) }
+    /// Installed, but an older copy of the service (without the newest protections).
+    var needsUpdate: Bool { installed && installedVersion < Self.daemonVersion }
+
+    func refresh() { installed = FileManager.default.fileExists(atPath: Self.plistPath); installedVersion = Self.readVersion() }
+
+    private static func readVersion() -> Int {
+        (try? String(contentsOfFile: versionPath, encoding: .utf8)).flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) } ?? 1
+    }
 
     func install() {
         guard let exe = Bundle.main.executableURL?.path else { return }
@@ -42,17 +57,18 @@ final class BlockerService {
             "chown root:wheel \(q(Self.binary)) && chmod 755 \(q(Self.binary))",
             "cp \(q(tmp.path)) \(q(Self.plistPath))",
             "chown root:wheel \(q(Self.plistPath)) && chmod 644 \(q(Self.plistPath))",
+            "echo \(Self.daemonVersion) > \(q(Self.versionPath))",
             "launchctl bootout system/\(Self.label) 2>/dev/null; launchctl bootstrap system \(q(Self.plistPath))",
         ].joined(separator: " && ")
         runAsAdmin(cmd, done: String(localized: "تم تثبيت خدمة الحظر. تُحظر المواقع الآن في كل المتصفحات."))
     }
 
-    /// Uninstall also clears Waqt's lines from /etc/hosts.
+    /// Uninstall also clears Waqt's lines from /etc/hosts. The service refuses (and stays) while a lock is on.
     func uninstall() {
         let cmd = [
-            "launchctl bootout system/\(Self.label) 2>/dev/null; rm -f \(q(Self.plistPath))",
-            "\(q(Self.binary)) --blocker-clean; rm -f \(q(Self.binary))",
-        ].joined(separator: "; ")
+            "\(q(Self.binary)) --blocker-clean",
+            "launchctl bootout system/\(Self.label) 2>/dev/null; rm -f \(q(Self.plistPath)) \(q(Self.binary)) \(q(Self.versionPath))",
+        ].joined(separator: " && ")
         runAsAdmin(cmd, done: String(localized: "تم حذف خدمة الحظر."))
     }
 
@@ -75,6 +91,21 @@ enum BlockerDaemon {
     static let begin = "# >>> Waqt blocker (do not edit)"
     static let end = "# <<< Waqt blocker"
     static let stickyPath = BlockerService.installDir + "/sticky.json"
+    static let guardPath = BlockerService.installDir + "/guard.json"
+
+    /// What the service keeps besides the sites: the clock check, the freeze and how long Waqti must stay open.
+    struct Guard: Codable, Equatable {
+        var clock = ClockGuard()
+        var freezeUntil: Date?
+        var keepAppUntil: Date?
+        var appPath: String?
+    }
+
+    /// Read by the app at launch: a freeze the service still holds (the file is readable by everyone).
+    static func keptFreezeUntil(path: String = guardPath, now: Date = Date()) -> Date? {
+        guard let g = loadGuard(path: path), let f = g.freezeUntil, g.clock.now(now) < f else { return nil }
+        return f
+    }
 
     /// Entry point for `Waqt --blocker-daemon --state <file> [--hosts <file>] [--once]`.
     static func run(arguments: [String]) -> Never {
@@ -84,8 +115,12 @@ enum BlockerDaemon {
         let once = arguments.contains("--once")
         let isRoot = getuid() == 0
         var lastSites: [String]? = nil
+        var g = (isRoot ? loadGuard() : nil) ?? Guard()
+        var savedGuard = g, savedAt = Date.distantPast
         repeat {
-            let now = Date()
+            // Real time: a clock moved forward (or back) does not end a lock early.
+            g.clock.observe(wall: Date(), mono: ClockGuard.monotonic(), boot: ClockGuard.bootSession())
+            let now = g.clock.now()
             var sticky = loadSticky(isRoot: isRoot).filter { $0.until.map { $0 > now } ?? false }
             var sites = Set<String>()
             if let d = FileManager.default.contents(atPath: statePath) {
@@ -95,20 +130,33 @@ enum BlockerDaemon {
                         sites.insert(e.site)
                         if let u = e.until, u > now, !sticky.contains(where: { $0.site == e.site && $0.until == u }) { sticky.append(e) }
                     }
+                    // Only ever extended from the app's file: removing it from the file does not shorten it.
+                    if let f = st.freezeUntil, f > now { g.freezeUntil = max(g.freezeUntil ?? f, f) }
+                    if let k = st.keepAppUntil, k > now { g.keepAppUntil = max(g.keepAppUntil ?? k, k) }
+                    if let p = st.appPath { g.appPath = p }
                 }
             }
+            if let f = g.freezeUntil, f <= now { g.freezeUntil = nil }
+            if let k = g.keepAppUntil, k <= now { g.keepAppUntil = nil }
+            if sticky.isEmpty && g.freezeUntil == nil && g.keepAppUntil == nil { g.clock.settle() }
             sticky.forEach { sites.insert($0.site) }
-            if isRoot { saveSticky(sticky) }
+            if isRoot {
+                saveSticky(sticky)
+                var cmp = g; cmp.clock = savedGuard.clock
+                if cmp != savedGuard || g.clock.skew != savedGuard.clock.skew || Date().timeIntervalSince(savedAt) > 30 {
+                    saveGuard(g); savedGuard = g; savedAt = Date()
+                }
+                if [g.freezeUntil, g.keepAppUntil].contains(where: { ($0 ?? .distantPast) > now }) { ensureAppRunning(g.appPath) }
+            }
             let list = sites.sorted()
             if list != lastSites {
+                // Secure DNS off first, then the hosts file, then the DNS cache flushed (both take effect at once).
+                if isRoot { setSecureDNS(off: !list.isEmpty) }
                 if let current = try? String(contentsOfFile: hostsPath, encoding: .utf8) {
                     let next = renderHosts(current, sites: list)
-                    if next != current {
-                        try? next.write(toFile: hostsPath, atomically: true, encoding: .utf8)
-                        if isRoot { flushDNS() }
-                    }
+                    if next != current { try? next.write(toFile: hostsPath, atomically: true, encoding: .utf8) }
                 }
-                if isRoot { setSecureDNS(off: !list.isEmpty) }
+                if isRoot { flushDNS() }
                 lastSites = list
             }
             if !once { Thread.sleep(forTimeInterval: 2) }
@@ -116,12 +164,24 @@ enum BlockerDaemon {
         exit(0)
     }
 
+    /// Is anything locked now (a timed site, a freeze, a lock that keeps Waqti open)? Then uninstalling is refused.
+    static func lockedNow(sticky: [BlockerState.Entry], guard g: Guard?, now wall: Date = Date()) -> Bool {
+        let now = g?.clock.now(wall) ?? wall
+        return sticky.contains { ($0.until ?? .distantPast) > now }
+            || (g?.freezeUntil ?? .distantPast) > now || (g?.keepAppUntil ?? .distantPast) > now
+    }
+
     static func clean(hostsPath: String = "/etc/hosts") -> Never {
+        if getuid() == 0, lockedNow(sticky: loadSticky(isRoot: true), guard: loadGuard()) {
+            FileHandle.standardError.write(Data(String(localized: "يوجد قفل فعّال: لا يمكن حذف خدمة الحظر قبل انتهائه.").utf8))
+            exit(3)
+        }
         if let current = try? String(contentsOfFile: hostsPath, encoding: .utf8) {
             try? renderHosts(current, sites: []).write(toFile: hostsPath, atomically: true, encoding: .utf8)
         }
         setSecureDNS(off: false)
         try? FileManager.default.removeItem(atPath: stickyPath)
+        try? FileManager.default.removeItem(atPath: guardPath)
         flushDNS()
         exit(0)
     }
@@ -134,7 +194,7 @@ enum BlockerDaemon {
             lines.removeSubrange(b...e)
         }
         while lines.last == "" { lines.removeLast() }
-        let hostsOnly = sites.filter { !$0.contains("/") }
+        let hostsOnly = sites.filter { !$0.contains("/") && $0 != WebRules.everything }
         guard !hostsOnly.isEmpty else { return lines.joined(separator: "\n") + "\n" }
         var block = [begin]
         for h in hostsOnly {
@@ -153,6 +213,29 @@ enum BlockerDaemon {
         return (try? dec.decode([BlockerState.Entry].self, from: d)) ?? []
     }
 
+    static func loadGuard(path: String = guardPath) -> Guard? {
+        guard let d = FileManager.default.contents(atPath: path) else { return nil }
+        let dec = JSONDecoder(); dec.dateDecodingStrategy = .secondsSince1970
+        return try? dec.decode(Guard.self, from: d)
+    }
+
+    private static func saveGuard(_ g: Guard) {
+        let enc = JSONEncoder(); enc.dateEncodingStrategy = .secondsSince1970
+        try? enc.encode(g).write(to: URL(fileURLWithPath: guardPath), options: .atomic)
+    }
+
+    /// Opens Waqti again in the logged-in user's session if it is not running (quit, Force Quit, killed).
+    private static var lastLaunch = Date.distantPast
+    private static func ensureAppRunning(_ path: String?) {
+        guard let path, path.hasSuffix(".app"), FileManager.default.fileExists(atPath: path),
+              Date().timeIntervalSince(lastLaunch) > 15 else { return }
+        guard shell("/usr/bin/pgrep", ["-x", "Waqt"]) != 0 else { return }
+        guard let uid = (try? FileManager.default.attributesOfItem(atPath: "/dev/console"))?[.ownerAccountID] as? NSNumber,
+              uid.intValue != 0 else { return }  // nobody logged in
+        lastLaunch = Date()
+        shell("/bin/launchctl", ["asuser", uid.stringValue, "/usr/bin/open", path])
+    }
+
     private static func saveSticky(_ s: [BlockerState.Entry]) {
         let enc = JSONEncoder(); enc.dateEncodingStrategy = .secondsSince1970
         try? enc.encode(s).write(to: URL(fileURLWithPath: stickyPath), options: .atomic)
@@ -165,14 +248,31 @@ enum BlockerDaemon {
 
     /// Chromium browsers read admin policies from /Library/Managed Preferences.
     /// DnsOverHttpsMode=off makes them use the system resolver, which honours /etc/hosts.
-    private static let browsers = ["com.brave.Browser", "com.google.Chrome", "com.microsoft.Edge", "com.vivaldi.Vivaldi"]
+    /// Firefox reads the same folder with its own keys (DNSOverHTTPS, enterprise policies on).
+    static let browsers = ["com.brave.Browser", "com.google.Chrome", "com.microsoft.Edge", "com.microsoft.edgemac",
+                           "com.vivaldi.Vivaldi", "company.thebrowser.Browser", "org.chromium.Chromium"]
+    static let firefox = "org.mozilla.firefox"
+
+    /// The managed-preferences dictionary of one browser with secure DNS forced off (or Waqti's keys removed).
+    static func secureDNSPolicy(_ dict: [String: Any], browser: String, off: Bool) -> [String: Any] {
+        var d = dict
+        if browser == firefox {
+            if off { d["EnterprisePoliciesEnabled"] = true; d["DNSOverHTTPS"] = ["Enabled": false, "Locked": true] }
+            else { d.removeValue(forKey: "DNSOverHTTPS"); if d.count == 1, d["EnterprisePoliciesEnabled"] != nil { d = [:] } }
+        } else {
+            if off { d["DnsOverHttpsMode"] = "off" } else { d.removeValue(forKey: "DnsOverHttpsMode") }
+        }
+        return d
+    }
+
     private static func setSecureDNS(off: Bool) {
         let dir = "/Library/Managed Preferences"
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-        for b in browsers {
+        for b in browsers + [firefox] {
             let path = "\(dir)/\(b).plist"
-            var dict = (NSDictionary(contentsOfFile: path) as? [String: Any]) ?? [:]
-            if off { dict["DnsOverHttpsMode"] = "off" } else { dict.removeValue(forKey: "DnsOverHttpsMode") }
+            let old = (NSDictionary(contentsOfFile: path) as? [String: Any]) ?? [:]
+            let dict = secureDNSPolicy(old, browser: b, off: off)
+            if NSDictionary(dictionary: dict).isEqual(to: old) { continue }
             if dict.isEmpty { try? FileManager.default.removeItem(atPath: path) }
             else { (dict as NSDictionary).write(toFile: path, atomically: true) }
         }

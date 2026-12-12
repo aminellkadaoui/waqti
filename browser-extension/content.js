@@ -40,17 +40,21 @@
     setHideCSS(rules ? R.hideCSS(location.hostname, rules) : '');
     if (!rules) return;
     const url = location.href;
-    const d = R.decide(url, fromOutside(url), rules);
+    const d = R.decide(url, fromOutside(url), rules, document.title);
     if (!d.blocked) return;
     leaving = true;
+    try { chrome.runtime.sendMessage({ t: 'blocked' }, () => void chrome.runtime.lastError); } catch (e) { /* extension reloaded */ }
     try { document.querySelectorAll('video, audio').forEach((m) => m.pause()); } catch (e) { /* page not ready */ }
-    const page = chrome.runtime.getURL('blocked.html') + '#' + encodeURIComponent(JSON.stringify({ u: url, r: d.rule }));
+    const page = chrome.runtime.getURL('blocked.html') + '#' + encodeURIComponent(JSON.stringify({ u: url, r: d.rule, t: document.title }));
     location.replace(page);
   }
 
+  // The address or the tab title changed (titles matter for keyword rules).
+  let lastTitle = '';
   function check() {
-    if (location.href === lastURL) return;
+    if (location.href === lastURL && document.title === lastTitle) return;
     lastURL = location.href;
+    lastTitle = document.title;
     apply();
   }
 

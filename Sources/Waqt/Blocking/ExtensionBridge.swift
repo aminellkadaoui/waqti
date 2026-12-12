@@ -5,7 +5,7 @@ import Observation
 /// The link to the browser extension (`browser-extension/`): a tiny read-only HTTP service on
 /// 127.0.0.1 only (never the network), port 47615. The extension asks `GET /v1/rules` every few
 /// seconds and gets the page rules of what is blocked right now. Nothing is sent to the app except
-/// that request; no history, no addresses.
+/// that request and `GET /v1/blocked` («a blocked page was opened», for the attempts count); no history, no addresses.
 ///
 /// Why HTTP on localhost and not native messaging: native messaging needs a host manifest written
 /// into every browser's profile folder with the extension's id, and an unpacked extension's id
@@ -85,7 +85,7 @@ final class ExtensionBridge {
         let host = headers["host"] ?? ""
         guard host == "127.0.0.1:\(port)" || host == "localhost:\(port)" else { return (403, Data()) }
         if let o = headers["origin"], !(o.hasPrefix("chrome-extension://") || o.hasPrefix("moz-extension://")) { return (403, Data()) }
-        guard method == "GET", path.hasPrefix("/v1/rules") else { return (404, Data()) }
+        guard method == "GET", path.hasPrefix("/v1/rules") || path.hasPrefix("/v1/blocked") else { return (404, Data()) }
         let enc = JSONEncoder(); enc.outputFormatting = .sortedKeys
         return (200, (try? enc.encode(payload())) ?? Data())
     }
@@ -101,6 +101,9 @@ final class ExtensionBridge {
             DispatchQueue.main.async {
                 let (status, body) = Self.handle(method: method, path: path, headers: msg.headers) {
                     Self.payload(active: self.engine?.active ?? [], sessionEndsAt: self.engine?.sessionEndsAt)
+                }
+                if status == 200, msg.headers["x-waqti-extension"] != nil, path.hasPrefix("/v1/blocked") {
+                    self.engine?.countAttempt()
                 }
                 if status == 200, msg.headers["x-waqti-extension"] != nil {
                     let now = Date()

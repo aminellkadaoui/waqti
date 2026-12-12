@@ -4,11 +4,14 @@
 // Pattern: "host" (whole site + subdomains) or "host/path":
 //   path = that page and everything under it; "*" = one path part; final "$" = that exact page only.
 // The most specific matching rule wins (named part 2, "*" 1, "$" +1, whole site 0); on a tie, allow wins.
+// "*" alone = every website (whole-site level). keywords: a page whose address or title contains one is
+// blocked at whole-site level, so any allow rule for that page wins.
 (function (root) {
   'use strict';
 
   function parse(raw) {
     var s = String(raw || '').trim().toLowerCase();
+    if (s === '*') return { host: '*', parts: null, exact: false };
     if (s.indexOf('https://') === 0) s = s.slice(8);
     else if (s.indexOf('http://') === 0) s = s.slice(7);
     if (s.indexOf('www.') === 0) s = s.slice(4);
@@ -43,7 +46,7 @@
   }
 
   function hostMatches(h, ruleHost) {
-    return h === ruleHost || h.slice(-(ruleHost.length + 1)) === '.' + ruleHost;
+    return ruleHost === '*' || h === ruleHost || h.slice(-(ruleHost.length + 1)) === '.' + ruleHost;
   }
 
   function matches(p, host, parts) {
@@ -56,8 +59,22 @@
     return true;
   }
 
-  /// rules: {block, allow, allow_from_outside, hide_recommendations}. Returns {blocked, rule}.
-  function decide(url, fromOutside, rules) {
+  function keyword(raw) {
+    var k = String(raw || '').trim().replace(/^\*+|\*+$/g, '').toLowerCase();
+    return k.length >= 2 ? k : null;
+  }
+
+  function keywordHit(text, list) {
+    var t = String(text || '').toLowerCase();
+    for (var i = 0; i < (list || []).length; i++) {
+      var k = keyword(list[i]);
+      if (k && t.indexOf(k) >= 0) return list[i];
+    }
+    return null;
+  }
+
+  /// rules: {block, allow, allow_from_outside, hide_recommendations, keywords}. Returns {blocked, rule}.
+  function decide(url, fromOutside, rules, title) {
     var at = split(url);
     if (!at || !rules) return { blocked: false, rule: null };
     var best = null;
@@ -72,6 +89,12 @@
     consider(rules.block, false);
     consider(rules.allow, true);
     consider(rules.allow_from_outside, !!fromOutside);
+    if (!best) {
+      var decoded = url;
+      try { decoded = decodeURIComponent(url); } catch (e) { decoded = url; }
+      var k = keywordHit(decoded, rules.keywords) || (title ? keywordHit(title, rules.keywords) : null);
+      if (k) best = { score: 0, allows: false, rule: k };
+    }
     if (!best || best.allows) return { blocked: false, rule: null };
     return { blocked: true, rule: best.rule };
   }

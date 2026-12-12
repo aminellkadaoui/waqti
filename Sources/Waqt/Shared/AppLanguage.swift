@@ -48,7 +48,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         let config = NSWorkspace.OpenConfiguration()
         config.createsNewApplicationInstance = true
         NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { _, _ in
-            DispatchQueue.main.async { AppDelegate.reallyQuit = true; NSApp.terminate(nil) }
+            DispatchQueue.main.async { AppDelegate.reallyQuit = true; AppDelegate.relaunching = true; NSApp.terminate(nil) }
         }
     }
 

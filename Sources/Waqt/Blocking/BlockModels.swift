@@ -13,6 +13,11 @@ struct BlockList: Codable, Identifiable, Hashable {
     var allowFromOutside: [String]? = nil
     /// Sites whose recommendations the extension hides, e.g. "youtube.com" (optional: older files).
     var hideRecommendations: [String]? = nil
+    /// Words that block any page whose address or tab title contains them, and any app window whose
+    /// title contains them (optional: older files and the Windows app ignore it).
+    var keywords: [String]? = nil
+    /// «احظر الإنترنت كله إلا…»: every website is blocked except the exceptions (browser extension; optional).
+    var blockAllWeb: Bool? = nil
     var apps: [BlockedApp] = []
     var schedule = BlockSchedule()
     var breakRule = BreakRule()
@@ -108,6 +113,8 @@ struct BlockLock: Codable, Hashable {
     var delayMinutes = 30               // delay
     var unlockRequestedAt: Date? = nil  // delay
     var lockedAt: Date? = nil           // restart (and all)
+    /// Boot session when locked (restart lock; optional). Unlike the boot time, setting the clock does not change it.
+    var lockedBoot: String? = nil
 
     var label: String {
         switch kind {
@@ -117,6 +124,18 @@ struct BlockLock: Codable, Hashable {
         case .range: String(localized: "التعديل فقط \(Self.hm(rangeStart))–\(Self.hm(rangeEnd))")
         case .delay: String(localized: "مهلة \(delayMinutes) د")
         case .restart: String(localized: "حتى إعادة التشغيل")
+        }
+    }
+
+    /// What each lock does, in plain words (shown in the lock tab).
+    static func explanation(_ k: Kind) -> String {
+        switch k {
+        case .none: String(localized: "يمكنك إيقاف الحظر أو تعديله في أي وقت.")
+        case .timer: String(localized: "لا يمكن إيقافه ولا حذفه ولا تخفيفه قبل الوقت الذي تختاره. تغيير ساعة الجهاز لا يفتحه، وإنهاء وقتي لا يرفعه.")
+        case .randomText: String(localized: "لإيقافه أو تخفيفه تكتب نصًا عشوائيًا طويلًا بيدك، حرفًا حرفًا. النسخ واللصق ممنوعان، فيأخذ الأمر وقتًا وتزول الرغبة غالبًا.")
+        case .range: String(localized: "التعديل مسموح فقط في ساعات تختارها، مثل المساء. خارجها لا يمكنك إيقافه.")
+        case .delay: String(localized: "تضغط «اطلب فتح القفل»، فيُفتح بعد المدة التي تختارها. يفيد عندما تكون الرغبة مؤقتة.")
+        case .restart: String(localized: "لا يُفتح إلا بعد إعادة تشغيل الجهاز. إعادة التشغيل مزعجة بما يكفي لتمنعك من الاستسلام.")
         }
     }
 
@@ -130,7 +149,8 @@ enum LockCheck: Equatable {
     case needsText(Int)             // type N random characters first
     case blocked(String)            // reason shown to the user
 
-    static func check(_ lock: BlockLock, now: Date = Date(), bootTime: Date = LockCheck.bootTime()) -> LockCheck {
+    static func check(_ lock: BlockLock, now: Date = Date(), bootTime: Date = LockCheck.bootTime(),
+                      bootSession: String = ClockGuard.bootSession()) -> LockCheck {
         switch lock.kind {
         case .none: return .free
         case .timer:
@@ -146,6 +166,9 @@ enum LockCheck: Equatable {
             let ready = r.addingTimeInterval(TimeInterval(lock.delayMinutes * 60))
             return now >= ready ? .free : .blocked(String(localized: "يُفتح القفل \(BlockLock.short.string(from: ready))."))
         case .restart:
+            if let b = lock.lockedBoot, !b.isEmpty, !bootSession.isEmpty {
+                return b != bootSession ? .free : .blocked(String(localized: "لا يُفتح القفل إلا بعد إعادة تشغيل الجهاز."))
+            }
             guard let at = lock.lockedAt else { return .free }
             return bootTime > at ? .free : .blocked(String(localized: "لا يُفتح القفل إلا بعد إعادة تشغيل الجهاز."))
         }

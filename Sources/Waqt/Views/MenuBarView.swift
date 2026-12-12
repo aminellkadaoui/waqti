@@ -50,7 +50,7 @@ struct MenuBarLabel: View {
                 engine.start(prayers: prayers, calendar: calendar, tracker: tracker)
                 focus.tasks = taskStore; focus.prayers = prayers; focus.prayerLog = prayerLog; focus.planSlips = planSlips
                 focus.openMain = { openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
-                AppDelegate.openMainWindow = { NSApp.setActivationPolicy(.regular); openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
+                AppDelegate.openMainWindow = { if !AppDelegate.snapshotRun { NSApp.setActivationPolicy(.regular) }; openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
                 PrayerNag.shared.log = prayerLog; PrayerNag.shared.tracker = tracker
                 focus.attach(engine, calendar: calendar, eventWork: eventWork, tracker: tracker)
                 sync.start(tasks: taskStore, focus: focus, log: prayerLog, tracker: tracker)

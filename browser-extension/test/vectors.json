@@ -106,6 +106,40 @@
         {"url": "https://www.instagram.com/reels/", "blocked": true},
         {"url": "https://www.instagram.com/natgeo/", "blocked": false}
       ]
+    },
+    {
+      "name": "whole internet blocked except a few sites",
+      "rules": {
+        "block": ["*"],
+        "allow": ["wikipedia.org", "docs.google.com", "github.com/apple"]
+      },
+      "cases": [
+        {"url": "https://www.instagram.com/", "blocked": true},
+        {"url": "https://news.ycombinator.com/item?id=1", "blocked": true},
+        {"url": "https://en.wikipedia.org/wiki/Time", "blocked": false},
+        {"url": "https://docs.google.com/document/d/1/edit", "blocked": false},
+        {"url": "https://mail.google.com/", "blocked": true},
+        {"url": "https://github.com/apple/swift", "blocked": false},
+        {"url": "https://github.com/torvalds", "blocked": true}
+      ]
+    },
+    {
+      "name": "keywords in the address or the title; an allow rule beats a keyword; one-letter keywords are ignored",
+      "rules": {
+        "block": ["reddit.com/r/*"],
+        "allow": ["youtube.com/@veritasium"],
+        "keywords": ["poker", "*casino*", "x"]
+      },
+      "cases": [
+        {"url": "https://www.pokerstars.com/", "blocked": true},
+        {"url": "https://example.com/search?q=Online%20Poker", "blocked": true},
+        {"url": "https://example.com/best-CASINO-2026", "blocked": true},
+        {"url": "https://example.com/news", "title": "Poker night results", "blocked": true},
+        {"url": "https://example.com/news", "title": "Cooking", "blocked": false},
+        {"url": "https://www.youtube.com/@veritasium/videos", "title": "Poker math", "blocked": false},
+        {"url": "https://www.reddit.com/r/swift", "blocked": true},
+        {"url": "https://www.wikipedia.org/", "blocked": false}
+      ]
     }
   ]
 }

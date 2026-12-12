@@ -8,7 +8,7 @@ let fail = 0, n = 0;
 for (const g of v.groups) {
   for (const c of g.cases) {
     n++;
-    const d = R.decide(c.url, !!c.outside, g.rules);
+    const d = R.decide(c.url, !!c.outside, g.rules, c.title);
     if (d.blocked !== c.blocked) { fail++; console.error(`FAIL [${g.name}] ${c.url} outside=${!!c.outside}: got blocked=${d.blocked}`); }
   }
 }

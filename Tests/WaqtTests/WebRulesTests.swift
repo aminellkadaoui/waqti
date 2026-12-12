@@ -5,7 +5,7 @@ final class WebRulesTests: XCTestCase {
     /// The cases shared with the browser extension (browser-extension/test/vectors.json).
     func testSharedVectorsMatchExtension() throws {
         struct Vectors: Decodable {
-            struct Case: Decodable { var url: String; var outside: Bool?; var blocked: Bool }
+            struct Case: Decodable { var url: String; var outside: Bool?; var title: String?; var blocked: Bool }
             struct Group: Decodable { var name: String; var rules: WebRules.RuleSet; var cases: [Case] }
             var groups: [Group]
         }
@@ -16,7 +16,7 @@ final class WebRulesTests: XCTestCase {
         for g in v.groups {
             for c in g.cases {
                 n += 1
-                let d = WebRules.decide(url: c.url, fromOutside: c.outside ?? false, rules: g.rules)
+                let d = WebRules.decide(url: c.url, fromOutside: c.outside ?? false, rules: g.rules, title: c.title)
                 XCTAssertEqual(d.isBlocked, c.blocked, "[\(g.name)] \(c.url) outside=\(c.outside ?? false)")
             }
         }

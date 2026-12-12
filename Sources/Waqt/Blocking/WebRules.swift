@@ -12,6 +12,9 @@ import Foundation
 ///
 /// The most specific matching rule wins (a named part counts 2, `*` counts 1, `$` adds 1, the whole site is 0).
 /// On a tie, allow wins. So an allow rule always beats a block of the whole site.
+///
+/// `*` alone is every website («احظر الإنترنت كله إلا…»), at the same level as a whole site, so any allow wins.
+/// `keywords` block a page whose address or tab title contains the word (a whole-site level block too).
 enum WebRules {
     struct Pattern: Equatable {
         enum Part: Equatable { case name(String), any }
@@ -33,11 +36,14 @@ enum WebRules {
         var allowFromOutside: [String] = []
         /// Sites whose recommendations the extension hides (supported: youtube.com).
         var hideRecommendations: [String] = []
+        /// Words: a page whose address or title contains one is blocked (unless an allow rule matches it).
+        var keywords: [String] = []
 
-        enum CodingKeys: String, CodingKey { case block, allow, allowFromOutside = "allow_from_outside", hideRecommendations = "hide_recommendations" }
+        enum CodingKeys: String, CodingKey { case block, allow, keywords, allowFromOutside = "allow_from_outside", hideRecommendations = "hide_recommendations" }
 
-        init(block: [String] = [], allow: [String] = [], allowFromOutside: [String] = [], hideRecommendations: [String] = []) {
+        init(block: [String] = [], allow: [String] = [], allowFromOutside: [String] = [], hideRecommendations: [String] = [], keywords: [String] = []) {
             self.block = block; self.allow = allow; self.allowFromOutside = allowFromOutside; self.hideRecommendations = hideRecommendations
+            self.keywords = keywords
         }
 
         /// Missing keys are empty lists.
@@ -47,18 +53,29 @@ enum WebRules {
             allow = try c.decodeIfPresent([String].self, forKey: .allow) ?? []
             allowFromOutside = try c.decodeIfPresent([String].self, forKey: .allowFromOutside) ?? []
             hideRecommendations = try c.decodeIfPresent([String].self, forKey: .hideRecommendations) ?? []
+            keywords = try c.decodeIfPresent([String].self, forKey: .keywords) ?? []
         }
 
-        var isEmpty: Bool { block.isEmpty && allow.isEmpty && allowFromOutside.isEmpty && hideRecommendations.isEmpty }
+        /// `keywords` is left out when empty, so the extension's payload stays as before.
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(block, forKey: .block); try c.encode(allow, forKey: .allow)
+            try c.encode(allowFromOutside, forKey: .allowFromOutside); try c.encode(hideRecommendations, forKey: .hideRecommendations)
+            if !keywords.isEmpty { try c.encode(keywords, forKey: .keywords) }
+        }
+
+        var isEmpty: Bool { block.isEmpty && allow.isEmpty && allowFromOutside.isEmpty && hideRecommendations.isEmpty && keywords.isEmpty }
 
         /// Rules that need the browser extension (anything more than a whole site).
         var needsExtension: Bool {
-            !allow.isEmpty || !allowFromOutside.isEmpty || !hideRecommendations.isEmpty || block.contains { $0.contains("/") }
+            !allow.isEmpty || !allowFromOutside.isEmpty || !hideRecommendations.isEmpty || !keywords.isEmpty
+                || block.contains { $0.contains("/") || $0 == WebRules.everything }
         }
 
         mutating func merge(_ o: RuleSet) {
             func add(_ a: inout [String], _ b: [String]) { for x in b where !a.contains(x) { a.append(x) } }
             add(&block, o.block); add(&allow, o.allow); add(&allowFromOutside, o.allowFromOutside); add(&hideRecommendations, o.hideRecommendations)
+            add(&keywords, o.keywords)
         }
     }
 
@@ -71,8 +88,12 @@ enum WebRules {
 
     // MARK: Parsing
 
+    /// The «every website» rule.
+    static let everything = "*"
+
     static func parse(_ raw: String) -> Pattern? {
         var s = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if s == everything { return Pattern(host: everything, parts: nil) }
         for p in ["https://", "http://"] where s.hasPrefix(p) { s.removeFirst(p.count) }
         if s.hasPrefix("www.") { s.removeFirst(4) }
         if let q = s.firstIndex(where: { $0 == "?" || $0 == "#" }) { s = String(s[..<q]) }
@@ -97,7 +118,7 @@ enum WebRules {
     }
 
     static func matches(_ p: Pattern, host: String, parts: [String]) -> Bool {
-        guard host == p.host || host.hasSuffix("." + p.host) else { return false }
+        guard p.host == everything || host == p.host || host.hasSuffix("." + p.host) else { return false }
         guard let pp = p.parts else { return true }
         if p.exact ? parts.count != pp.count : parts.count < pp.count { return false }
         for (i, part) in pp.enumerated() {
@@ -108,7 +129,19 @@ enum WebRules {
 
     // MARK: Deciding
 
-    static func decide(url: String, fromOutside: Bool, rules: RuleSet) -> Decision {
+    /// Normalised keyword (lower case, trimmed); nil when too short to be safe (under 2 letters).
+    static func keyword(_ raw: String) -> String? {
+        let k = raw.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "*")).lowercased()
+        return k.count >= 2 ? k : nil
+    }
+
+    /// The first keyword found in the text (an address or a title), case-insensitive.
+    static func keywordHit(_ text: String, keywords: [String]) -> String? {
+        let t = text.lowercased()
+        return keywords.first { k in keyword(k).map { t.contains($0) } ?? false }
+    }
+
+    static func decide(url: String, fromOutside: Bool, rules: RuleSet, title: String? = nil) -> Decision {
         guard let (host, parts) = split(url: url) else { return .allow }
         // (specificity, allows, rule)
         var best: (Int, Bool, String)?
@@ -124,6 +157,11 @@ enum WebRules {
         consider(rules.block) { _ in false }
         consider(rules.allow) { _ in true }
         consider(rules.allowFromOutside) { _ in fromOutside }
+        // A keyword counts like a whole-site block (0): any allow rule for the page wins over it.
+        let decoded = url.removingPercentEncoding ?? url
+        if best == nil, let k = keywordHit(decoded, keywords: rules.keywords) ?? title.flatMap({ keywordHit($0, keywords: rules.keywords) }) {
+            best = (0, false, k)
+        }
         guard let b = best, !b.1 else { return .allow }
         return .block(b.2)
     }
@@ -131,7 +169,7 @@ enum WebRules {
     /// Sites that the system service must NOT block as a whole: they have allow rules, so only the
     /// extension can tell the allowed pages from the blocked ones.
     static func hostsWithAllowRules(_ r: RuleSet) -> Set<String> {
-        Set((r.allow + r.allowFromOutside).compactMap { parse($0)?.host })
+        Set((r.allow + r.allowFromOutside).compactMap { parse($0)?.host }.filter { $0 != everything })
     }
 
     /// Does a whole-site entry (e.g. "instagram.com") belong to a host that has allow rules?
@@ -195,7 +233,8 @@ enum SiteRuleChips {
 extension BlockList {
     /// The page rules of this list, as the extension reads them.
     var webRules: WebRules.RuleSet {
-        WebRules.RuleSet(block: sites, allow: exceptions, allowFromOutside: allowFromOutside ?? [], hideRecommendations: hideRecommendations ?? [])
+        WebRules.RuleSet(block: (blockAllWeb ?? false) ? [WebRules.everything] + sites : sites, allow: exceptions,
+                         allowFromOutside: allowFromOutside ?? [], hideRecommendations: hideRecommendations ?? [], keywords: keywords ?? [])
     }
 
     func has(_ c: RuleChip) -> Bool {

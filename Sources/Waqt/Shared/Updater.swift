@@ -354,6 +354,7 @@ final class Updater {
         p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
         do { try p.run() } catch { phase = .failed(UpdateError.replace.message); return }
         AppDelegate.reallyQuit = true
+        AppDelegate.relaunching = true
         NSApp.terminate(nil)
     }
 

@@ -23,7 +23,16 @@ final class BlockEngine {
     /// Times a blocked app or site was opened today.
     private(set) var attemptsToday = 0
     /// Ends of the on-demand "freeze the Mac" mode.
-    var freezeUntil: Date? { didSet { UserDefaults.standard.set(freezeUntil, forKey: "freezeUntil"); FreezeOverlay.shared.update(until: freezeUntil, title: String(localized: "الجهاز مجمّد")) } }
+    var freezeUntil: Date? { didSet { if !AppDelegate.snapshotRun { UserDefaults.standard.set(freezeUntil, forKey: "freezeUntil") }; applyFreeze() } }
+    /// «تجميد الجهاز» schedule and allowed apps (freeze.json).
+    var freezePlan = FreezePlan() { didSet { saveFreezePlan(); applyFreeze() } }
+    /// End of the freeze running now (manual or scheduled), nil when the Mac is not frozen.
+    private(set) var frozenUntil: Date?
+    /// Real time for locks and schedules: the Mac's clock minus any change made to it (see ClockGuard).
+    private(set) var clock: ClockGuard = (UserDefaults.standard.data(forKey: "clockGuard")).flatMap { try? JSONDecoder().decode(ClockGuard.self, from: $0) } ?? ClockGuard()
+    var trustedNow: Date { clock.now() }
+    /// The engine of the running app (for the quit check in AppDelegate).
+    static weak var current: BlockEngine?
     /// Quick focus stopped for a prayer (kept across restarts): the time it still had.
     struct QuickPause: Codable, Equatable { var remaining: TimeInterval; var prayerID: String?; var at: Date }
     var quickPause: QuickPause? = BlockEngine.loadQuickPause() {
@@ -47,12 +56,23 @@ final class BlockEngine {
         self.folder = folder
         if let d = try? Data(contentsOf: folder.appendingPathComponent("blocks.json")),
            let b = try? JSONDecoder().decode([BlockList].self, from: d) { blocks = b }
-        freezeUntil = UserDefaults.standard.object(forKey: "freezeUntil") as? Date
+        if let d = try? Data(contentsOf: folder.appendingPathComponent("freeze.json")),
+           let p = try? JSONDecoder().decode(FreezePlan.self, from: d) { freezePlan = p }
+        // The root service keeps the freeze's end too: deleting the app's settings does not end it.
+        let kept = BlockerDaemon.keptFreezeUntil()
+        let own = UserDefaults.standard.object(forKey: "freezeUntil") as? Date
+        freezeUntil = [own, kept].compactMap { $0 }.max()
         attemptsToday = UserDefaults.standard.integer(forKey: "attempts-\(Self.dayKey(.now))")
     }
 
     static var stateURL: URL { PrayerStore.defaultFolder.appendingPathComponent("blocker-state.json") }
     static func dayKey(_ d: Date) -> String { let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; return f.string(from: d) }
+
+    private func saveFreezePlan() {
+        guard !AppDelegate.snapshotRun else { return }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? JSONEncoder().encode(freezePlan).write(to: folder.appendingPathComponent("freeze.json"), options: .atomic)
+    }
 
     private func save() {
         // A snapshot run is a hidden second copy of the app: it never writes the user's lists.
@@ -63,6 +83,7 @@ final class BlockEngine {
 
     func start(prayers: PrayerStore, calendar: CalendarSync, tracker: ActivityTracker) {
         guard timer == nil else { return }
+        Self.current = self
         self.prayers = prayers; self.calendar = calendar; self.tracker = tracker
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.tick() }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) { [weak self] n in
@@ -119,13 +140,55 @@ final class BlockEngine {
             let t = now.timeIntervalSince(periodStart(b, at: now)).truncatingRemainder(dividingBy: cycle)
             return t >= Double(b.breakRule.workMinutes) * 60
         case .allowance:
-            guard let db = tracker?.db,
-                  let evs = try? db.events(from: Calendar.current.startOfDay(for: now), to: now) else { return false }
-            let used = evs.filter { e in
-                b.apps.contains { $0.bundleID == e.bundleID } || (e.domain.map { d in b.sites.contains { siteMatches($0, domain: d, url: e.url) } } ?? false)
-            }.reduce(0) { $0 + $1.duration }
+            guard let used = allowanceUsed(b, at: now) else { return false }
             return used < Double(b.breakRule.allowanceMinutes) * 60
         }
+    }
+
+    /// Time spent today on the block's sites and apps (for the allowance break).
+    private func allowanceUsed(_ b: BlockList, at now: Date) -> TimeInterval? {
+        guard let db = tracker?.db,
+              let evs = try? db.events(from: Calendar.current.startOfDay(for: now), to: now) else { return nil }
+        return evs.filter { e in
+            b.apps.contains { $0.bundleID == e.bundleID } || (e.domain.map { d in b.sites.contains { siteMatches($0, domain: d, url: e.url) } } ?? false)
+        }.reduce(0) { $0 + $1.duration }
+    }
+
+    // MARK: Live status (cards)
+
+    func status(_ b: BlockList) -> BlockStatus {
+        let now = trustedNow
+        guard b.enabled else { return .off }
+        guard inSchedule(b, at: now) else {
+            switch b.schedule.mode {
+            case .weekly: return BlockSchedule.nextStart(cells: b.schedule.cells, after: now).map { .startsAt($0) } ?? .waiting
+            case .calendar:
+                let next = liveCalendarEvents.filter { b.schedule.calendarIDs.contains($0.calendarID) && $0.start > now }.map(\.start).min()
+                return next.map { .startsAt($0) } ?? .waiting
+            case .always: return .waiting
+            }
+        }
+        if b.prayerPauseMinutes > 0, let p = prayers?.occurrences().last(where: { $0.date <= now }) {
+            let end = p.date.addingTimeInterval(TimeInterval(b.prayerPauseMinutes * 60))
+            if now < end { return .prayerPause(until: end) }
+        }
+        switch b.breakRule.kind {
+        case .pomodoro where inBreak(b, at: now):
+            return .onBreak(left: nextChange(b, at: now).map { $0.timeIntervalSince(now) } ?? 0)
+        case .allowance where inBreak(b, at: now):
+            let used = allowanceUsed(b, at: now) ?? 0
+            return .allowance(left: Double(b.breakRule.allowanceMinutes) * 60 - used)
+        default: break
+        }
+        let lock = lockState(b)
+        let timerEnd = b.lock.kind == .timer ? b.lock.until.flatMap { $0 > now ? $0 : nil } : nil
+        let offAt = UserDefaults.standard.object(forKey: "offAt-\(b.id.uuidString)") as? Date
+        var until: Date? = offAt
+        if b.schedule.mode == .weekly { until = BlockSchedule.runEnd(cells: b.schedule.cells, from: now) ?? until }
+        if b.schedule.mode == .calendar {
+            until = liveCalendarEvents.filter { b.schedule.calendarIDs.contains($0.calendarID) && $0.start <= now && now < $0.end }.map(\.end).max()
+        }
+        return .on(lockedUntil: timerEnd, locked: lock != .free, until: until)
     }
 
     /// When the current Pomodoro work or rest stretch ends (for the menu bar).
@@ -140,15 +203,19 @@ final class BlockEngine {
     // MARK: Tick
 
     private func tick() {
-        let now = Date()
+        observeClock()
+        let now = trustedNow
         if now.timeIntervalSince(calendarFetchedAt) > 60 { refreshCalendar(now) }
         if !Calendar.current.isDate(attemptsDay, inSameDayAs: now) { attemptsDay = Calendar.current.startOfDay(for: now); attemptsToday = 0 }
         pauseQuickFocusForPrayer(now)
         applyScheduledOffs(now)
         active = blocks.filter { isOn($0, at: now) } + (sessionBlock.map { [$0] } ?? [])
         for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular { enforce(app) }
-        writeState(now)
+        enforceTitles()
         if let f = freezeUntil, now >= f { freezeUntil = nil }
+        applyFreeze(now)
+        writeState(now)
+        if !hasActiveLock && clock.skew != 0 { clock.settle(); saveClock() }
         prayerFreeze(now)
         prayerAlerts(now)
     }
@@ -161,6 +228,57 @@ final class BlockEngine {
         guard !cals.isEmpty else { liveCalendarEvents = []; return }
         let pred = cal.store.predicateForEvents(withStart: now.addingTimeInterval(-86_400), end: now.addingTimeInterval(86_400), calendars: cals)
         liveCalendarEvents = cal.store.events(matching: pred).filter { !$0.isAllDay }.map { ($0.calendar.calendarIdentifier, $0.startDate, $0.endDate) }
+    }
+
+    // MARK: Clock changes
+
+    private func observeClock() {
+        let jump = clock.observe(wall: Date(), mono: ClockGuard.monotonic(), boot: ClockGuard.bootSession())
+        if jump != 0 { notifyLog.notice("clock changed by \(Int(jump), privacy: .public)s; locks keep the real time") }
+        saveClock()
+    }
+
+    private func saveClock() {
+        guard !AppDelegate.snapshotRun else { return }
+        UserDefaults.standard.set(try? JSONEncoder().encode(clock), forKey: "clockGuard")
+    }
+
+    /// A locked block is on, or the Mac is frozen: quitting Waqti or removing the service is refused.
+    var hasActiveLock: Bool {
+        frozenUntil != nil || active.contains { b in blocks.contains { $0.id == b.id } && lockState(b) != .free }
+    }
+
+    // MARK: Freeze (Frozen Turkey-like)
+
+    /// Puts the cover up or takes it down for the manual or scheduled freeze.
+    private func applyFreeze(_ now: Date? = nil) {
+        let now = now ?? trustedNow
+        let manual = freezeUntil.flatMap { $0 > now ? $0 : nil }
+        let end = [manual, freezePlan.scheduledEnd(at: now)].compactMap { $0 }.max()
+        guard end != frozenUntil || (end != nil && !FreezeOverlay.shared.isShown) else { return }
+        frozenUntil = end
+        guard !AppDelegate.snapshotRun else { return }
+        // The overlay counts down on the Mac's clock: convert the real end back to it.
+        FreezeOverlay.shared.update(until: end.map { $0.addingTimeInterval(clock.skew) }, title: String(localized: "الجهاز مجمّد"),
+                                    allowed: freezePlan.allowedApps)
+    }
+
+    // MARK: Keywords in window titles
+
+    private var lastTitleBlock = Date.distantPast
+    /// Keyword rules also close a window whose title contains a blocked word (any app but browsers,
+    /// where the extension blocks just that tab). Needs the Accessibility permission.
+    private func enforceTitles() {
+        let words = active.flatMap { $0.keywords ?? [] }
+        guard !words.isEmpty, let app = NSWorkspace.shared.frontmostApplication, let id = app.bundleIdentifier,
+              id != Bundle.main.bundleIdentifier, !BrowserURL.isBrowser(id), id != "org.mozilla.firefox",
+              let title = tracker?.windowTitle(pid: app.processIdentifier),
+              let hit = WebRules.keywordHit(title, keywords: words) else { return }
+        app.hide()
+        guard Date().timeIntervalSince(lastTitleBlock) > 5 else { return }
+        lastTitleBlock = Date()
+        countAttempt()
+        notify(String(localized: "«\(hit)» محظور"), String(localized: "أُخفيت نافذة \(app.localizedName ?? id) لأن عنوانها فيه كلمة محظورة."))
     }
 
     private func enforce(_ app: NSRunningApplication) {
@@ -190,14 +308,26 @@ final class BlockEngine {
         let nextPrep = prayers?.occurrences().map { PrayerPause.prepTime($0) }.first { $0 > now }
         // A site with allow rules (instagram.com/* …) stays open at system level: the extension decides per page.
         let open = WebRules.hostsWithAllowRules(activeWebRules)
+        var keepApp: Date? = frozenUntil
+        // Locks without an end keep Waqti alive in 10-minute steps (the service relaunches it if it is killed).
+        let rolling = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 600).rounded(.up) * 600 + 600)
         for b in active {
             var sticky: Date? = b.lock.kind == .timer ? b.lock.until : nil
             if BlockList.isQuickFocus(b), let s = sticky, let p = nextPrep, p < s { sticky = p }
-            for s in b.sites where !WebRules.keepsOpenForExtension(s, hosts: open) { entries.append(.init(site: s, until: sticky)) }
+            for s in b.sites where s != WebRules.everything && !WebRules.keepsOpenForExtension(s, hosts: open) { entries.append(.init(site: s, until: sticky)) }
+            if blocks.contains(where: { $0.id == b.id }), lockState(b) != .free {
+                let end = (b.lock.kind == .timer ? b.lock.until : nil) ?? rolling
+                keepApp = max(keepApp ?? end, end)
+            }
         }
-        let state = BlockerState(updated: now, entries: entries.sorted { $0.site < $1.site })
+        var state = BlockerState(updated: now, entries: entries.sorted { $0.site < $1.site })
+        state.freezeUntil = frozenUntil
+        state.keepAppUntil = keepApp
+        state.appPath = Bundle.main.bundlePath.hasSuffix(".app") ? Bundle.main.bundlePath : nil
+        guard !AppDelegate.snapshotRun else { return }
         let enc = JSONEncoder(); enc.outputFormatting = .sortedKeys; enc.dateEncodingStrategy = .secondsSince1970
-        guard let data = try? enc.encode(BlockerState(updated: .distantPast, entries: state.entries)), data != lastStateData else { return }
+        var stamp = state; stamp.updated = .distantPast
+        guard let data = try? enc.encode(stamp), data != lastStateData else { return }
         lastStateData = data
         try? enc.encode(state).write(to: Self.stateURL, options: .atomic)
     }
@@ -238,7 +368,7 @@ final class BlockEngine {
     private func prayerFreeze(_ now: Date) {
         guard !AppDelegate.snapshotRun, prayerFreezeMinutes > 0, let p = prayers?.occurrences().last(where: { $0.date <= now }) else { return }
         let end = p.date.addingTimeInterval(TimeInterval(prayerFreezeMinutes * 60))
-        if now < end, frozenPrayer != p.date, freezeUntil == nil {
+        if now < end, frozenPrayer != p.date, frozenUntil == nil {
             frozenPrayer = p.date
             FreezeOverlay.shared.update(until: end, title: String(localized: "حان وقت صلاة \(p.prayer.localizedName)"))
         }
@@ -246,7 +376,7 @@ final class BlockEngine {
 
     // MARK: Editing with locks
 
-    func lockState(_ b: BlockList) -> LockCheck { b.enabled ? LockCheck.check(b.lock) : .free }
+    func lockState(_ b: BlockList) -> LockCheck { b.enabled ? LockCheck.check(b.lock, now: trustedNow) : .free }
 
     /// Quick focus: one block «تركيز سريع» with everything from the other blocks, locked with a timer.
     /// `preset`: one block list (its sites, page rules and apps); nil = everything from all lists.
@@ -301,7 +431,22 @@ final class BlockEngine {
         for site in SiteRuleChips.all { for c in SiteRuleChips.defaults(site) { b.set(c, on: true) } }
         b.sites.append("tiktok.com")
         b.exceptions.append("instagram.com/natgeo")
+        b.keywords = ["poker"]
         blocks.insert(b, at: 0)
+        // Live statuses for the cards: locked until a time, a later weekly start, a Pomodoro.
+        let now = Date(), c = Calendar.current
+        var work = BlockList.new("العمل العميق")
+        work.sites = SiteCategories.all[0].1; work.enabled = true
+        work.lock.kind = .timer; work.lock.until = now.addingTimeInterval(3 * 3600); work.lock.lockedAt = now
+        var evening = BlockList.new("المساء")
+        evening.sites = SiteCategories.all[1].1; evening.enabled = true; evening.schedule.mode = .weekly
+        let later = c.date(byAdding: .hour, value: 3, to: now) ?? now
+        let m = (c.component(.hour, from: later) * 60) / 15 * 15
+        evening.schedule.slots = (1...7).map { WeeklySlot(weekday: $0, start: m, end: min(1440, m + 120)) }
+        var study = BlockList.new("المذاكرة")
+        study.blockAllWeb = true; study.exceptions = ["wikipedia.org"]; study.enabled = true
+        study.breakRule.kind = .pomodoro; study.breakRule.workMinutes = 5; study.breakRule.restMinutes = 55
+        blocks.append(contentsOf: [work, evening, study])
     }
 
     /// Lists that can be picked as «قائمة الحظر» of a session (not the quick-focus one).
@@ -351,6 +496,12 @@ struct BlockerState: Codable, Equatable {
     struct Entry: Codable, Equatable { var site: String; var until: Date? }
     var updated: Date
     var entries: [Entry]
+    /// End of the running freeze (optional): the service keeps it and relaunches Waqti until then.
+    var freezeUntil: Date? = nil
+    /// Until when the service must relaunch Waqti if it is quit or killed (a lock or a freeze is on).
+    var keepAppUntil: Date? = nil
+    /// Where Waqti.app is, for that relaunch.
+    var appPath: String? = nil
 }
 
 /// youtube.com blocks youtube.com and its subdomains; youtube.com/shorts only that path (needs the page URL).
