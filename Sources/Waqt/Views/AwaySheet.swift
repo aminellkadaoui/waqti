@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Timing's "What did you do?": shown when you come back after being away.
-/// Pick one or more activities in the order you did them (prayer, rest, food, calendar events, your own);
+/// Pick one or more activities in the order you did them (prayer, rest, food, walk, sport, calendar events, your own);
 /// each gets its own part of the away time, which you can adjust.
 struct AwaySheet: View {
     @Environment(ActivityTracker.self) private var tracker
@@ -185,8 +185,12 @@ struct AwaySheet: View {
         for sp in projects.spans(calendar, from: period.start, to: period.end) where !sp.title.isEmpty && !s.contains(where: { $0.name == sp.title }) {
             s.append(Suggestion(name: sp.title))
         }
-        for x in [String(localized: "استراحة"), String(localized: "طعام")] where !s.contains(where: { $0.name == x }) { s.append(Suggestion(name: x)) }
-        return Array(s.prefix(7))
+        // Prayers and calendar events first (at most 4), then the everyday ones, always offered.
+        s = Array(s.prefix(4))
+        for x in [String(localized: "استراحة"), String(localized: "طعام"), String(localized: "مشي"), String(localized: "رياضة")] where !s.contains(where: { $0.name == x }) {
+            s.append(Suggestion(name: x))
+        }
+        return s
     }
 }
 

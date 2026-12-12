@@ -310,13 +310,15 @@ struct TimelineBand: View {
 }
 
 extension TimelineBand {
-    /// What a stretch of time was, by colour: time added by hand while away (prayer, rest, food…),
+    /// What a stretch of time was, by colour: time added by hand while away (prayer, movement, rest, sleep, food…),
     /// distraction (red), or the app's own colour.
-    enum Kind: CaseIterable { case prayer, rest, food, otherAway, distraction
+    enum Kind: CaseIterable { case prayer, movement, rest, sleep, food, otherAway, distraction
         var color: Color {
             switch self {
             case .prayer: .orange
+            case .movement: .green
             case .rest: .teal
+            case .sleep: .indigo
             case .food: .yellow
             case .otherAway: .purple
             case .distraction: .red
@@ -324,7 +326,8 @@ extension TimelineBand {
         }
         var title: LocalizedStringKey {
             switch self {
-            case .prayer: "صلاة"; case .rest: "راحة"; case .food: "طعام"; case .otherAway: "نشاط بعيدًا عن الجهاز"; case .distraction: "تشتت"
+            case .prayer: "صلاة"; case .movement: "مشي/رياضة"; case .rest: "راحة"; case .sleep: "نوم/قيلولة"; case .food: "طعام"
+            case .otherAway: "نشاط بعيدًا عن الجهاز"; case .distraction: "تشتت"
             }
         }
     }
@@ -334,15 +337,25 @@ extension TimelineBand {
         return distraction ? .distraction : nil
     }
 
-    /// What a hand-added away entry was, from its name (prayer, rest, food, other).
-    static func awayKind(_ name: String) -> Kind {
-        do {
-            let t = name.lowercased()
-            if ["صلا", "وضوء", "pray", "salat", "rezar", "prière"].contains(where: t.contains) { return .prayer }
-            if ["استراح", "راحة", "نوم", "قيلول", "rest", "break", "nap", "pause", "descanso"].contains(where: t.contains) { return .rest }
-            if ["طعام", "أكل", "اكل", "غداء", "عشاء", "فطور", "food", "lunch", "dinner", "breakfast", "repas", "comida"].contains(where: t.contains) { return .food }
-            return .otherAway
+    /// What a hand-added away entry was, from its name (prayer, food, sleep, movement, rest, other).
+    /// Arabic words match anywhere (they take prefixes: ال، و، بـ); Latin words match the start of a word,
+    /// so «brunch» is not a run and «snap» is not a nap.
+    nonisolated static func awayKind(_ name: String) -> Kind {
+        let t = name.lowercased()
+        let words = t.split { !$0.isLetter }.map(String.init)
+        func has(_ arabic: [String], _ latin: [String]) -> Bool {
+            arabic.contains(where: t.contains) || latin.contains { k in words.contains { $0.hasPrefix(k) } }
         }
+        if has(["صلا", "وضوء"], ["pray", "salat", "rezar", "prière", "priere", "oración", "oracion"]) { return .prayer }
+        if has(["طعام", "أكل", "اكل", "غداء", "عشاء", "فطور", "سحور", "إفطار"],
+               ["food", "lunch", "dinner", "breakfast", "brunch", "meal", "eat", "restaurant", "repas", "déjeuner", "dîner", "manger", "comida", "almuerzo", "cena", "desayuno", "comer"]) { return .food }
+        if has(["نوم", "قيلول", "نمت", "غفوة"], ["sleep", "nap", "sieste", "dormir", "sommeil", "siesta", "sueño"]) { return .sleep }
+        if has(["مشي", "تمشى", "رياض", "جري", "ركض", "تمرين", "نادي", "جيم", "سباح", "دراج", "يوغا"],
+               ["walk", "sport", "gym", "run", "jog", "exercise", "workout", "swim", "bike", "cycling", "yoga", "hike",
+                "marche", "promenade", "courir", "footing", "entraînement", "natation", "vélo",
+                "caminar", "caminata", "paseo", "correr", "deporte", "ejercicio", "gimnasio", "natación", "bici"]) { return .movement }
+        if has(["استراح", "راحة"], ["rest", "break", "pause", "descanso", "repos"]) { return .rest }
+        return .otherAway
     }
 
     static func kindColor(_ e: ActivityEvent, distraction: Bool) -> Color {
@@ -363,7 +376,8 @@ struct TimelineLegend: View {
     }
 }
 
-/// Icon for time spent away from the computer: a minaret for prayer, a cup for rest, cutlery for food.
+/// Icon for time spent away from the computer: a minaret for prayer, a walker for movement, a cup for rest,
+/// a bed for sleep, cutlery for food.
 struct AwayIcon: View {
     let title: String
     var size: CGFloat = 16
@@ -380,6 +394,9 @@ struct AwayIcon: View {
         .frame(width: size, height: size)
     }
     static func symbol(_ k: TimelineBand.Kind) -> String {
-        switch k { case .rest: "cup.and.saucer.fill"; case .food: "fork.knife"; case .prayer: "moon.stars.fill"; default: "figure.walk" }
+        switch k {
+        case .rest: "cup.and.saucer.fill"; case .food: "fork.knife"; case .prayer: "moon.stars.fill"
+        case .movement: "figure.walk"; case .sleep: "bed.double.fill"; default: "ellipsis.circle.fill"
+        }
     }
 }

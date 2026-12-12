@@ -248,6 +248,7 @@ final class FocusStore {
 
     private func tick() {
         DailyReport.check(tracker: tracker, focus: self, tasks: tasks, prayers: prayers)
+        Wellbeing.checkMoveReminder(tracker: tracker)
         if Date().timeIntervalSince(lastSlipScan) > 60, let cal = calendar {
             lastSlipScan = Date()
             planSlips?.scan(calendar: cal, tracker: tracker, eventWork: eventWork)

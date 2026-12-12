@@ -49,6 +49,11 @@ enum DailyReport {
         if !checks.isEmpty { parts.append(String(localized: "صلوات \(prayed)/\(checks.count)")) }
         let slips = PlanSlipStore().slips(from: from, to: to)
         if !slips.isEmpty { parts.append(String(localized: "تأجيلات \(slips.count)")) }
+        // «حركة 20د · أطول جلوس 1س 40د» for one day (the weekly report keeps its own totals).
+        if to.timeIntervalSince(from) <= 86_400,
+           let w = Wellbeing.reportLine(Wellbeing.day(from, events: evs, dayStart: dayStart, bedtime: Wellbeing.bedtime, idleCredit: tracker?.idleThreshold ?? 0)) {
+            parts.append(w)
+        }
         if let top = ActivitySummary.applications(evs).first { parts.append(String(localized: "الأكثر: \(top.title)")) }
         return parts.joined(separator: " · ")
     }

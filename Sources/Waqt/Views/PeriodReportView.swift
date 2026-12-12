@@ -66,7 +66,12 @@ struct PeriodReportView: View {
         var focusPct: Int? { focusOn + focusOff > 0 ? Int(focusOn / (focusOn + focusOff) * 100) : nil }
     }
 
-    @State private var period: Period = .week
+    /// `--report-period day|week|month|quarter|year` (hidden, for snapshots) opens that period.
+    @State private var period: Period = {
+        let a = CommandLine.arguments
+        if let i = a.firstIndex(of: "--report-period"), i + 1 < a.count, let p = Period(rawValue: a[i + 1]) { return p }
+        return .week
+    }()
     @State private var anchor = Date()
     @State private var now = Summary()
     @State private var previous = Summary()
@@ -79,6 +84,7 @@ struct PeriodReportView: View {
     private var interval: DateInterval { Calendar.current.dateInterval(of: period.component, for: anchor)! }
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
@@ -87,6 +93,7 @@ struct PeriodReportView: View {
                 chartCard
                 trendsCard
                 focusCard
+                WellbeingCard(interval: interval, period: period).id("wellbeing")
                 HStack(alignment: .top, spacing: 12) {
                     rankCard("التطبيقات", rows: now.apps.map { ($0.title, $0.duration, $0.bundleID, nil) })
                     rankCard("المواقع", rows: now.sites.map { ($0.title, $0.duration, nil, $0.title) })
@@ -94,6 +101,13 @@ struct PeriodReportView: View {
                 }
             }
             .padding(20)
+        }
+        .task {
+            // `--report-focus wellbeing` (hidden, for snapshots) scrolls to the «العافية» card.
+            guard CommandLine.arguments.contains("--report-focus") else { return }
+            try? await Task.sleep(for: .seconds(1))
+            proxy.scrollTo("wellbeing", anchor: .top)
+        }
         }
         .sheet(isPresented: $showCustom) {
             VStack(spacing: 0) {

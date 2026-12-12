@@ -384,6 +384,10 @@ struct DayReportSettings: View {
     @State private var weekday = DailyReport.weeklyDay
     @State private var daily = DailyReport.dailyOn
     @State private var weekly = DailyReport.weeklyOn
+    @State private var bedtime = DayReportSettings.date(Wellbeing.bedtime)
+    @State private var moveGoal = Wellbeing.moveGoal
+    @State private var moveReminder = Wellbeing.moveReminderOn
+    @State private var moveAfter = Wellbeing.moveReminderMinutes
 
     static func date(_ m: Int) -> Date { Calendar.current.startOfDay(for: .now).addingTimeInterval(TimeInterval(m * 60)) }
     static func minutes(_ d: Date) -> Int { Calendar.current.component(.hour, from: d) * 60 + Calendar.current.component(.minute, from: d) }
@@ -399,5 +403,16 @@ struct DayReportSettings: View {
             ForEach(1...7, id: \.self) { d in Text(Calendar.current.weekdaySymbols[d - 1]).tag(d) }
         }
         .onChange(of: weekday) { DailyReport.weeklyDay = weekday }
+        DatePicker("موعد نومي (الاستخدام بعده يُحسب سهرًا)", selection: $bedtime, displayedComponents: .hourAndMinute)
+            .onChange(of: bedtime) { Wellbeing.bedtime = Self.minutes(bedtime) }
+        Stepper(value: $moveGoal, in: 10...180, step: 5) { Text("هدف الحركة اليومي: \(moveGoal) دقيقة") }
+            .onChange(of: moveGoal) { Wellbeing.moveGoal = moveGoal }
+        Toggle("ذكّرني بالحركة بعد جلوس طويل", isOn: $moveReminder).onChange(of: moveReminder) { Wellbeing.moveReminderOn = moveReminder }
+        if moveReminder {
+            Picker("ذكّرني بعد", selection: $moveAfter) {
+                ForEach([45, 60, 90, 120], id: \.self) { Text("\($0) دقيقة متواصلة أمام الجهاز").tag($0) }
+            }
+            .onChange(of: moveAfter) { Wellbeing.moveReminderMinutes = moveAfter }
+        }
     }
 }
