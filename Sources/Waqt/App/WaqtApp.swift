@@ -125,11 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
-    /// ⌘Q closes the windows but keeps Waqti (prayer reminders, tracking, blocking) running.
-    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if Self.reallyQuit { return .terminateNow }
-        for w in NSApp.windows where w.styleMask.contains(.titled) { w.close() }
-        NSApp.setActivationPolicy(.accessory)
-        return .terminateCancel
-    }
+    /// «إنهاء وقتي» (app menu, ⌘Q or the menu-bar icon) really quits, like any Mac app.
+    /// Closing the window (red button) is what keeps Waqti running in the background.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply { .terminateNow }
 }
