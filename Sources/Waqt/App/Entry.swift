@@ -6,6 +6,8 @@ import Foundation
 enum Entry {
     static func main() {
         let args = CommandLine.arguments
+        // `Waqt --mcp`: the MCP server for Claude Desktop / Claude Code (stdio). No UI, no Dock icon.
+        if args.contains("--mcp") { MCPServer.runStdio() }
         if args.contains("--blocker-daemon") { BlockerDaemon.run(arguments: args) }
         if args.contains("--blocker-clean") { BlockerDaemon.clean() }
         if args.contains("--test-notify") { NotifyTest.run() }

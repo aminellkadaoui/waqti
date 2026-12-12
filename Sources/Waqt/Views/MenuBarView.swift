@@ -53,6 +53,10 @@ struct MenuBarLabel: View {
                 AppDelegate.openMainWindow = { if !AppDelegate.snapshotRun { NSApp.setActivationPolicy(.regular) }; openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
                 PrayerNag.shared.log = prayerLog; PrayerNag.shared.tracker = tracker
                 focus.attach(engine, calendar: calendar, eventWork: eventWork, tracker: tracker)
+                // The assistant and `Waqt --mcp` (Claude) act on these same stores through one tool layer.
+                WaqtToolbox.live = .app(tasks: taskStore, focus: focus, engine: engine, prayers: prayers, prayerLog: prayerLog,
+                                        tracker: tracker, calendar: calendar)
+                AssistantBridge.shared.start()
                 sync.start(tasks: taskStore, focus: focus, log: prayerLog, tracker: tracker)
                 PrayerAutoRefresh.run(prayers)
                 Updater.shared.start()

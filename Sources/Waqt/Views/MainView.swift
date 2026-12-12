@@ -2,12 +2,13 @@ import AppKit
 import SwiftUI
 
 enum AppSection: String, CaseIterable, Identifiable, Hashable {
-    case tasks, activities, sessions, stats, reports, blocks, schedule, prayer, settings
+    case tasks, assistant, activities, sessions, stats, reports, blocks, schedule, prayer, settings
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .tasks: String(localized: "المهام")
+        case .assistant: String(localized: "المساعد")
         case .activities: String(localized: "النشاطات")
         case .sessions: String(localized: "جلسات التركيز")
         case .stats: String(localized: "الإحصائيات")
@@ -22,6 +23,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     var symbol: String {
         switch self {
         case .tasks: "checklist"
+        case .assistant: "bubble.left.and.text.bubble.right"
         case .activities: "calendar.day.timeline.right"
         case .sessions: "scope"
         case .stats: "chart.bar.xaxis"
@@ -36,7 +38,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     /// Which build phase brings the screen (shown on placeholders).
     var phase: String? {
         switch self {
-        case .activities, .tasks, .sessions: nil
+        case .activities, .tasks, .sessions, .assistant: nil
         case .stats, .reports: String(localized: "المرحلة 3 · الإحصائيات والتقارير")
         case .blocks, .schedule: String(localized: "المرحلة 4 · الحظر")
         case .prayer, .settings: nil
@@ -99,6 +101,7 @@ struct MainView: View {
             List(selection: $selection) {
                 SwiftUI.Section {
                     row(.tasks)
+                    row(.assistant)
                 }
                 SwiftUI.Section("التتبع") {
                     ForEach([AppSection.activities, .sessions, .stats, .reports]) { row($0) }
@@ -165,6 +168,7 @@ struct MainView: View {
     @ViewBuilder private var detail: some View {
         switch selection ?? .activities {
         case .tasks: TasksView()
+        case .assistant: AssistantView()
         case .activities: ActivitiesView()
         case .sessions: SessionsView()
         case .stats: StatsView()
@@ -257,6 +261,9 @@ struct SettingsView: View {
         Form {
             SwiftUI.Section("اللغة") {
                 LanguagePicker()
+            }
+            SwiftUI.Section("المساعد الذكي") {
+                AssistantSettings()
             }
             SwiftUI.Section("الأذونات") {
                 PermissionsView()

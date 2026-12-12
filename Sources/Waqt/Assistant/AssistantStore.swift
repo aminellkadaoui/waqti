@@ -1,0 +1,214 @@
+import Foundation
+import Observation
+
+/// The «المساعد» chat: sends the conversation to the chosen provider with Waqti's tools, runs the tool
+/// calls through `WaqtToolbox` (the same layer as the MCP server), shows each action, and asks the user
+/// before anything that locks, ends a session or switches a block off.
+@Observable
+final class AssistantStore {
+    static let shared = AssistantStore()
+
+    struct Item: Identifiable, Equatable {
+        enum Kind: Equatable { case user, assistant, action(isError: Bool), notice }
+        var id = UUID()
+        var kind: Kind
+        var text: String
+    }
+
+    struct Pending: Identifiable {
+        var id = UUID()
+        var call: ToolCall
+        var text: String
+        var locking: Bool
+    }
+
+    var provider: AIProvider = AIProvider(rawValue: UserDefaults.standard.string(forKey: "assistant.provider") ?? "") ?? .claude {
+        didSet { UserDefaults.standard.set(provider.rawValue, forKey: "assistant.provider") }
+    }
+    var keys = AssistantKeys.load()
+    private(set) var items: [Item] = []
+    private(set) var busy = false
+    var pending: Pending?
+    var draft = ""
+
+    @ObservationIgnored private var history: [ChatMessage] = []
+    @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var answer: CheckedContinuation<Bool, Never>?
+
+    func model(_ p: AIProvider) -> String {
+        let m = UserDefaults.standard.string(forKey: "assistant.model.\(p.rawValue)") ?? ""
+        return m.trimmingCharacters(in: .whitespaces).isEmpty ? p.defaultModel : m
+    }
+    func setModel(_ p: AIProvider, _ m: String) { UserDefaults.standard.set(m.trimmingCharacters(in: .whitespaces), forKey: "assistant.model.\(p.rawValue)") }
+
+    /// Set up enough to chat (a key, or Ollama which needs none).
+    var ready: Bool { !provider.needsKey || keys.key(provider) != nil }
+
+    func saveKey(_ p: AIProvider, _ value: String) {
+        keys.set(p, value)
+        keys.save()
+    }
+
+    // MARK: Ready questions
+
+    static var chips: [String] {
+        [String(localized: "هل أستخدم كل قوة التطبيق؟"), String(localized: "كيف أبدأ جلسة تركيز؟"),
+         String(localized: "لخّص أسبوعي"), String(localized: "سوّ لي قائمة حظر للسكربتات")]
+    }
+
+    // MARK: Chat
+
+    func send(_ raw: String? = nil) {
+        let text = (raw ?? draft).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !busy else { return }
+        draft = ""
+        items.append(Item(kind: .user, text: text))
+        history.append(ChatMessage(role: .user, parts: [.text(text)]))
+        guard ready else {
+            items.append(Item(kind: .notice, text: String(localized: "أضف مفتاح \(provider.title) في الإعدادات › المساعد الذكي، أو اختر نموذجًا محليًا.")))
+            return
+        }
+        busy = true
+        task = Task { @MainActor in
+            await self.loop()
+            self.busy = false
+            self.task = nil
+        }
+    }
+
+    func stop() {
+        task?.cancel()
+        answer?.resume(returning: false); answer = nil
+        pending = nil
+    }
+
+    func clear() {
+        stop()
+        items = []; history = []
+    }
+
+    /// The user's answer to the confirmation card.
+    func confirm(_ yes: Bool) {
+        pending = nil
+        answer?.resume(returning: yes); answer = nil
+    }
+
+    @MainActor private func loop() async {
+        let p = provider, model = model(p), key = keys.key(p)
+        for _ in 0..<10 {
+            if Task.isCancelled { return }
+            var textIndex: Int?
+            var text = ""
+            let calls: [ToolCall]
+            do {
+                calls = try await AIClient.turn(provider: p, model: model, key: key, system: Self.systemPrompt(), messages: history,
+                                                tools: ToolCatalog.all) { piece in
+                    text += piece
+                    if let i = textIndex, i < self.items.count { self.items[i].text = text }
+                    else { self.items.append(Item(kind: .assistant, text: text)); textIndex = self.items.count - 1 }
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                if (error as? URLError)?.code == .cancelled { return }
+                var msg = error.localizedDescription
+                if p == .ollama, (error as? URLError)?.code == .cannotConnectToHost {
+                    msg = String(localized: "لا يعمل Ollama على هذا الجهاز. ثبّته من ollama.com وشغّله، ثم نزّل نموذجًا مثل qwen3.")
+                }
+                items.append(Item(kind: .notice, text: msg))
+                return
+            }
+            let valid = calls.filter { !$0.name.isEmpty }
+            var parts: [ChatMessage.Part] = text.isEmpty ? [] : [.text(text)]
+            parts += valid.map { .toolCall($0) }
+            if parts.isEmpty { parts = [.text("…")] }
+            history.append(ChatMessage(role: .assistant, parts: parts))
+            guard !valid.isEmpty else { return }
+
+            var results: [ChatMessage.Part] = []
+            for c in valid {
+                let r = await run(c)
+                results.append(.toolResult(id: c.id, name: c.name, content: r.text, isError: r.isError))
+            }
+            history.append(ChatMessage(role: .user, parts: results))
+        }
+    }
+
+    @MainActor private func run(_ c: ToolCall) async -> ToolResult {
+        guard let tools = WaqtToolbox.live else { return .error("Waqti's data is not ready yet.") }
+        if tools.needsConfirmation(c.name, c.args) {
+            let (text, locking) = Self.describe(c, tools)
+            let ok = await withCheckedContinuation { (k: CheckedContinuation<Bool, Never>) in
+                answer = k
+                pending = Pending(call: c, text: text, locking: locking)
+            }
+            guard ok else {
+                items.append(Item(kind: .action(isError: true), text: String(localized: "لم يُنفَّذ: \(text)")))
+                return ToolResult(value: ["declined": "The user said no. Don't do it; ask what they want instead. / رفض المستخدم."], isError: true, summary: "")
+            }
+        }
+        let r = tools.call(c.name, c.args)
+        if ToolCatalog.spec(c.name)?.effect != .read || r.isError {
+            items.append(Item(kind: .action(isError: r.isError), text: r.isError ? (r.value["error"]?.string ?? r.summary) : r.summary))
+        } else {
+            items.append(Item(kind: .action(isError: false), text: r.summary))
+        }
+        return r
+    }
+
+    /// What the assistant wants to do, in plain words for the confirmation card.
+    static func describe(_ c: ToolCall, _ t: WaqtToolbox) -> (String, Bool) {
+        let name = c.args["list"]?.string ?? c.args["name"]?.string ?? ""
+        let lock = (try? c.args["lock"].map { try BlockEdits.lock($0, now: Date()) }) ?? nil
+        let lockText = lock.map(\.label) ?? ""
+        switch c.name {
+        case "finish_focus_session":
+            return (String(localized: "إنهاء الجلسة الجارية «\(t.focus.running?.title ?? "")»"), false)
+        case "start_focus_session":
+            return (String(localized: "بدء جلسة «\(c.args["title"]?.string ?? "")» وإنهاء الجلسة الجارية «\(t.focus.running?.title ?? "")»"), false)
+        case "set_block_enabled":
+            if c.args["enabled"]?.bool == true {
+                let b = try? t.findBlock(name)
+                return (String(localized: "تشغيل قائمة الحظر «\(b?.name ?? name)» مع قفلها: \(b?.lock.label ?? "")"), true)
+            }
+            return (String(localized: "إيقاف قائمة الحظر «\(name)»"), false)
+        default:
+            if lock != nil, lock?.kind != BlockLock.Kind.none {
+                return (String(localized: "قفل قائمة الحظر «\(name)»: \(lockText)"), true)
+            }
+            return (String(localized: "تشغيل قائمة الحظر «\(name)» مع قفلها"), true)
+        }
+    }
+
+    static func systemPrompt(now: Date = Date()) -> String {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "EEEE yyyy-MM-dd HH:mm"
+        return """
+        You are «المساعد», the assistant inside Waqti (وقتي), a local Mac app for tasks, focus sessions, website/app blocking, prayer times and time tracking.
+        Now: \(f.string(from: now)) (\(TimeZone.current.identifier)). Interface language: \(AppLanguage.code).
+        Rules:
+        - Answer in the user's language; default to simple Modern Standard Arabic. Be short and clear. Product names (Pomodoro, Reels, Notion…) stay in English.
+        - Use the tools to read and change Waqti's data. Never invent data: call a tool. Each action you take is shown to the user.
+        - The app asks the user to confirm locks, ending a session and switching blocks off; just call the tool.
+        - A locked block list can only get stricter. Never try to remove, loosen or switch off a locked list; explain that only the user can unlock it in Waqti › Blocks.
+        - For «how do I…» questions use the guide below (or app_guide) and say where the button is.
+        - «هل أستخدم كل قوة التطبيق؟» → call feature_usage_audit and list what's unused with one how-to line each.
+        - A block list for a kind of work (e.g. «السكربتات» for script writing): block distracting sites and apps, allow what the work needs; don't lock unless asked.
+        Waqti guide:
+        \(AppGuide.compact())
+        """
+    }
+
+    // MARK: Snapshot sample
+
+    /// `--fake-chat` (hidden, with --snapshot): a sample conversation to check the layout.
+    func loadSample() {
+        items = [
+            Item(kind: .user, text: String(localized: "سوّ لي قائمة حظر للسكربتات")),
+            Item(kind: .action(isError: false), text: String(localized: "قرأ القوائم الجاهزة")),
+            Item(kind: .action(isError: false), text: "أنشأ قائمة الحظر «السكربتات»"),
+            Item(kind: .assistant, text: "أنشأت قائمة «السكربتات»: تحظر instagram.com وtiktok.com وyoutube.com/shorts، وتسمح بـ docs.google.com. هل تريد أن أبدأ جلسة تركيز 50 دقيقة بها؟"),
+            Item(kind: .user, text: "نعم، واقفلها ساعة"),
+        ]
+        pending = Pending(call: ToolCall(id: "x", name: "update_block_list", args: [:]), text: "قفل قائمة الحظر «السكربتات»: مقفل حتى 18:00", locking: true)
+    }
+}

@@ -102,6 +102,8 @@ struct PeriodReportView: View {
             }
             .padding(20)
         }
+        // For the assistant's feature check («هل أستخدم كل قوة التطبيق؟»): reports were opened.
+        .onAppear { if !AppDelegate.snapshotRun { UserDefaults.standard.set(Date(), forKey: "assistant.reportsViewedAt") } }
         .task {
             // `--report-focus wellbeing` (hidden, for snapshots) scrolls to the «العافية» card.
             guard CommandLine.arguments.contains("--report-focus") else { return }
