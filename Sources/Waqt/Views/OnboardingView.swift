@@ -60,13 +60,17 @@ struct OnboardingView: View {
                         }
                     }
                 case 3:
-                    page("مواقيت الصلاة لمدينتك", "اختر بلدك ومدينتك، ويجلب وقتي المواقيت تلقائيًا كل شهر، بأقرب طريقة إلى جدول وزارة الأوقاف في بلدك.") {
-                        VStack(alignment: .leading, spacing: 10) {
-                            PrayerSourceSetup(country: $prayerCountry)
-                            if let next = prayers.next() {
-                                Label("القادمة: \(next.prayer.localizedName) \(clockFormatter.string(from: next.date)) · \(next.city)", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    page("مواقيت الصلاة لمدينتك", "اختر بلدك أولًا. إذا كان لجدول وزارة الأوقاف في بلدك مصدر يمكن ربطه، تُجلب المواقيت تلقائيًا كل شهر؛ وإلا يرشدك وقتي إلى إضافته بنفسك في ثلاث خطوات. يمكنك تخطي هذه الخطوة الآن.") {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 10) {
+                                PrayerSourceSetup(country: $prayerCountry)
+                                if let next = prayers.next() {
+                                    Label("القادمة: \(next.prayer.localizedName) \(clockFormatter.string(from: next.date)) · \(next.city)", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                                }
                             }
+                            .padding(.trailing, 8)
                         }
+                        .frame(maxHeight: 420)
                     }
                 default:
                     page("الحظر", "تُغلق التطبيقات المحظورة دون أي إعداد. أما المواقع فتحتاج إلى «خدمة الحظر»، ويطلب تثبيتها كلمة سر الماك مرة واحدة. يمكنك تأجيلها وتثبيتها لاحقًا من شاشة «الحظر».") {

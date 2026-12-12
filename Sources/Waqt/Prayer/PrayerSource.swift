@@ -9,6 +9,8 @@ enum PrayerSource: Codable, Hashable {
     case aladhan(city: String, country: String, method: Int, school: Int)
     /// Singapore: the official MUIS timetable published on data.gov.sg.
     case muis
+    /// Malaysia: the official JAKIM timetable (e-solat.gov.my) for one prayer zone (e.g. `WLY01`).
+    case jakim(zone: String)
     /// Months imported from CSV files only.
     case manual
 
@@ -40,6 +42,7 @@ enum PrayerSource: Codable, Hashable {
         case .yabiladi: "MA"
         case .aladhan(_, let c, _, _): c
         case .muis: "SG"
+        case .jakim: "MY"
         case .manual: nil
         }
     }
@@ -48,11 +51,67 @@ enum PrayerSource: Codable, Hashable {
     var label: String {
         switch self {
         case .yabiladi: String(localized: "المصدر: وزارة الأوقاف المغربية عبر yabiladi")
-        case .aladhan(_, _, let method, _): String(localized: "المصدر: Aladhan · طريقة الحساب: \(PrayerMethods.name(method))")
         case .muis: String(localized: "المصدر: المجلس الإسلامي في سنغافورة (MUIS) عبر data.gov.sg")
+        case .jakim(let zone): String(localized: "المصدر: الجدول الرسمي لدائرة التنمية الإسلامية الماليزية (JAKIM) · المنطقة \(zone)")
+        case .aladhan where !PrayerOfficial.isSupported(countryCode ?? ""):
+            String(localized: "المصدر: حساب تقريبي مؤقت من Aladhan، وليس جدول الوزارة")
+        case .aladhan(_, _, let method, _): String(localized: "المصدر: Aladhan · طريقة الحساب: \(PrayerMethods.name(method))")
         case .manual: String(localized: "المصدر: ملف CSV مستورد يدويًا")
         }
     }
+}
+
+// MARK: - Countries with an official timetable the app can read
+
+/// Countries whose ministry timetable is read automatically (docs/prayer-sources.md).
+/// Every other country gets the guided monthly file (search → AI → upload).
+enum PrayerOfficial {
+    static let supported: Set<String> = ["MA", "SG", "MY"]
+    static func isSupported(_ country: String) -> Bool { supported.contains(country) }
+
+    /// The country chosen in the setup, kept even when the source is a file (`.manual`).
+    static let countryKey = "prayerCountry"
+    static let cityKey = "prayerCity"
+}
+
+/// JAKIM prayer zones (from e-solat.gov.my, checked 2026-12-12). Place names stay as JAKIM writes them.
+enum JAKIMZones {
+    static let all: [(code: String, places: String)] = [
+        ("JHR01", "Pulau Aur, Pulau Pemanggil"), ("JHR02", "Johor Bahru, Kota Tinggi, Mersing, Kulai"),
+        ("JHR03", "Kluang, Pontian"), ("JHR04", "Batu Pahat, Muar, Segamat, Gemas Johor, Tangkak"),
+        ("KDH01", "Kota Setar, Kubang Pasu, Pokok Sena"), ("KDH02", "Kuala Muda, Yan, Pendang"),
+        ("KDH03", "Padang Terap, Sik"), ("KDH04", "Baling"), ("KDH05", "Bandar Baharu, Kulim"),
+        ("KDH06", "Langkawi"), ("KDH07", "Puncak Gunung Jerai"),
+        ("KTN01", "Kota Bharu, Bachok, Machang, Pasir Mas, Pasir Puteh, Tanah Merah, Tumpat, Kuala Krai, Mukim Chiku"),
+        ("KTN02", "Gua Musang, Jeli, Lojing"), ("MLK01", "Melaka"),
+        ("NGS01", "Tampin, Jempol"), ("NGS02", "Jelebu, Kuala Pilah, Rembau"), ("NGS03", "Port Dickson, Seremban"),
+        ("PHG01", "Pulau Tioman"), ("PHG02", "Kuantan, Pekan, Muadzam Shah"),
+        ("PHG03", "Jerantut, Temerloh, Maran, Bera, Chenor, Jengka"), ("PHG04", "Bentong, Lipis, Raub"),
+        ("PHG05", "Genting Sempah, Janda Baik, Bukit Tinggi"), ("PHG06", "Cameron Highlands, Genting Highlands, Bukit Fraser"),
+        ("PHG07", "Rompin, Endau, Pontian (Pahang)"), ("PLS01", "Kangar, Padang Besar, Arau"), ("PNG01", "Pulau Pinang"),
+        ("PRK01", "Tapah, Slim River, Tanjung Malim"), ("PRK02", "Ipoh, Kuala Kangsar, Sg. Siput, Batu Gajah, Kampar"),
+        ("PRK03", "Lenggong, Pengkalan Hulu, Grik"), ("PRK04", "Temengor, Belum"),
+        ("PRK05", "Teluk Intan, Kg Gajah, Bagan Datuk, Seri Iskandar, Beruas, Parit, Lumut, Sitiawan, Pulau Pangkor"),
+        ("PRK06", "Taiping, Selama, Bagan Serai, Parit Buntar"), ("PRK07", "Bukit Larut"),
+        ("SBH01", "Sandakan (Timur), Bukit Garam, Semawang, Temanggong, Tambisan, Sukau"),
+        ("SBH02", "Beluran, Telupid, Pinangah, Terusan, Kuamut, Sandakan (Barat)"),
+        ("SBH03", "Lahad Datu, Silabukan, Kunak, Sahabat, Semporna, Tungku, Tawau (Timur)"),
+        ("SBH04", "Tawau, Balong, Merotai, Kalabakan, Tawau (Barat)"), ("SBH05", "Kudat, Kota Marudu, Pitas, Pulau Banggi"),
+        ("SBH06", "Gunung Kinabalu"), ("SBH07", "Kota Kinabalu, Ranau, Kota Belud, Tuaran, Penampang, Papar, Putatan"),
+        ("SBH08", "Keningau, Pensiangan, Tambunan, Nabawan"),
+        ("SBH09", "Beaufort, Kuala Penyu, Sipitang, Tenom, Long Pasia, Membakut, Weston"),
+        ("SGR01", "Shah Alam, Petaling, Gombak, Sepang, Hulu Langat, Hulu Selangor"), ("SGR02", "Kuala Selangor, Sabak Bernam"),
+        ("SGR03", "Klang, Kuala Langat"), ("SWK01", "Limbang, Lawas, Sundar, Trusan"), ("SWK02", "Miri, Niah, Bekenu, Sibuti, Marudi"),
+        ("SWK03", "Bintulu, Pandan, Belaga, Suai, Tatau, Sebauh"),
+        ("SWK04", "Sibu, Mukah, Dalat, Song, Igan, Oya, Balingian, Kanowit, Kapit"),
+        ("SWK05", "Sarikei, Matu, Julau, Rajang, Daro, Bintangor, Belawai"),
+        ("SWK06", "Sri Aman, Lubok Antu, Roban, Debak, Kabong, Lingga, Engkelili, Betong, Spaoh, Pusa, Saratok"),
+        ("SWK07", "Serian, Simunjan, Samarahan, Sebuyau, Meludam"), ("SWK08", "Kuching, Bau, Lundu, Sematan"),
+        ("SWK09", "Kampung Patarikan"), ("TRG01", "Kuala Terengganu, Marang, Kuala Nerus"), ("TRG02", "Besut, Setiu"),
+        ("TRG03", "Hulu Terengganu"), ("TRG04", "Dungun, Kemaman"), ("WLY01", "Kuala Lumpur, Putrajaya"), ("WLY02", "Labuan"),
+    ]
+    static let defaultZone = "WLY01"
+    static func places(_ code: String) -> String { all.first { $0.code == code }?.places ?? code }
 }
 
 // MARK: - Countries and their official methods
@@ -197,9 +256,37 @@ enum PrayerFetch {
             }
             guard !result.isEmpty else { throw FetchError.noDays }
             return result
+        case .jakim(let zone):
+            var req = URLRequest(url: jakimURL(zone: zone), timeoutInterval: 30)
+            req.httpMethod = "POST"
+            req.setValue("Waqti (macOS)", forHTTPHeaderField: "User-Agent")
+            req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+            req.httpBody = Data(jakimRange(now).utf8)
+            let (data, _) = try await URLSession.shared.data(for: req)
+            let result = try parseJAKIM(data, zone: zone, now: now)
+            guard !result.isEmpty else { throw FetchError.noDays }
+            return result
         case .manual:
             return []
         }
+    }
+
+    /// JAKIM e-solat (official, no key). POST `datestart`/`dateend` for the current and next month;
+    /// JAKIM publishes one Gregorian year at a time, so in December the next month may come later.
+    static func jakimURL(zone: String) -> URL {
+        var c = URLComponents(string: "https://www.e-solat.gov.my/index.php")!
+        c.queryItems = [URLQueryItem(name: "r", value: "esolatApi/takwimsolat"),
+                        URLQueryItem(name: "period", value: "duration"),
+                        URLQueryItem(name: "zone", value: zone)]
+        return c.url!
+    }
+
+    static func jakimRange(_ now: Date) -> String {
+        let m = monthsAhead(now)
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "Asia/Kuala_Lumpur") ?? .current
+        let last = cal.date(from: DateComponents(year: m[1].year, month: m[1].month, day: 1))
+            .flatMap { cal.range(of: .day, in: .month, for: $0)?.count } ?? 28
+        return String(format: "datestart=%04d-%02d-01&dateend=%04d-%02d-%02d", m[0].year, m[0].month, m[1].year, m[1].month, last)
     }
 
     static func monthsAhead(_ now: Date) -> [(year: Int, month: Int)] {
@@ -288,6 +375,37 @@ enum PrayerFetch {
         }
         return byMonth.values.map { days in
             PrayerMonth(city: String(localized: "سنغافورة"), source: "MUIS (data.gov.sg)", timeZoneID: "Asia/Singapore",
+                        days: days.sorted { $0.id < $1.id }, importedAt: now)
+        }.sorted { ($0.days.first?.id ?? "") < ($1.days.first?.id ?? "") }
+    }
+}
+
+// MARK: - JAKIM parsing
+
+extension PrayerFetch {
+    /// e-solat JSON (`prayerTime[]`, dates like `01-Dis-2026`, Malay month names) → one PrayerMonth per month.
+    static func parseJAKIM(_ data: Data, zone: String, now: Date = Date()) throws -> [PrayerMonth] {
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw FetchError.noDays }
+        guard let items = root["prayerTime"] as? [[String: Any]] else {
+            throw FetchError.server(String(localized: "لم يُرجع موقع JAKIM مواقيت لهذه المنطقة."))
+        }
+        let months = ["jan": 1, "feb": 2, "mac": 3, "mar": 3, "apr": 4, "mei": 5, "may": 5, "jun": 6, "jul": 7,
+                      "ogo": 8, "aug": 8, "sep": 9, "okt": 10, "oct": 10, "nov": 11, "dis": 12, "dec": 12]
+        let cols: [(String, Prayer)] = [("fajr", .fajr), ("syuruk", .sunrise), ("dhuhr", .dhuhr), ("asr", .asr), ("maghrib", .maghrib), ("isha", .isha)]
+        var byMonth: [String: [PrayerDay]] = [:]
+        for item in items {
+            guard let raw = item["date"] as? String else { continue }
+            let parts = raw.split(separator: "-")
+            guard parts.count == 3, let d = Int(parts[0]), let y = Int(parts[2]),
+                  let m = months[String(parts[1].prefix(3)).lowercased()] else { continue }
+            var times: [Prayer: ClockTime] = [:]
+            for (k, p) in cols { if let s = item[k] as? String, let t = ClockTime(String(s.prefix(5))) { times[p] = t } }
+            guard times.count == cols.count else { continue }
+            byMonth["\(y)-\(m)", default: []].append(PrayerDay(date: DateComponents(year: y, month: m, day: d), times: times))
+        }
+        let city = JAKIMZones.places(zone).components(separatedBy: ",").first ?? zone
+        return byMonth.values.map { days in
+            PrayerMonth(city: city, source: "JAKIM e-solat (\(zone))", timeZoneID: "Asia/Kuala_Lumpur",
                         days: days.sorted { $0.id < $1.id }, importedAt: now)
         }.sorted { ($0.days.first?.id ?? "") < ($1.days.first?.id ?? "") }
     }

@@ -35,7 +35,7 @@ enum PrayerFile {
 
         for (i, line) in lines.enumerated() {
             let n = i + 1
-            if line.isEmpty { continue }
+            if line.isEmpty || line.hasPrefix("```") { continue }   // code fences from an AI reply
             if line.hasPrefix("#") {
                 let body = line.dropFirst().trimmingCharacters(in: .whitespaces)
                 if let colon = body.firstIndex(of: ":") {
@@ -49,6 +49,8 @@ enum PrayerFile {
                 .map { $0.trimmingCharacters(in: .whitespaces) }
             if header == nil {
                 let lower = cells.map { $0.lowercased() }
+                // A sentence before the table (e.g. "Here is the file:") is skipped; a table without the header is not.
+                if lower.first != "date", !(ClockTime.westernDigits(cells[0]).first?.isNumber ?? false) { continue }
                 guard lower.first == "date" else { throw ParseError.missingHeader }
                 header = lower
                 continue
@@ -85,19 +87,8 @@ enum PrayerFile {
     }
 
     /// Text the user pastes into Claude (or any assistant) together with the Habous sheet.
-    static var assistantPrompt: String { String(localized: """
-    حوّل جدول مواقيت الصلاة المرفق (من وزارة الأوقاف) إلى ملف CSV بهذا الشكل بالضبط، دون أي كلام آخر:
-
-    # city: اسم المدينة
-    # source: وزارة الأوقاف والشؤون الإسلامية
-    # timezone: Africa/Casablanca
-    date,fajr,sunrise,dhuhr,asr,maghrib,isha
-    2026-12-01,06:38,08:07,13:18,15:52,18:17,19:38
-
-    القواعد:
-    - سطر لكل يوم من الشهر، والتاريخ ميلادي بصيغة YYYY-MM-DD.
-    - الأوقات بنظام 24 ساعة (العصر 15:52 وليس 3:52)، وبالأرقام 0-9.
-    - انقل الأوقات من الجدول حرفيًا دون أي حساب أو تعديل.
-    - الشروق = عمود «الشروق».
-    """) }
+    static var assistantPrompt: String {
+        PrayerWizard.aiPrompt(city: "", countryName: PrayerCountries.name("MA"),
+                              timeZone: TimeZone(identifier: "Africa/Casablanca") ?? .current)
+    }
 }

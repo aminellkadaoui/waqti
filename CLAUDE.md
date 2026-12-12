@@ -4,11 +4,11 @@
 
 ## What this project is
 
-Waqti («وقتي») is a free, open-source (MIT), **local-only** app: tasks (Notion-like database), the user's real calendar (two-way through the system calendar), automatic time tracking, focus sessions with an end-of-session review, website/app blocking, and prayer times fetched automatically for any country (Morocco: Ministry of Habous via a yabiladi city link; Singapore: MUIS open data; elsewhere: Aladhan API with the country's official method — see `docs/prayer-sources.md`). Interface languages: Arabic (default, source), English, French, Spanish.
+Waqti («وقتي») is a free, open-source (MIT), **local-only** app: tasks (Notion-like database), the user's real calendar (two-way through the system calendar), automatic time tracking, focus sessions with an end-of-session review, website/app blocking, and prayer times from the country's official timetable (automatic for Morocco: Ministry of Habous via a yabiladi city link; Singapore: MUIS open data; Malaysia: JAKIM e-solat. Other countries: a guided monthly file — search the ministry table, turn it into the app's CSV with any AI outside the app, upload it — with an optional approximate Aladhan calculation; see `docs/prayer-sources.md`). Interface languages: Arabic (default, source), English, French, Spanish.
 
 ## Hard rules
 
-- **Never add a server, an account, telemetry/analytics, ads, or AI/LLM calls inside the app.** The only allowed network use is fetching prayer times (the yabiladi page the user chose, `api.aladhan.com`, `data.gov.sg`; no API keys) and site favicons from the sites themselves. Anything else needs an issue and the owner's approval first.
+- **Never add a server, an account, telemetry/analytics, ads, or AI/LLM calls inside the app.** The only allowed network use is fetching prayer times (the yabiladi page the user chose, `api.aladhan.com`, `data.gov.sg`, `www.e-solat.gov.my`; no API keys) and site favicons from the sites themselves. Anything else needs an issue and the owner's approval first.
 - **Keep the UX identical across platforms** (macOS, Windows, iPhone): same sections, same wording, same order, same behaviour. A change on one platform is incomplete until the other platforms have it or an issue tracks it.
 - **Arabic is the source language.** Wording is simple Modern Standard Arabic (not dialect), short and clear. Product terms that users know in English (Pomodoro, Reels, Notion, CSV…) stay in English.
 - **Right-to-left first.** Every screen must work in RTL (Arabic) and LTR (en/fr/es). Use leading/trailing, never left/right.
@@ -28,7 +28,7 @@ Waqti («وقتي») is a free, open-source (MIT), **local-only** app: tasks (No
 | `Sources/Waqt/Tracking/` | `ActivityTracker` (frontmost app, window title via Accessibility, browser URL via AppleScript, idle), `ActivityDB` (SQLite), projects, stats, favicons |
 | `Sources/Waqt/Focus/` | Focus sessions, rules for "is this on task", site parts (`SiteFeatures`), event work, work presets |
 | `Sources/Waqt/Blocking/` | Block lists, schedules, breaks, locks (`BlockModels`), `BlockEngine`, root `BlockerService` (/etc/hosts), `FreezeOverlay` |
-| `Sources/Waqt/Prayer/` | Prayer models, sources (`PrayerSource`: yabiladi, Aladhan, MUIS, manual) + auto refresh, CSV file import, prayer log |
+| `Sources/Waqt/Prayer/` | Prayer models, sources (`PrayerSource`: yabiladi, MUIS, JAKIM, Aladhan, manual) + auto refresh, CSV file import, the guided monthly file (`PrayerWizard`), prayer log |
 | `Sources/Waqt/Views/` | All screens (sidebar sections in `MainView.swift`), onboarding, permissions, menu bar |
 | `Sources/Waqt/Shared/` | `AppLanguage` (language choice, RTL), notifications, typography, popups |
 | `Tests/WaqtTests/` | XCTest: blocking, focus, prayer file, stats |

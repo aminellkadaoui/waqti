@@ -24,7 +24,7 @@ struct PrayerView: View {
                 }
                 .pickerStyle(.segmented).labelsHidden().frame(width: 260)
                 if tab == 1 { PrayerLogView() }
-                else if prayers.months.isEmpty { emptyState } else {
+                else if prayers.months.isEmpty || PrayerSourceSetup.forcedCountry != nil { emptyState } else {
                     PrayerTodayOverview()
                     monthTable
                 }
@@ -90,15 +90,19 @@ struct PrayerView: View {
 
     // MARK: Empty state: the monthly routine in three steps
 
+    /// Scrolls: the guided file for countries without an official source is taller than a small window.
     private var emptyState: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text("مواقيت مدينتك كل شهر").font(.title2.weight(.semibold))
-            PrayerSourceSetup(country: $country) { monthID = nil }
-            if country == "MA" { moroccoManualSteps }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("مواقيت مدينتك كل شهر").font(.title2.weight(.semibold))
+                PrayerSourceSetup(country: $country) { monthID = nil }
+                if country == "MA" { moroccoManualSteps }
+            }
+            .padding(24)
+            .frame(maxWidth: 620, alignment: .leading)
+            .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 14))
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(24)
-        .frame(maxWidth: 560, alignment: .leading)
-        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 14))
     }
 
     /// Morocco only: the Habous sheet by hand, when yabiladi is not available.
