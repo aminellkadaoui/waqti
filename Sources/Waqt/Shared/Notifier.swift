@@ -18,7 +18,8 @@ enum Notifier {
         /// Image shown in the banner and attached to macOS notifications: Resources/NotificationIcons/<kind>.svg,
         /// drawn in the app-icon style. `general` is the app icon itself.
         var image: NSImage? {
-            if self == .general { return NSApp.applicationIconImage }
+            // Prayer notices keep their own icons; every other notice uses the app icon, like any app.
+            if self != .adhan && self != .prayerPrep { return NSApp.applicationIconImage }
             if let cached = Self.cache[self] { return cached }
             let img = Bundle.main.url(forResource: rawValue, withExtension: "svg").flatMap(NSImage.init(contentsOf:)) ?? NSApp.applicationIconImage
             Self.cache[self] = img

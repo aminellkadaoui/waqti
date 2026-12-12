@@ -24,7 +24,10 @@ final class PlanSlipStore {
 
     init() {
         let dec = JSONDecoder()
-        if let d = try? Data(contentsOf: folder.appendingPathComponent("plan-slips.json")), let s = try? dec.decode([PlanSlip].self, from: d) { slips = s }
+        if let d = try? Data(contentsOf: folder.appendingPathComponent("plan-slips.json")), let s = try? dec.decode([PlanSlip].self, from: d) {
+            var seen = Set<String>()
+            slips = s.filter { seen.insert("\($0.title)|\($0.originalStart.timeIntervalSince1970)|\($0.newStart.timeIntervalSince1970)").inserted }
+        }
         if let d = try? Data(contentsOf: folder.appendingPathComponent("plan-snapshots.json")), let s = try? dec.decode([String: [Double]].self, from: d) { snapshots = s }
     }
 
@@ -40,7 +43,10 @@ final class PlanSlipStore {
         let pred = calendar.store.predicateForEvents(withStart: now.addingTimeInterval(-3 * 86_400), end: now.addingTimeInterval(30 * 86_400), calendars: nil)
         var changed = false
         for e in calendar.store.events(matching: pred) where !e.isAllDay && e.url?.absoluteString.hasPrefix(CalendarSync.marker) != true {
-            guard let id = e.eventIdentifier else { continue }
+            // Repeating events share one identifier: key each occurrence by its original date,
+            // otherwise every day's occurrence looks like the event "moved" (bug: repeated «أجّلت» alerts).
+            guard let base = e.eventIdentifier else { continue }
+            let id = base + "@" + String(Int((e.occurrenceDate ?? e.startDate).timeIntervalSince1970))
             let start = e.startDate.timeIntervalSince1970, end = e.endDate.timeIntervalSince1970
             if let snap = snapshots[id], snap.count == 2 {
                 let oldStart = Date(timeIntervalSince1970: snap[0]), oldEnd = Date(timeIntervalSince1970: snap[1])

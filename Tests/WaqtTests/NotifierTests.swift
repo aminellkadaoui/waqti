@@ -60,7 +60,7 @@ final class SoundPrefsTests: XCTestCase {
 
     func testNewDefaultsAreWaqtisOwnSounds() {
         XCTAssertEqual(SoundPrefs.value(.prep), "waqti-soft-bell")
-        XCTAssertEqual(SoundPrefs.value(.other), "waqti-calm")
+        XCTAssertEqual(SoundPrefs.value(.other), "none")
         XCTAssertEqual(SoundPrefs.value(.adhan), "waqti-adhan-chime")
         XCTAssertEqual(Set(SoundPrefs.bundledSounds.map(\.id)), ["waqti-soft-bell", "waqti-calm", "waqti-adhan-chime"])
     }
@@ -68,7 +68,7 @@ final class SoundPrefsTests: XCTestCase {
     func testAValueTheUserChoseIsKept() {
         SoundPrefs.set(.prep, "Tink")
         XCTAssertEqual(SoundPrefs.value(.prep), "Tink")
-        XCTAssertEqual(SoundPrefs.value(.other), "waqti-calm")
+        XCTAssertEqual(SoundPrefs.value(.other), "none")
     }
 
     func testBundledSoundFilesExist() {

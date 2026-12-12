@@ -12,7 +12,7 @@ enum SoundPrefs {
             switch self { case .adhan: "عند الأذان"; case .prep: "قبل الأذان (الاستعداد)"; case .other: "باقي الإشعارات" }
         }
         /// Waqti's own soft sounds (Resources/Sounds). Only the defaults changed: a value the user picked stays.
-        var defaultValue: String { switch self { case .adhan: "waqti-adhan-chime"; case .prep: "waqti-soft-bell"; case .other: "waqti-calm" } }
+        var defaultValue: String { switch self { case .adhan: "waqti-adhan-chime"; case .prep: "waqti-soft-bell"; case .other: "none" } }
     }
 
     /// Sounds made for Waqti (scripts/sounds/make-sounds.py, no third-party audio), shown first in the pickers.
