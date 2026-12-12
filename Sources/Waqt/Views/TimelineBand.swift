@@ -88,7 +88,7 @@ struct TimelineBand: View {
                 // App usage lane
                 ForEach(events) { e in
                     let w = max(1, x(e.end) - x(e.start))
-                    Rectangle().fill(isDistraction(e) ? Color.red : appColor(e.bundleID))
+                    Rectangle().fill(Self.kindColor(e, distraction: isDistraction(e)))
                         .frame(width: w, height: laneH)
                         .offset(x: x(e.start), y: top)
                 }
@@ -207,5 +207,54 @@ struct TimelineBand: View {
         .padding(.horizontal, 8).padding(.vertical, 5)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
         .environment(\.layoutDirection, AppLanguage.direction)
+    }
+}
+
+extension TimelineBand {
+    /// What a stretch of time was, by colour: time added by hand while away (prayer, rest, food…),
+    /// distraction (red), or the app's own colour.
+    enum Kind: CaseIterable { case prayer, rest, food, otherAway, distraction
+        var color: Color {
+            switch self {
+            case .prayer: .orange
+            case .rest: .teal
+            case .food: .yellow
+            case .otherAway: .purple
+            case .distraction: .red
+            }
+        }
+        var title: LocalizedStringKey {
+            switch self {
+            case .prayer: "صلاة"; case .rest: "راحة"; case .food: "طعام"; case .otherAway: "نشاط بعيدًا عن الجهاز"; case .distraction: "تشتت"
+            }
+        }
+    }
+
+    static func kind(of e: ActivityEvent, distraction: Bool) -> Kind? {
+        if e.bundleID == "waqt.manual" {
+            let t = e.appName.lowercased()
+            if ["صلا", "وضوء", "pray", "salat", "rezar", "prière"].contains(where: t.contains) { return .prayer }
+            if ["استراح", "راحة", "نوم", "قيلول", "rest", "break", "nap", "pause", "descanso"].contains(where: t.contains) { return .rest }
+            if ["طعام", "أكل", "اكل", "غداء", "عشاء", "فطور", "food", "lunch", "dinner", "breakfast", "repas", "comida"].contains(where: t.contains) { return .food }
+            return .otherAway
+        }
+        return distraction ? .distraction : nil
+    }
+
+    static func kindColor(_ e: ActivityEvent, distraction: Bool) -> Color {
+        kind(of: e, distraction: distraction)?.color ?? appColor(e.bundleID)
+    }
+}
+
+/// Legend under the timeline: what each colour means.
+struct TimelineLegend: View {
+    var body: some View {
+        HStack(spacing: 14) {
+            HStack(spacing: 5) { RoundedRectangle(cornerRadius: 2).fill(LinearGradient(colors: [.blue, .green, .cyan], startPoint: .leading, endPoint: .trailing)).frame(width: 14, height: 8); Text("تطبيقات") }
+            ForEach(TimelineBand.Kind.allCases, id: \.self) { k in
+                HStack(spacing: 5) { RoundedRectangle(cornerRadius: 2).fill(k.color).frame(width: 14, height: 8); Text(k.title) }
+            }
+        }
+        .font(.caption).foregroundStyle(.secondary)
     }
 }

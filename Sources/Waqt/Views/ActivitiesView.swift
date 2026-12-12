@@ -47,7 +47,8 @@ struct ActivitiesView: View {
             TimelineBand(day: day, events: events, calendarEvents: calendarEvents(), prayers: prayerMarks(), selection: $selection, picked: $picked, onEditEvent: openEvent, isDistraction: distractionCheck())
                 .frame(height: TimelineBand.height(rows: calendarRowsCount))
                 .padding(.horizontal, 12)
-                .padding(.vertical, 8)
+                .padding(.top, 8)
+            TimelineLegend().padding(.horizontal, 20).padding(.bottom, 8)
             if let picked { pickedCard(picked) }
             Divider()
             header

@@ -62,12 +62,12 @@ struct AwaySheet: View {
 
     private var suggestions: [String] {
         var s: [String] = []
-        if let p = prayers.occurrences().first(where: { $0.date >= period.start.addingTimeInterval(-600) && $0.date <= period.end }) {
+        if let p = prayers.occurrences().last(where: { $0.prayer.isPrayer && $0.date >= period.start.addingTimeInterval(-3600) && $0.date <= period.end }) {
             s.append(String(localized: "صلاة \(p.prayer.localizedName)"))
         }
         let spans = projects.spans(calendar, from: period.start, to: period.end)
         for sp in spans where !sp.title.isEmpty && !s.contains(sp.title) { s.append(sp.title) }
         for x in [String(localized: "استراحة"), String(localized: "طعام")] where !s.contains(x) { s.append(x) }
-        return Array(s.prefix(4))
+        return Array(s.prefix(5))
     }
 }

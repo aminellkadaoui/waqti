@@ -710,4 +710,10 @@ T = [
 ('سُجّلت صلاة %@ في وقتها.', '%@ was recorded as prayed on time.', '%@ enregistrée à l’heure.', '%@ registrada a tiempo.'),
 ('قلت إنك ذاهب، لكن الماوس ما زال يتحرك.', 'You said you were going, but the mouse is still moving.', 'Tu as dit que tu y allais, mais la souris bouge encore.', 'Dijiste que ibas, pero el ratón sigue moviéndose.'),
 ('اترك الجهاز وصلِّ؛ عند عودتك تُسجَّل الصلاة في وقتها تلقائيًا', 'Leave the computer and pray; when you’re back it’s recorded as on time automatically', 'Quitte l’ordinateur et prie ; à ton retour c’est enregistré à l’heure', 'Deja el ordenador y reza; al volver se registra a tiempo'),
+('صلاة', 'Prayer', 'Prière', 'Oración'),
+('راحة', 'Rest', 'Repos', 'Descanso'),
+('طعام', 'Food', 'Repas', 'Comida'),
+('نشاط بعيدًا عن الجهاز', 'Away activity', 'Activité hors ordinateur', 'Actividad fuera del ordenador'),
+('تطبيقات', 'Apps', 'Apps', 'Apps'),
+('تشتت', 'Distraction', 'Distraction', 'Distracción'),
 ]

@@ -10,6 +10,8 @@ struct CalendarView: View {
     @Environment(PrayerStore.self) private var prayers
     @Environment(BlockEngine.self) private var engine
     @Environment(PlanSlipStore.self) private var planSlips
+    @Environment(PrayerLogStore.self) private var prayerLog
+    @Environment(ActivityTracker.self) private var tracker
 
     @State private var weekStart = CalendarView.sunday(of: .now)
 
@@ -184,9 +186,25 @@ struct CalendarView: View {
         let cal = Calendar.current
         return prayers.occurrences().filter { $0.date >= weekStart && $0.date < weekEnd }.map { o in
             let m = cal.component(.hour, from: o.date) * 60 + cal.component(.minute, from: o.date)
-            let dur = prayers.settings.options(for: o.prayer).durationMinutes
+            // The block covers the on-time window (the grace minutes after the adhan, 1 hour by default).
+            let dur = o.prayer.isPrayer ? prayerLog.graceMinutes : prayers.settings.options(for: o.prayer).durationMinutes
             return WeekGridView.Box(weekday: cal.component(.weekday, from: o.date), start: max(0, m - BlockEngine.prepMinutes), end: min(1440, m + dur),
-                                    color: .orange, label: o.prayer.localizedName)
+                                    color: prayerColor(o), label: o.prayer.localizedName)
+        }
+    }
+
+    /// Green = prayed on time, red = missed, orange = still upcoming / inside its window.
+    private func prayerColor(_ o: PrayerStore.Occurrence) -> Color {
+        guard o.prayer.isPrayer else { return .orange }
+        if let m = prayerLog.manual[o.id] { return m ? .green : .red }
+        let now = Date(), end = o.date.addingTimeInterval(TimeInterval(prayerLog.graceMinutes * 60))
+        guard o.date <= now else { return .orange }
+        let evs = (try? tracker.db?.events(from: o.date.addingTimeInterval(-600), to: min(now, end.addingTimeInterval(3600)))) ?? []
+        switch prayerLog.check(o, events: evs, now: now).status {
+        case .onTime: return .green
+        case .late, .stayed: return .red
+        case .deviceOff: return now > end ? .gray : .orange
+        default: return .orange
         }
     }
 
