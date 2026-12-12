@@ -475,7 +475,7 @@ struct PeriodReportView: View {
             }
             let occ = prayers.occurrences().filter { $0.date >= t && $0.date < next && $0.date <= Date() }
             let checks = occ.map { prayerLog.check($0, events: evs) }
-            let onTime = checks.filter { c in c.manual == true || (c.manual == nil && { if case .onTime = c.status { return true }; return false }()) }.count
+            let onTime = checks.filter { $0.isOnTime }.count
             let label = period == .week ? shortWeekday(cal.component(.weekday, from: t)) : f.string(from: t)
             var b = Bucket(start: t, label: label, device: ActivitySummary.total(part), focus: on,
                            focusPct: on + off > 0 ? on / (on + off) * 100 : nil)
