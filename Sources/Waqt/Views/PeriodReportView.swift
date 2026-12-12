@@ -403,7 +403,7 @@ struct PeriodReportView: View {
                 if rows.isEmpty { Text("لا شيء").foregroundStyle(.secondary) }
                 ForEach(Array(rows.prefix(8).enumerated()), id: \.offset) { _, r in
                     HStack(spacing: 6) {
-                        if let b = r.2 { AppIcon(bundleID: b, size: 14) } else if let d = r.3 { SiteIcon(domain: d, size: 14) }
+                        if let b = r.2, b == "waqt.manual" { AwayIcon(title: r.0, size: 14) } else if let b = r.2 { AppIcon(bundleID: b, size: 14) } else if let d = r.3 { SiteIcon(domain: d, size: 14) }
                         Text(r.0).lineLimit(1)
                         Spacer()
                         Text(durationText(r.1)).monospacedDigit().foregroundStyle(.secondary)

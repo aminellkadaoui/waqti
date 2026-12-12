@@ -650,7 +650,8 @@ private struct StatsRankCard: View {
     private func row(_ s: Stats.Slice, color: Color, share: Double, width: Double) -> some View {
         HStack(spacing: 8) {
             Group {
-                if isApp, s.key != Stats.otherLabel { AppIcon(bundleID: s.key, size: 16) }
+                if isApp, s.key == "waqt.manual" { AwayIcon(title: s.label, size: 16) }
+                else if isApp, s.key != Stats.otherLabel { AppIcon(bundleID: s.key, size: 16) }
                 else if !isApp { SiteIcon(domain: s.key, size: 16) }
                 else { Color.clear }
             }
