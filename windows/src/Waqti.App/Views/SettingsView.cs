@@ -50,6 +50,7 @@ public sealed class SettingsView : Screen
         var v = Ui.V(18,
             Ui.ScreenTitle(L.T("الإعدادات")),
             Ui.Section(L.T("اللغة"), Ui.FormRow(L.T("اللغة"), LanguagePicker.Create())),
+            Ui.Section(L.T("المساعد الذكي"), new AssistantSettings()),
             Ui.Section(L.T("التتبع"),
                 Ui.FormRow(L.T("تسجيل النشاط"), Ui.Switch(S.Tracker.IsTracking, on => S.Tracker.IsTracking = on)),
                 Ui.FormRow(L.T("اعتبرني بعيدًا عن الجهاز إذا مرّت"),

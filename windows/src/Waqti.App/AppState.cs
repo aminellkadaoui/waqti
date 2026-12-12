@@ -88,6 +88,7 @@ public sealed class AppState
             .Where(e => !e.AllDay).Select(e => (e.FeedId, e.Start, e.End)).ToList();
         Tracker.CameBack += p => Dispatcher.UIThread.Post(() => AwayEnded?.Invoke(p));
         Focus.ReviewRequested += s => Dispatcher.UIThread.Post(() => ReviewSession?.Invoke(s));
+        AssistantHost.Attach(this);
     }
 
     public List<ActivityEvent> Events(DateTime from, DateTime to)
@@ -105,6 +106,7 @@ public sealed class AppState
         Tick();
         _ = AutoRefreshPrayers();
         _ = Calendar.RefreshAsync().ContinueWith(_ => Dispatcher.UIThread.Post(() => Pulse?.Invoke()));
+        AssistantHost.StartBridge();
     }
 
     public void RefreshServiceState()

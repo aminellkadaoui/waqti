@@ -22,8 +22,14 @@ public static class Snapshot
         return i >= 0 && i + 1 < a.Length ? a[i + 1] : null;
     }
 
+    /// <summary>True in a snapshot run: nothing is saved (keys, settings touched by screens).</summary>
+    public static bool Running { get; private set; }
+
     public static void Run(string[] args)
     {
+        Running = true;
+        Waqti.Core.Assistant.AssistantKeys.ReadOnly = true;
+        Views.AssistantView.FakeChat = args.Contains("--fake-chat");
         // `--snapshot-all <dir> [--prefix win]`: every section in one run, saved as <prefix>-<theme>-<section>.png.
         var allDir = Arg(args, "--snapshot-all");
         var file = Arg(args, "--snapshot") ?? "";

@@ -22,6 +22,12 @@ public static class Program
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
+        // `Waqti.exe --mcp`: the MCP server for Claude Desktop / Claude Code (stdio, no window).
+        if (args.Contains("--mcp"))
+        {
+            Waqti.Core.L.Load(Waqti.Core.Settings.Load().Language);
+            return Waqti.Core.Assistant.McpServer.RunStdio(Platform.Updater.CurrentVersion);
+        }
         if (args.Contains("--blocker-daemon")) return BlockerDaemon.Run(args);
         if (args.Contains("--blocker-clean")) return BlockerDaemon.Clean(args);
         if (args.Contains("--blocker-install")) return BlockerService.InstallElevated(args);

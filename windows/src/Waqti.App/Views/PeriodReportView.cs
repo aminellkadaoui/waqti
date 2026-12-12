@@ -121,6 +121,12 @@ public sealed class PeriodReportView : Screen
 
     protected override Control Build()
     {
+        // For «هل أستخدم كل قوة التطبيق؟» (Mac: assistant.reportsViewedAt).
+        if (!Snapshot.Running && (S.Settings.ReportsViewedAt is not DateTime seen || seen.Date != DateTime.Today))
+        {
+            S.Settings.ReportsViewedAt = DateTime.Now;
+            S.Settings.Save();
+        }
         var r = Interval(_period, _anchor);
         var now = Compute(r);
         var prev = Compute(Interval(_period, Move(_period, _anchor, -1)));

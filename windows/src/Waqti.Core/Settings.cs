@@ -45,6 +45,11 @@ public sealed class Settings
     public List<CalendarFeed> CalendarFeeds { get; set; } = new();
     public List<string> HiddenCalendars { get; set; } = new();
 
+    // Assistant (Mac: assistant.provider, assistant.model.<provider>, assistant.reportsViewedAt). null = not chosen yet.
+    public string? AssistantProvider { get; set; }
+    public Dictionary<string, string> AssistantModels { get; set; } = new();
+    public DateTime? ReportsViewedAt { get; set; }
+
     private string _path = "";
 
     public static Settings Load(string? folder = null)

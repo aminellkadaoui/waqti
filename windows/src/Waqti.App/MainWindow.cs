@@ -15,7 +15,7 @@ using Waqti.Core.Prayer;
 
 namespace Waqti.App;
 
-public enum AppSection { Tasks, Activities, Sessions, Stats, Reports, Blocks, Schedule, Prayer, Settings }
+public enum AppSection { Tasks, Assistant, Activities, Sessions, Stats, Reports, Blocks, Schedule, Prayer, Settings }
 
 /// <summary>Base for every main screen: rebuilds itself with Render(), refreshes on the app's pulse.</summary>
 public abstract class Screen : UserControl
@@ -133,7 +133,7 @@ public sealed class MainWindow : Window
 
     private static string Glyph(AppSection s) => s switch
     {
-        AppSection.Tasks => "tasks", AppSection.Activities => "timeline", AppSection.Sessions => "target", AppSection.Stats => "chart",
+        AppSection.Tasks => "tasks", AppSection.Assistant => "bubble", AppSection.Activities => "timeline", AppSection.Sessions => "target", AppSection.Stats => "chart",
         AppSection.Reports => "pie", AppSection.Blocks => "hand", AppSection.Schedule => "calendar", AppSection.Prayer => "moon", _ => "gear",
     };
 
@@ -168,7 +168,7 @@ public sealed class MainWindow : Window
 
     public static string SectionTitle(AppSection s) => s switch
     {
-        AppSection.Tasks => L.T("المهام"), AppSection.Activities => L.T("النشاطات"), AppSection.Sessions => L.T("جلسات التركيز"),
+        AppSection.Tasks => L.T("المهام"), AppSection.Assistant => L.T("المساعد"), AppSection.Activities => L.T("النشاطات"), AppSection.Sessions => L.T("جلسات التركيز"),
         AppSection.Stats => L.T("الإحصائيات"), AppSection.Reports => L.T("التقارير"), AppSection.Blocks => L.T("الحظر"),
         AppSection.Schedule => L.T("التقويم"), AppSection.Prayer => L.T("الصلاة"), _ => L.T("الإعدادات"),
     };
@@ -177,6 +177,7 @@ public sealed class MainWindow : Window
     {
         _sidebar.Children.Clear();
         Row(AppSection.Tasks);
+        Row(AppSection.Assistant);
         Header(L.T("التتبع"));
         foreach (var s in new[] { AppSection.Activities, AppSection.Sessions, AppSection.Stats, AppSection.Reports }) Row(s);
         Header(L.T("التحكم"));
@@ -252,6 +253,7 @@ public sealed class MainWindow : Window
         _screen = s switch
         {
             AppSection.Tasks => new TasksView(),
+            AppSection.Assistant => new AssistantView(),
             AppSection.Activities => new ActivitiesView(),
             AppSection.Sessions => new SessionsView(),
             AppSection.Stats => new StatsView(),

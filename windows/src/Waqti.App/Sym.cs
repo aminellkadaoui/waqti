@@ -26,6 +26,9 @@ public static class Sym
     private static readonly Dictionary<string, string> Paths = new()
     {
         ["tasks"] = "M3 17L5 19L9 15 M3 7L5 9L9 5 M13 6H21 M13 12H21 M13 18H21",
+        // Assistant: a chat bubble, and the send arrow.
+        ["bubble"] = "M7.9 20A9 9 0 1 0 4 16.1L2 22Z M8 10H16 M8 14H13",
+        ["send"] = Circle(12, 12, 10) + " M12 16V8 M8 12L12 8L16 12",
         ["timeline"] = Rect(3, 4, 18, 16, 2) + " M7 9H13 M10 12.5H17 M7 16H12",
         ["target"] = Circle(12, 12, 10) + Circle(12, 12, 6) + Circle(12, 12, 2),
         ["chart"] = "M3 3V21H21 M8 17V13 M13 17V6 M18 17V10",
