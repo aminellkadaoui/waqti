@@ -1,0 +1,1723 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>وقتي · Waqti</title>
+<meta name="description" content="وقتي: تطبيق مجاني ومفتوح المصدر يجمع المهام والتقويم وتتبّع الوقت وجلسات التركيز وحظر المشتّتات ومواقيت الصلاة، وكل بياناتك تبقى على جهازك.">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024'%3E%3Crect x='100' y='100' width='824' height='824' rx='185' fill='%23111419'/%3E%3Ccircle cx='512' cy='512' r='255' fill='none' stroke='%230A84FF' stroke-width='56'/%3E%3Cpath d='M481 330H543V490H481Z' fill='%230A84FF'/%3E%3Cpolyline points='512,512 641,574' fill='none' stroke='%23F4F1EA' stroke-width='44' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:"Thmanyah Sans";src:url("fonts/thmanyahsans-Regular.otf") format("opentype");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Thmanyah Sans";src:url("fonts/thmanyahsans-Medium.otf") format("opentype");font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:"Thmanyah Sans";src:url("fonts/thmanyahsans-Bold.otf") format("opentype");font-weight:700;font-style:normal;font-display:swap}
+:root{
+  --bg:#FFFFFF; --fg:#1A1C1F; --mut:#6E6E6E; --line:#E6E6E6; --side:#F9F9F9; --muted:#F4F4F4; --sel:#ECECEC;
+  --blue:#0F6BFF; --blue2:#0A58D6; --tint:#E8F0FF;
+  /* Apple Calendar light palette: solid bar colour / soft fill / title colour */
+  --c-blue:#0F6BFF; --c-blue-bg:#E3EEFF; --c-blue-tx:#0B4FC0;
+  --c-green:#34C759; --c-green-bg:#E3F6E8; --c-green-tx:#1B7F3A;
+  --c-purple:#AF52DE; --c-purple-bg:#F4E7FB; --c-purple-tx:#8231AE;
+  --c-orange:#FF9500; --c-orange-bg:#FFF1DC; --c-orange-tx:#B25F00;
+  --c-red:#FF3B30;
+  --font:"Thmanyah Sans","IBM Plex Sans Arabic",-apple-system,"SF Arabic","Segoe UI",Tahoma,system-ui,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--fg);font:400 16px/1.7 var(--font);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+html[lang="ar"] .en, html[lang="en"] .ar{display:none!important}
+a{color:inherit;text-decoration:none}
+.num{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+svg.i{width:16px;height:16px;flex:none;display:block}
+.wrap{max-width:1080px;margin:0 auto;padding:0 32px}
+section[id]{scroll-margin-top:80px}
+
+/* ---------- top nav */
+.top{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.85);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.hc{max-width:1080px;margin:0 auto;padding:0 32px;height:64px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:24px}
+.brand{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:700;justify-self:start;white-space:nowrap}
+.brand svg{width:28px;height:28px}
+.navlinks{display:flex;gap:4px;justify-self:center}
+.navlinks a{padding:6px 12px;border-radius:999px;font-size:14px;line-height:20px;color:var(--mut)}
+.navlinks a:hover{color:var(--fg);background:var(--muted)}
+.end{justify-self:end;display:flex;align-items:center;gap:12px}
+.lsw{display:inline-flex;gap:2px;padding:2px;height:32px;border-radius:999px;background:var(--muted)}
+.lsw button{height:28px;padding:0 10px;border:0;border-radius:999px;background:transparent;font:500 13px/28px var(--font);color:var(--mut);cursor:pointer;white-space:nowrap}
+.lsw button:hover{color:var(--fg)}
+.lsw button.on{background:#fff;color:var(--fg);box-shadow:0 1px 2px rgba(20,24,27,.08);cursor:default}
+
+/* ---------- buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;border-radius:999px;font:500 15px/1 var(--font);border:1px solid transparent;cursor:pointer}
+.btn svg{width:17px;height:17px;flex:none}
+.btn-sm{height:32px;padding:0 14px;font-size:14px}
+.btn-lg{height:48px;padding:0 24px}
+.btn-pri{background:var(--blue);color:#fff}
+.btn-pri:hover{background:var(--blue2)}
+.btn-out{border-color:var(--line);background:#fff;color:var(--fg)}
+.btn-out:hover{background:var(--muted)}
+
+/* ---------- hero */
+.hero{display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:88px}
+.hero .icon{width:76px;height:76px;margin-bottom:20px}
+.eyebrow{font-size:13px;line-height:18px;font-weight:500;color:var(--mut)}
+.hero h1{margin-top:20px;font-size:58px;line-height:1.22;font-weight:700;letter-spacing:0}
+html[lang="en"] .hero h1{letter-spacing:-1px;font-size:56px}
+.hero h1 em{font-style:normal;color:var(--blue)}
+.sub{margin-top:20px;font-size:17px;line-height:28px;color:var(--mut);max-width:620px}
+.dl{margin-top:36px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.meta{margin-top:24px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.mono{font:400 11px/1.4 var(--mono);letter-spacing:.05em;color:var(--mut);direction:ltr}
+.meta p{font-size:13px;line-height:22px;color:var(--mut);max-width:640px}
+.meta p a{color:var(--blue)}
+.meta p a:hover{text-decoration:underline}
+
+/* ---------- big product frame */
+.shot{margin-top:72px}
+.frame{max-width:940px;margin:0 auto;border:1px solid var(--line);border-radius:28px;padding:20px;background:#F4F6FA;
+  background-image:radial-gradient(58% 72% at 14% 16%,rgba(15,107,255,.26),transparent 68%),radial-gradient(54% 68% at 86% 10%,rgba(120,170,255,.30),transparent 70%),radial-gradient(58% 66% at 80% 90%,rgba(140,200,255,.30),transparent 70%),radial-gradient(62% 70% at 18% 92%,rgba(15,107,255,.15),transparent 70%)}
+
+/* ---------- macOS light window (shared by every mock) */
+.win{background:#fff;border:1px solid #DCDCDF;border-radius:12px;overflow:hidden;box-shadow:0 1px 2px rgba(20,24,27,.04),0 18px 44px rgba(17,17,16,.08);font-size:12.5px;line-height:1.45;color:var(--fg);user-select:none;min-width:0}
+.frame .win{box-shadow:0 24px 56px rgba(17,17,16,.12)}
+.bar{height:34px;background:linear-gradient(#FBFBFC,#F3F3F5);border-bottom:1px solid #E2E2E5;display:flex;align-items:center;gap:8px;padding:0 12px}
+.lights{display:flex;gap:7px;flex:none}
+.lights i{width:11px;height:11px;border-radius:50%;display:block;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.12)}
+.lights i:nth-child(1){background:#FF5F57}.lights i:nth-child(2){background:#FEBC2E}.lights i:nth-child(3){background:#28C840}
+.bar .ttl{flex:1;text-align:center;font-weight:500;font-size:12px;color:#4A4D52;margin-inline-end:45px}
+.body{padding:12px;min-height:180px}
+.row{display:flex;align-items:center;gap:8px}
+.sp{flex:1}
+.mut{color:var(--mut)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.seg{display:inline-flex;gap:2px;padding:2px;border-radius:7px;background:#EEEEF0}
+.seg b{font-weight:500;height:22px;line-height:22px;padding:0 10px;border-radius:5px;color:#3A3D42;font-size:11.5px;white-space:nowrap}
+.seg b.on{background:#fff;color:var(--fg);box-shadow:0 1px 2px rgba(20,24,27,.12)}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;height:20px;padding:0 8px;font-size:11px;font-weight:500;white-space:nowrap}
+
+/* hero calendar app */
+.app{display:grid;grid-template-columns:184px minmax(0,1fr)}
+.sb{background:#F6F6F8;border-inline-end:1px solid #E6E6E9;padding:12px 10px;display:flex;flex-direction:column;gap:2px}
+.sb .it{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:7px;font-size:12.5px;color:#2E3135}
+.sb .it svg{width:15px;height:15px;color:var(--blue)}
+.sb .it.on{background:#E3E3E7}
+.sb h6{font:500 10.5px/1 var(--font);color:#8A8D93;margin:16px 8px 6px}
+.sb .cl{display:flex;align-items:center;gap:8px;height:24px;padding:0 8px;font-size:12px;color:#2E3135}
+.sb .cl i{width:12px;height:12px;border-radius:3px;display:block;flex:none}
+.calm{padding:14px 16px 16px;min-width:0}
+.calh{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.calh>b{font-size:20px;font-weight:700;line-height:1}
+.calh .today{height:24px;padding:0 10px;border:1px solid #DCDCDF;border-radius:6px;font-size:11.5px;line-height:22px}
+.week{display:grid;grid-template-columns:40px repeat(5,minmax(0,1fr))}
+.week .hd{font-size:11px;color:var(--mut);padding:0 6px 8px;display:flex;align-items:center;gap:5px;border-bottom:1px solid #E6E6E9;white-space:nowrap}
+.week .hd .num{font-size:15px;color:var(--fg);font-weight:500}
+.week .hd.now .num{background:var(--c-red);color:#fff;width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:13px}
+.week .hd.now{color:var(--c-red)}
+.hrs{position:relative;height:320px}
+.hrs span{position:absolute;inset-inline-end:6px;font-size:9.5px;color:#9A9DA3;transform:translateY(-50%)}
+.dcol{position:relative;height:320px;border-inline-start:1px solid #EEEEF0;background:repeating-linear-gradient(to bottom,#EEEEF0 0 1px,transparent 1px 40px)}
+.dcol.w{background-color:#FCFCFD}
+.ev{position:absolute;inset-inline:2px 3px;border-radius:5px;padding:3px 6px;font-size:11px;line-height:1.3;overflow:hidden;border-inline-start:3px solid}
+.ev b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev small{display:block;font-size:10px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev.blue{background:var(--c-blue-bg);border-color:var(--c-blue);color:var(--c-blue-tx)}
+.ev.green{background:var(--c-green-bg);border-color:var(--c-green);color:var(--c-green-tx)}
+.ev.purple{background:var(--c-purple-bg);border-color:var(--c-purple);color:var(--c-purple-tx)}
+.ev.pray{background:var(--c-orange-bg);border-color:var(--c-orange);color:var(--c-orange-tx)}
+.ev.prep{background:repeating-linear-gradient(135deg,rgba(255,149,0,.16) 0 4px,rgba(255,149,0,.05) 4px 8px);border-color:rgba(255,149,0,.45);padding:0}
+.nowline{position:absolute;inset-inline:0;height:1.5px;background:var(--c-red);z-index:2}
+.nowline::before{content:"";position:absolute;inset-inline-start:-4px;top:-3px;width:7.5px;height:7.5px;border-radius:50%;background:var(--c-red)}
+
+/* ---------- sections */
+.sec{padding-top:112px}
+.sh{display:flex;flex-direction:column;align-items:center;gap:14px;margin:0 auto 44px;text-align:center;max-width:720px}
+.sh h2{font-size:34px;line-height:1.35;font-weight:700}
+.sh p{font-size:16px;line-height:28px;color:var(--mut)}
+.kicker{font-size:13px;font-weight:500;color:var(--blue);background:var(--tint);border-radius:999px;height:26px;line-height:26px;padding:0 12px}
+
+/* feature cards */
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.card{border:1px solid var(--line);border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:14px;min-width:0;background:#fff}
+.card .t{display:flex;align-items:center;gap:12px}
+.ic{width:36px;height:36px;border-radius:50%;background:var(--muted);display:flex;align-items:center;justify-content:center;flex:none;color:var(--fg)}
+.ic svg{width:17px;height:17px}
+h3{font-size:17px;line-height:1.45;font-weight:500}
+.card>p{color:var(--mut);font-size:14.5px;line-height:26px}
+.card .win{margin:4px 0}
+.card ul{list-style:none;color:var(--mut);font-size:13.5px;line-height:24px;display:grid;gap:4px;border-top:1px solid var(--line);padding-top:12px}
+.card ul li{padding-inline-start:16px;position:relative}
+.card ul li::before{content:"";position:absolute;inset-inline-start:2px;top:.75em;width:5px;height:5px;border-radius:50%;background:var(--blue)}
+
+/* tasks mock */
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.col{background:var(--muted);border-radius:10px;padding:7px;display:grid;gap:6px;align-content:start}
+.col .h{font-size:11px;display:flex;align-items:center;gap:6px;font-weight:500;color:#3A3D42}
+.tcard{min-width:0;overflow-wrap:anywhere;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 8px;display:grid;gap:3px;box-shadow:0 1px 1px rgba(20,24,27,.03)}
+.tcard .s{font-size:10.5px;color:var(--mut);display:flex;gap:6px;align-items:center}
+.prog{height:3px;background:#E6E8EC;border-radius:2px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--blue)}
+
+/* small calendar mock */
+.cal{display:grid;grid-template-columns:34px repeat(3,minmax(0,1fr))}
+.cal .hd{font-size:11px;color:var(--mut);text-align:center;padding:2px 0 6px;border-bottom:1px solid #E6E6E9}
+.cal .hd .num{color:var(--fg);font-weight:500}
+.cal .hd.today{color:var(--c-red)}
+.cal .hd.today .num{background:var(--c-red);color:#fff;border-radius:999px;padding:0 6px}
+.cal .hours{position:relative;height:150px}
+.cal .hours span{position:absolute;inset-inline:0;text-align:center;font-size:9.5px;color:#9A9DA3;transform:translateY(-50%)}
+.cal .day{position:relative;border-inline-start:1px solid #EEEEF0;height:150px;background:repeating-linear-gradient(to bottom,#EEEEF0 0 1px,transparent 1px 30px)}
+.cal .ev{font-size:10.5px}
+
+/* activities */
+.band{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:8px 0 10px;gap:2px}
+.band i{display:block;height:100%}
+.list{display:grid;gap:3px}
+.lit{display:flex;align-items:center;gap:8px;padding:4px 2px;border-bottom:1px solid #F0F0F2}
+.lit:last-child{border-bottom:0}
+.fav{width:18px;height:18px;border-radius:5px;display:grid;place-items:center;font-size:10px;font-weight:700;color:#fff;flex:none;direction:ltr}
+.lit .bar2{height:5px;border-radius:3px;background:var(--blue)}
+.lit .tm{width:52px;text-align:end;color:#4A4D52;font-size:11.5px}
+.lit .nm{width:132px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lit .nm small{color:var(--mut)}
+
+/* focus */
+.timer{font-size:32px;font-weight:500;letter-spacing:.5px;line-height:1.15}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{background:#fff;border:1px solid var(--line);border-radius:999px;height:22px;line-height:20px;padding:0 9px;font-size:11px;display:inline-flex;gap:5px;align-items:center}
+.chip.no{text-decoration:line-through;color:var(--mut);background:var(--muted)}
+.review{background:var(--side);border:1px solid #EEEEF0;border-radius:10px;padding:9px 10px;display:grid;gap:6px}
+.stars{color:var(--c-orange);letter-spacing:2px;font-size:13px}
+.meter{height:6px;border-radius:3px;background:#E6E8EC;overflow:hidden;display:flex;gap:2px}
+.meter i{display:block;height:100%}
+
+/* blocking */
+.blk{background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 10px;display:grid;gap:5px}
+.blk+.blk{margin-top:8px}
+.tog{width:28px;height:16px;border-radius:999px;background:var(--blue);position:relative;flex:none}
+.tog::after{content:"";position:absolute;top:2px;inset-inline-end:2px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.tog.off{background:#D9DADD}
+.tog.off::after{inset-inline-end:auto;inset-inline-start:2px}
+.locks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:8px}
+.locks>span{background:var(--muted);border:1px solid transparent;border-radius:999px;padding:2px 6px;font-size:10.5px;text-align:center;color:#3A3D42;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.locks>span.on{border-color:var(--blue);color:var(--blue);background:var(--tint);font-weight:500}
+
+/* prayer */
+.pr{display:grid;gap:2px;margin-top:8px}
+.pr .p{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:8px}
+.pr .p.next{background:var(--tint);color:var(--blue2)}
+.pr .p .tm{font-size:12.5px}
+.chk{width:15px;height:15px;border-radius:50%;display:grid;place-items:center;font-size:9px;flex:none;color:#fff}
+.chk.ok{background:var(--c-green)}
+.chk.late{background:var(--c-orange)}
+.chk.wait{border:1.5px solid #C9CBD0}
+.count{display:flex;align-items:baseline;gap:8px}
+.count b{font-size:22px;font-weight:700}
+
+/* privacy: columns with round chips and thin separators */
+.cols{border-top:1px solid var(--line);padding-top:44px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.colf{display:flex;flex-direction:column;gap:12px;padding:0 28px;border-inline-start:1px solid var(--line)}
+.colf:first-child{padding-inline-start:0;border-inline-start:0}
+.colf:last-child{padding-inline-end:0}
+.colf p{font-size:14px;line-height:26px;color:var(--mut)}
+.flow{margin-top:44px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;font-size:14px}
+.node{height:36px;line-height:34px;border:1px solid var(--line);border-radius:999px;padding:0 16px;background:#fff}
+.node.me{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:500}
+.arrow{color:#B5B7BC}
+html[lang="ar"] .arrow{transform:scaleX(-1);display:inline-block}
+
+/* install */
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.two>*{min-width:0}
+.step{border:1px solid var(--line);border-radius:24px;padding:24px}
+.step .t{display:flex;align-items:center;gap:12px}
+.step ol{margin-top:14px;padding-inline-start:20px;color:var(--mut);display:grid;gap:8px;font-size:14.5px;line-height:26px}
+.step ol b{color:var(--fg);font-weight:500}
+kbd,code{font:500 .84em/1.5 var(--mono);background:var(--muted);border-radius:6px;padding:1px 6px;direction:ltr;unicode-bidi:isolate;color:var(--fg)}
+.note{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;line-height:22px;color:var(--mut)}
+
+/* contribute */
+.box{border:1px solid var(--line);border-radius:28px;background:linear-gradient(#F7F8FA 0%,#fff 62%);padding:56px 48px}
+.box .sh{margin-bottom:32px}
+.term{background:var(--side);border:1px solid var(--line);border-radius:16px;padding:16px 18px;font:400 13px/1.8 var(--mono);color:#2E3135;direction:ltr;text-align:left;overflow-x:auto;white-space:pre}
+.term .c{color:#9A9DA3}
+.term .g{color:var(--blue)}
+.steps3{padding-inline-start:20px;color:var(--mut);display:grid;gap:8px;font-size:14.5px;line-height:26px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+
+/* feedback closing */
+.closing{border:1px solid var(--line);border-radius:28px;background:linear-gradient(#F7F8FA 0%,#fff 62%);padding:88px 48px;display:flex;flex-direction:column;align-items:center;gap:22px;text-align:center}
+.closing h2{font-size:36px;line-height:1.3;font-weight:700}
+.closing p{max-width:560px;font-size:15px;line-height:26px;color:var(--mut)}
+.closing .links{justify-content:center;margin-top:6px}
+
+/* footer */
+footer{margin-top:112px;border-top:1px solid var(--line)}
+.fc{max-width:1080px;margin:0 auto;padding:40px 32px 48px;display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap}
+.fc .brand{font-size:15px}.fc .brand svg{width:24px;height:24px}
+.fl{display:flex;flex-wrap:wrap;gap:10px 28px;font-size:14px;color:var(--mut)}
+.fl a:hover{color:var(--fg)}
+.fl .lic a{color:var(--fg)}
+
+/* ---------- responsive */
+@media (max-width:960px){
+  .navlinks{display:none}
+  .hc{grid-template-columns:1fr auto}
+  .grid,.two{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:760px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .sb{display:none}
+  .week{grid-template-columns:34px repeat(3,minmax(0,1fr))}
+  .week .x{display:none}
+  .cols{grid-template-columns:minmax(0,1fr);padding-top:8px}
+  .colf,.colf:first-child,.colf:last-child{padding:28px 0;border-inline-start:0;border-bottom:1px solid var(--line)}
+  .colf:last-child{border-bottom:0;padding-bottom:0}
+}
+@media (max-width:640px){
+  .wrap{padding:0 20px}
+  .hc{padding:0 20px;gap:12px}
+  .end{gap:8px}
+  .lsw{padding:0;background:transparent}
+  .lsw button.on{display:none}
+  .lsw button{height:32px;line-height:30px;border:1px solid var(--line);color:var(--fg)}
+  .hero{padding-top:56px}
+  .hero .icon{width:64px;height:64px}
+  .hero h1,html[lang="en"] .hero h1{font-size:31px;line-height:1.38;letter-spacing:0}
+  .hero h1 br{display:none}
+  .sub{font-size:16px;line-height:27px}
+  .dl{flex-direction:column;align-items:stretch;width:100%}
+  .shot{margin-top:52px}
+  .frame{padding:8px;border-radius:20px}
+  .calm{padding:12px 10px}
+  .calh>b{font-size:16px}
+  .calh .seg{display:none}
+  .sec{padding-top:80px}
+  .sh h2{font-size:26px}
+  .sh p{font-size:15px}
+  .card,.step{padding:18px;border-radius:20px}
+  .win{font-size:11.5px}
+  .body{padding:9px}
+  .lit .nm{width:96px}
+  .lit .tm{width:44px}
+  .box{padding:32px 18px;border-radius:24px}
+  .term{font-size:12px}
+  .closing{padding:56px 20px;border-radius:24px}
+  .closing h2{font-size:26px}
+  .closing .links .btn{width:100%}
+  footer{margin-top:80px}
+  .fc{padding:32px 20px 40px;flex-direction:column;align-items:flex-start}
+}
+@media (max-width:400px){
+  .brand span{font-size:16px}
+  .end .btn-sm{padding:0 12px}
+}
+
+/* Brand style: Arabic Thmanyah text always with Swash ("الطريقة الجديدة"); gradient headline with anti-clip padding */
+h1 .ar, h2 .ar, h3 .ar, .getit h2{font-feature-settings:"swsh" 1,"liga" 1}
+.hero h1 .ar, .hero h1 .en{background:linear-gradient(180deg,#2A2D33,#141619);-webkit-background-clip:text;background-clip:text;color:transparent;padding:.3em .15em .4em;margin:-.3em -.15em -.4em}
+.hero h1 em{display:inline-block;background:linear-gradient(270deg,#0271E8,#50AFFF);-webkit-background-clip:text;background-clip:text;color:transparent;padding:.3em .15em .4em;margin:-.3em -.15em -.4em}
+html:not([lang="en"]) .hero h1 .ar{display:inline-block}
+
+.hero h1 .big{font-size:1.55em;line-height:1.1;display:inline-block}
+.getit{text-align:center}
+.getit h2{font-size:40px;font-weight:700;margin-bottom:10px}
+.getit .sub{margin-bottom:26px}
+.getit .dl{justify-content:center}
+.getit .meta{margin-top:22px}
+@media (max-width:640px){.getit h2{font-size:28px}}
+
+/* headline icon (the app logo inside the title) */
+.hero h1 .hicon{display:inline-block;width:.78em;height:.78em;vertical-align:-.08em;margin:0 .06em;border-radius:22%;
+  filter:drop-shadow(0 10px 18px rgba(15,107,255,.22)) drop-shadow(0 2px 4px rgba(0,0,0,.18));transform:rotate(-6deg)}
+/* top bar: floating glass capsule */
+.top{background:transparent;border-bottom:0;padding-top:14px;-webkit-backdrop-filter:none;backdrop-filter:none}
+.top .hc{max-width:1000px;height:60px;padding:0 10px 0 18px;border-radius:999px;background:rgba(255,255,255,.78);
+  -webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);
+  border:1px solid rgba(0,0,0,.06);box-shadow:0 8px 30px rgba(20,30,60,.08),0 1px 2px rgba(0,0,0,.04)}
+html[lang="ar"] .top .hc{padding:0 18px 0 10px}
+.brand{gap:9px}
+.brand svg{width:34px;height:34px;filter:drop-shadow(0 2px 5px rgba(0,0,0,.18))}
+.brand .ar{font-family:"Thmanyah Sans",sans-serif;font-weight:700;font-size:23px;font-feature-settings:"swsh" 1,"liga" 1;line-height:1}
+@media (max-width:640px){.top{padding:10px 10px 0}.top .hc{height:54px}.brand .ar{font-size:20px}}
+
+/* spacing pass after the big headline + floating bar (8px rhythm) */
+.hero{padding-top:112px}
+.hero h1{margin-top:0;line-height:1.15}
+.hero h1 .big{line-height:1.05;margin-bottom:8px}
+.hero h1 .hicon{width:.86em;height:.86em;vertical-align:-.1em;margin:0 .1em}
+.hero .sub{margin-top:32px;font-size:19px;line-height:30px}
+.hero .dl{margin-top:40px}
+.shot{margin-top:96px}
+.sec{padding-top:120px}
+@media (max-width:640px){.hero{padding-top:72px}.hero .sub{margin-top:24px;font-size:17px}.hero .dl{margin-top:28px}.shot{margin-top:56px}.sec{padding-top:80px}}
+
+/* headline icon v2: whole squircle (no CSS rounding that cut the corners), no glow, tight to the words */
+.hero h1 .hicon{border-radius:0;transform:rotate(-6deg);width:.8em;height:.8em;vertical-align:-.06em;margin:0 .05em;
+  filter:drop-shadow(0 6px 10px rgba(0,0,0,.16)) drop-shadow(0 1px 2px rgba(0,0,0,.14));overflow:visible}
+.hero h1 .big{margin-bottom:0;line-height:1}
+.hero h1 em{margin-top:-.42em}
+/* CTA motion from Fast Workflow Pro: spring scale on hover, press, light sweep, arrow nudge. No outer glow. */
+.btn{position:relative;overflow:hidden;transition:transform .35s cubic-bezier(.34,1.56,.64,1),background .25s ease,border-color .25s ease}
+.btn > *{position:relative;z-index:1}
+.btn-pri{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(0,0,0,.12)}
+.btn-pri:hover{transform:scale(1.05)}
+.btn-out:hover{transform:translateY(-2px)}
+.btn:active{transform:scale(.97);transition-duration:.12s}
+.btn-pri::after{content:"";position:absolute;top:0;left:150%;width:60%;height:100%;pointer-events:none;transform:skewX(20deg);
+  background:linear-gradient(240deg,transparent,rgba(255,255,255,.5),transparent);transition:left .65s ease}
+.btn-pri:hover::after{left:-100%}
+@media (prefers-reduced-motion:reduce){.btn,.btn-pri::after{transition:none}}
+
+.hero h1 .hicon{width:.84em;height:.84em;vertical-align:-.2em;margin:0 .1em}
+.hero h1 em{margin-top:-.3em}
+
+/* measured: «م» ends with extra side bearing, so the icon sits closer on that side to look even */
+html[lang="ar"] .hero h1 .hicon{margin-right:0;margin-left:.19em}
+
+/* download buttons: Mac = Apple graphite, Windows = Windows blue; same FWP motion */
+.btn-mac{background:#1D1D1F;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.3)}
+.btn-mac:hover{background:#000;transform:scale(1.05)}
+.btn-win{background:#0067C0;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(0,0,0,.14)}
+.btn-win:hover{background:#005BA9;transform:scale(1.05)}
+.btn-mac::after,.btn-win::after{content:"";position:absolute;top:0;left:150%;width:60%;height:100%;pointer-events:none;transform:skewX(20deg);
+  background:linear-gradient(240deg,transparent,rgba(255,255,255,.5),transparent);transition:left .65s ease}
+.btn-mac:hover::after,.btn-win:hover::after{left:-100%}
+.hero .dl .btn{min-width:200px}
+
+/* download buttons = the same button system as the blue «تنزيل» (bevel + FWP motion); Windows blue, Mac graphite */
+.btn-win{background:var(--blue);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(0,0,0,.12)}
+.btn-win:hover{background:var(--blue2)}
+.btn-mac{background:#2C2C2E;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(0,0,0,.12)}
+.btn-mac:hover{background:#1D1D1F}
+/* press: the icon scales down */
+.btn svg{transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
+
+.hero{padding-top:56px}
+@media (max-width:640px){.hero{padding-top:40px}}
+
+.hero{padding-top:72px}
+.btn-mac,.btn-win{border:0}
+@font-face{font-family:"Satoshi";src:url("fonts/Satoshi-Regular.otf") format("opentype");font-weight:400;font-display:swap}
+@font-face{font-family:"Satoshi";src:url("fonts/Satoshi-Medium.otf") format("opentype");font-weight:500;font-display:swap}
+@font-face{font-family:"Satoshi";src:url("fonts/Satoshi-Bold.otf") format("opentype");font-weight:700;font-display:swap}
+@font-face{font-family:"Instrument Serif";src:url("fonts/instrumentserif-italic.ttf") format("truetype");font-style:italic;font-weight:400;font-display:swap}
+
+/* English page: his English identity = Satoshi + Instrument Serif Italic */
+html[lang="en"] body{font-family:"Satoshi",-apple-system,"Segoe UI",sans-serif}
+html[lang="en"] .hero h1{font-family:"Satoshi",sans-serif;font-weight:700;letter-spacing:-.035em}
+html[lang="en"] .hero h1 .big{font-size:1.5em;letter-spacing:-.045em}
+html[lang="en"] .hero h1 em{font-weight:700;margin-top:-.12em}
+html[lang="en"] .hero h1 .serif{font-family:"Instrument Serif",serif;font-style:italic;font-weight:400;letter-spacing:-.01em;font-size:1.12em;padding-inline-end:.08em}
+html[lang="en"] .hero h1 .hicon{margin:0 .14em}
+html[lang="en"] h2, html[lang="en"] h3{font-family:"Satoshi",sans-serif;letter-spacing:-.02em}
+/* tighter headline → description gap; headline never breaks around the icon */
+.hero .sub{margin-top:18px}
+.hero h1 .big{white-space:nowrap}
+/* nav icon: full squircle, shadow not clipped */
+.brand svg{overflow:visible;border-radius:0}
+
+html[lang="en"] .hero h1 .hicon{margin-left:.2em;margin-right:.08em}
+html[lang="en"] .btn, html[lang="en"] .navlinks a{font-family:"Satoshi",sans-serif;font-weight:500}
+html[lang="en"] .btn-lg{font-weight:700;letter-spacing:-.01em}
+html[lang="en"] .hero h1 .hicon{margin-left:.27em;margin-right:.01em}
+
+
+/* glass edge like macOS 26 Dock icons: a specular rim, bright top-left, soft bottom-right */
+.btn-mac::before,.btn-win::before,.btn-pri::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.2px;pointer-events:none;z-index:2;
+  background:linear-gradient(155deg,rgba(255,255,255,.7),rgba(255,255,255,.12) 30%,rgba(255,255,255,0) 55%,rgba(255,255,255,.1) 80%,rgba(255,255,255,.4));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+/* hover: the logo inside the button moves a little (spring) */
+.btn-mac:hover svg,.btn-win:hover svg,.btn-pri:hover svg{transform:translateY(-1px) rotate(-10deg) scale(1.12)}
+/* headline icon: small float on hover */
+.hero h1 .hicon{transition:transform .5s cubic-bezier(.34,1.56,.64,1)}
+.hero h1 .hicon:hover{transform:rotate(0deg) translateY(-4px) scale(1.06)}
+
+/* black headline = his design-kit ink gradient (dark at the start of the line → grey) */
+.hero h1 .ar{background-image:linear-gradient(270deg,#141619 0%,#2A2D33 45%,#8A9099 100%)}
+.hero h1 .en{background-image:linear-gradient(90deg,#141619 0%,#2A2D33 45%,#8A9099 100%)}
+/* press (Fast Workflow Pro): the whole button scales down with the spring; hover keeps scale 1.05 + sweep + icon rotate */
+.btn.btn-pri:active,.btn.btn-mac:active,.btn.btn-win:active,.btn.btn-out:active,.btn:active{transform:scale(.97);transition-duration:.12s}
+
+/* top bar v3: clean 3-column capsule (brand | links | actions), everything on one centre axis */
+.top .hc,html[lang="ar"] .top .hc,html[lang="en"] .top .hc{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:16px;height:60px;padding:0 12px}
+.top .brand{display:flex;align-items:center;gap:8px;height:36px;justify-self:start;overflow:visible;line-height:1}
+.top .brand svg{width:32px;height:32px;flex:none;overflow:visible;border-radius:0;filter:drop-shadow(0 1px 2px rgba(0,0,0,.18))}
+.top .brand>span{display:flex;align-items:center;overflow:visible}
+.top .brand .ar{display:block;font-size:23px;line-height:1.4;padding:0 2px 0 10px;margin:0 0 0 -8px;overflow:visible;transform:translateY(-2.5px)}
+.top .brand .en{display:block;font-size:19px;line-height:1.4;font-weight:700;letter-spacing:-.01em}
+.top .navlinks{justify-self:center}
+.top .end{justify-self:end;display:flex;align-items:center;gap:8px}
+.top .lsw{height:36px;padding:2px;border-radius:999px}
+.top .lsw button{height:32px;line-height:32px;border-radius:999px}
+.top .end .btn-sm{height:36px;padding:0 16px;border-radius:999px;font-size:14px;line-height:1}
+@media (max-width:960px){.top .hc,html[lang="ar"] .top .hc,html[lang="en"] .top .hc{grid-template-columns:minmax(0,1fr) auto}}
+@media (max-width:640px){
+  .top .hc,html[lang="ar"] .top .hc,html[lang="en"] .top .hc{height:56px;gap:8px}
+  .top .lsw{padding:0;height:36px;background:transparent}
+  .top .lsw button{height:36px;line-height:34px;padding:0 14px;border:1px solid var(--line)}
+  .top .brand .ar{font-size:21px}
+}
+@media (max-width:400px){.top .end .btn-sm{padding:0 14px}.top .lsw button{padding:0 12px}}
+
+/* notifications section */
+.ntf-stage{border:1px solid var(--line);border-radius:28px;padding:32px;background:#F4F6FA;
+  background-image:radial-gradient(58% 72% at 14% 16%,rgba(15,107,255,.16),transparent 68%),radial-gradient(54% 68% at 86% 10%,rgba(120,170,255,.22),transparent 70%),radial-gradient(62% 70% at 50% 100%,rgba(140,200,255,.22),transparent 70%);
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+.ntf-col{display:flex;flex-direction:column;gap:22px;min-width:0}
+.ntf-item{display:flex;flex-direction:column;gap:10px;min-width:0}
+.ntf{display:flex;gap:11px;align-items:flex-start;background:rgba(255,255,255,.86);-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5);
+  border:1px solid rgba(0,0,0,.06);border-radius:16px;padding:12px 14px;box-shadow:0 1px 2px rgba(0,0,0,.05),0 10px 28px rgba(20,30,60,.08);font-size:13px;line-height:1.5;min-width:0}
+.ntf>svg{width:36px;height:36px;flex:none;overflow:visible;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.18))}
+.ntf .nb{flex:1;min-width:0}
+.ntf .nh{display:flex;align-items:baseline;gap:8px}
+.ntf .nh b{flex:1;min-width:0;font-weight:700;font-size:13.5px;line-height:1.45}
+.ntf .nh time{font-size:11.5px;color:#8A8D93;white-space:nowrap}
+.ntf p{color:#55585E;margin-top:2px}
+.ntf .na{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.ntf .na>span{height:30px;line-height:30px;padding:0 14px;border-radius:8px;font-size:12.5px;font-weight:500;background:rgba(0,0,0,.06);color:var(--fg);white-space:nowrap}
+.ntf .na>span.pri{background:var(--blue);color:#fff}
+.ntf-x{position:relative}
+.ntf-x .close{position:absolute;top:-7px;inset-inline-start:-7px;width:20px;height:20px;border-radius:50%;background:#fff;border:1px solid rgba(0,0,0,.1);box-shadow:0 1px 3px rgba(0,0,0,.12);display:grid;place-items:center;font-size:10px;color:#55585E;line-height:1}
+.ntf-cap{font-size:13px;line-height:22px;color:var(--mut);padding:0 6px}
+.ntf-pillrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:0 6px}
+.ntf-pill{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 14px 0 8px;border-radius:999px;background:rgba(255,255,255,.9);border:1px solid rgba(0,0,0,.06);box-shadow:0 4px 14px rgba(20,30,60,.08);font-size:12.5px;font-weight:500;white-space:nowrap}
+.ntf-pill svg{width:20px;height:20px;overflow:visible}
+.ntf-pill i{width:7px;height:7px;border-radius:50%;background:var(--c-orange)}
+.ntf-pill .m{color:var(--mut);font-weight:400}
+.ntf-arrow{color:#9A9DA3;font-size:12px}
+@media (max-width:760px){.ntf-stage{grid-template-columns:minmax(0,1fr);padding:20px;gap:22px;border-radius:24px}}
+@media (max-width:640px){.ntf-stage{padding:14px}.ntf{padding:11px 12px}.ntf>svg{width:32px;height:32px}}
+
+.ntf .late,.ntf-pill .late{color:#E5262F;font-weight:700}
+.ntf .na .go{background:#34C759;color:#fff;border-color:transparent}
+.ntf-pill .px{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,.07);font-size:9px;color:#6E6E6E;margin-inline-start:6px}
+</style>
+</head>
+<body>
+
+<!-- Icons + app icon, from Resources/Brand/icon.svg (ids prefixed to stay unique on the page) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="wq-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#171B22"/><stop offset="1" stop-color="#080A0E"/></linearGradient>
+    <linearGradient id="wq-blue" x1="0.2" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#9CD3FF"/><stop offset="1" stop-color="#0A84FF"/></linearGradient>
+    <linearGradient id="wq-rim" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity="0.75"/><stop offset="0.22" stop-color="#ffffff" stop-opacity="0.18"/><stop offset="0.55" stop-color="#ffffff" stop-opacity="0"/><stop offset="0.85" stop-color="#ffffff" stop-opacity="0.08"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.35"/></linearGradient>
+    <symbol id="appicon" viewBox="0 0 1024 1024">
+      <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#wq-bg)"/>
+      <rect x="104" y="104" width="816" height="816" rx="181" fill="none" stroke="url(#wq-rim)" stroke-width="8"/>
+      <g transform="translate(512 512) scale(0.86) translate(-512 -512)">
+        <circle cx="512" cy="512" r="296" fill="none" stroke="url(#wq-blue)" stroke-width="64"/>
+        <path d="M476 300 H548 V488 H476 Z M452 326 H572 A20 20 0 0 1 572 366 H452 A20 20 0 0 1 452 326 Z M470 304 L512 222 L554 304 Z" fill="url(#wq-blue)"/>
+        <polyline points="512,512 662,584" fill="none" stroke="#F4F1EA" stroke-width="50" stroke-linecap="round"/>
+        <circle cx="512" cy="512" r="46" fill="#F4F1EA"/>
+      </g>
+    </symbol>
+    <symbol id="i-tasks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 2 2 3-3M4 13l2 2 3-3M13 7h7M13 14h7M13 19h7M5 19h.01"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-focus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="i-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/><path d="M17 3.5v3M15.5 5h3"/></symbol>
+    <symbol id="i-apple" viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.6c0-2.5 2-3.6 2.1-3.7-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9s-2-.9-3.3-.9C6.1 7 4.5 8 3.6 9.5c-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6s1.8-.8 3.3-.8 2 .8 3.3.8 2.2-1.3 3-2.5c1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.3zM13.9 5.3c.7-.8 1.1-2 1-3.1-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.9-1.4z"/></symbol>
+    <symbol id="i-win" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.1 10.4 4v7.2H3V5.1zm8.3-1.2L21 2.5v8.7h-9.7V3.9zM3 12.6h7.4v7.3L3 18.8v-6.2zm8.3 0H21v8.8l-9.7-1.4v-7.4z"/></symbol>
+    <symbol id="i-gh" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1.5a10.5 10.5 0 0 0-3.3 20.5c.5.1.7-.2.7-.5v-1.9c-2.9.6-3.5-1.3-3.5-1.3-.5-1.2-1.2-1.5-1.2-1.5-1-.6 0-.6 0-.6 1 .1 1.6 1.1 1.6 1.1.9 1.6 2.5 1.1 3.1.9.1-.7.4-1.1.7-1.4-2.3-.3-4.8-1.2-4.8-5.2 0-1.1.4-2.1 1.1-2.8-.1-.3-.5-1.3.1-2.8 0 0 .9-.3 2.9 1.1a10 10 0 0 1 5.2 0c2-1.4 2.9-1.1 2.9-1.1.6 1.5.2 2.5.1 2.8.7.7 1.1 1.7 1.1 2.8 0 4-2.5 4.9-4.8 5.2.4.3.7 1 .7 2v2.9c0 .3.2.6.7.5A10.5 10.5 0 0 0 12 1.5z"/></symbol>
+    <symbol id="i-mon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+    <symbol id="i-issue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></symbol>
+  </defs>
+</svg>
+
+<header class="top">
+  <div class="hc">
+    <a class="brand" href="#top" aria-label="Waqti">
+      <svg viewBox="100 100 824 824" aria-hidden="true"><use href="#appicon" width="1024" height="1024"/></svg>
+      <span><span class="ar">وقتي</span><span class="en">Waqti</span></span>
+    </a>
+    <nav class="navlinks">
+      <a href="#features"><span class="ar">المزايا</span><span class="en">Features</span></a>
+      <a href="#privacy"><span class="ar">الخصوصية</span><span class="en">Privacy</span></a>
+      <a href="#install"><span class="ar">التثبيت</span><span class="en">Install</span></a>
+      <a href="#contribute"><span class="ar">ساهم</span><span class="en">Contribute</span></a>
+      <a href="#feedback"><span class="ar">رأيك</span><span class="en">Feedback</span></a>
+    </nav>
+    <div class="end">
+      <div class="lsw" role="group" aria-label="Language / اللغة"><button type="button" data-lang="ar" lang="ar">العربية</button><button type="button" data-lang="en" lang="en">English</button></div>
+      <a class="btn btn-sm btn-pri" href="https://github.com/aminellkadaoui/waqti/releases/latest"><span class="ar">تنزيل</span><span class="en">Download</span></a>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap">
+    <section class="hero">
+      <h1>
+        <span class="ar"><span class="big">نظّــم<svg class="hicon" viewBox="96 96 832 832" aria-hidden="true"><use href="#appicon"/></svg>وقتــك</span><br><em>بناءً على مواعيد الصلاة</em></span>
+        <span class="en"><span class="big">Plan your<svg class="hicon" viewBox="96 96 832 832" aria-hidden="true"><use href="#appicon"/></svg>day</span><br><em>around <i class="serif">prayer times</i></em></span>
+      </h1>
+      <p class="sub">
+        <span class="ar">تطبيق يساعدك على تتبّع وقتك وتنظيمه، ويعينك على التركيز.</span>
+        <span class="en">An app that tracks your time, organises it and helps you focus.</span>
+      </p>
+      <div class="dl">
+        <a class="btn btn-lg btn-mac" href="https://github.com/aminellkadaoui/waqti/releases/latest/download/Waqti-macOS.zip">
+          <svg aria-hidden="true"><use href="#i-apple"/></svg><span class="ar">تنزيل للماك</span><span class="en">Download for Mac</span>
+        </a>
+        <a class="btn btn-lg btn-win" href="https://github.com/aminellkadaoui/waqti/releases/latest/download/Waqti-Windows-x64.zip">
+          <svg aria-hidden="true"><use href="#i-win"/></svg><span class="ar">تنزيل لويندوز</span><span class="en">Download for Windows</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Big product mock: an interactive try-before-download simulation of the app (macOS light). Everything here is scoped under .shot -->
+    <section class="shot" aria-label="Waqti interactive demo">
+<style>
+.shot .wq-win{position:relative;
+  --w:#007AFF;--w-bg:rgba(0,122,255,.17);--w-tx:#0057BD;
+  --p:#34C759;--p-bg:rgba(52,199,89,.2);--p-tx:#1C7A35;
+  --o:#FF9500;--o-bg:rgba(255,149,0,.2);--o-tx:#A35800;
+  --f:#AF52DE;--f-bg:rgba(175,82,222,.18);--f-tx:#7B35A3;
+  --r:#FF3B30;--ln:#E6E6E6;--ln2:#EEEEF0;--sbg:#F6F6F7}
+.shot button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:start;-webkit-tap-highlight-color:transparent;font-feature-settings:normal}
+.shot .wq-win *{font-feature-settings:normal}
+.shot .wq-win button:focus-visible{outline:2px solid var(--w);outline-offset:1px}
+.shot .c-work{--k:var(--w);--kb:var(--w-bg);--kt:var(--w-tx)}
+.shot .c-personal{--k:var(--p);--kb:var(--p-bg);--kt:var(--p-tx)}
+.shot .c-pray{--k:var(--o);--kb:var(--o-bg);--kt:var(--o-tx)}
+.shot .c-focus{--k:var(--f);--kb:var(--f-bg);--kt:var(--f-tx)}
+.shot .wq-app{display:grid;grid-template-columns:184px minmax(0,1fr);height:476px}
+/* sidebar */
+.shot .wq-sb{background:var(--sbg);border-inline-end:1px solid var(--ln);padding:12px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.shot .wq-it,.shot .wq-cl{display:flex;align-items:center;gap:8px;width:100%;border-radius:7px;color:#2E3135;white-space:nowrap;overflow:hidden;transition:background .15s}
+.shot .wq-it{height:28px;padding:0 8px;font-size:12.5px}
+.shot .wq-it svg{width:15px;height:15px;color:var(--w);flex:none}
+.shot .wq-it:hover,.shot .wq-it.dh,.shot .wq-cl:hover,.shot .wq-cl.dh{background:#ECECEE}
+.shot .wq-it.on{background:#E3E3E7}
+.shot .wq-h6{font-size:10.5px;font-weight:500;color:#8A8D93;margin:16px 8px 6px;line-height:1}
+.shot .wq-cl{height:26px;padding:0 8px;font-size:12px}
+.shot .wq-cl i{width:13px;height:13px;border-radius:3.5px;border:1.5px solid var(--k);background:var(--k);display:grid;place-items:center;flex:none;transition:background .2s}
+.shot .wq-cl i svg{width:9px;height:9px;color:#fff;transition:opacity .2s}
+.shot .wq-cl.off i{background:transparent}
+.shot .wq-cl.off i svg{opacity:0}
+.shot .wq-sbf{margin-top:auto;padding:8px;border-top:1px solid var(--ln);font-size:11px;color:#8A8D93;line-height:1.5}
+.shot .wq-sbf b{display:block;color:#2E3135;font-weight:500;font-size:12px}
+/* main + views */
+.shot .wq-main{position:relative;min-width:0;overflow:hidden;display:flex;flex-direction:column}
+.shot .wq-tabs{display:none}
+.shot .wq-view{display:none;flex:1;min-height:0;padding:14px 16px 16px;flex-direction:column}
+.shot .wq-view.on{display:flex;animation:wqIn .32s cubic-bezier(.75,0,.25,1)}
+@keyframes wqIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.shot .wq-hd{display:flex;align-items:center;gap:10px;margin-bottom:12px;min-height:26px}
+.shot .wq-hd>b{font-size:20px;font-weight:700;line-height:1.15;white-space:nowrap}
+.shot .wq-sp{flex:1}
+.shot .wq-mut{color:var(--mut)}
+.shot .wq-seg{display:inline-flex;gap:2px;padding:2px;border-radius:7px;background:#EEEEF0;flex:none}
+.shot .wq-seg>*{font-weight:500;height:22px;line-height:22px;padding:0 10px;border-radius:5px;color:#3A3D42;font-size:11.5px;white-space:nowrap;transition:background .2s,box-shadow .2s}
+.shot .wq-seg>.on{background:#fff;color:var(--fg);box-shadow:0 1px 2px rgba(20,24,27,.12)}
+.shot .wq-ghost{height:24px;padding:0 10px;border:1px solid #DCDCDF;border-radius:6px;font-size:11.5px;line-height:22px;white-space:nowrap}
+.shot .wq-pill{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border-radius:999px;font-size:11px;font-weight:500;white-space:nowrap;background:var(--kb);color:var(--kt)}
+.shot .wq-pill i{width:6px;height:6px;border-radius:50%;background:var(--k)}
+/* calendar */
+.shot .wq-week{flex:1;min-height:0;display:grid;grid-template-columns:40px repeat(5,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr)}
+.shot .wq-dh{font-size:11px;color:var(--mut);padding:0 6px 8px;display:flex;align-items:center;gap:5px;border-bottom:1px solid var(--ln);white-space:nowrap;overflow:hidden}
+.shot .wq-dh .n{font-size:15px;color:var(--fg);font-weight:500}
+.shot .wq-dh.now{color:var(--r)}
+.shot .wq-dh.now .n{background:var(--r);color:#fff;width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:13px}
+.shot .wq-hrs{position:relative}
+.shot .wq-hrs span{position:absolute;inset-inline-end:6px;font-size:9.5px;color:#9A9DA3;transform:translateY(-50%)}
+.shot .wq-col{position:relative;border-inline-start:1px solid var(--ln2);background:linear-gradient(var(--ln2) 1px,transparent 1px) 0 0/100% calc(100% / 9)}
+.shot .wq-col.today{background-color:#FCFCFD}
+.shot .wq-ev{position:absolute;inset-inline:2px 3px;display:block;border-radius:5px;padding:3px 6px;font-size:11px;line-height:1.3;overflow:hidden;border-inline-start:3px solid var(--k);background:var(--kb);color:var(--kt);transition:opacity .3s,visibility .3s,background .15s,color .15s,filter .15s}
+.shot .wq-ev b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shot .wq-ev small{display:block;font-size:10px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shot .wq-ev.short{padding-block:0;display:flex;align-items:center}
+.shot .wq-ev.short b{font-size:10px}
+.shot .wq-ev:hover,.shot .wq-ev.dh{filter:saturate(1.25) brightness(.97)}
+.shot .wq-ev.sel{background:var(--k);color:#fff;filter:none}
+.shot .wq-prep{position:absolute;inset-inline:2px 3px;display:block;border-radius:4px 4px 0 0;border-inline-start:3px solid rgba(255,149,0,.55);
+  background:repeating-linear-gradient(135deg,rgba(255,149,0,.30) 0 3px,rgba(255,149,0,.07) 3px 7px);transition:opacity .3s,visibility .3s}
+.shot .wq-nowl{position:absolute;inset-inline:0;height:1.5px;background:var(--r);z-index:3;pointer-events:none}
+.shot .wq-nowl::before{content:"";position:absolute;inset-inline-start:-4px;top:-3px;width:7.5px;height:7.5px;border-radius:50%;background:var(--r)}
+.shot .wq-win.off-work [data-c="work"],.shot .wq-win.off-personal [data-c="personal"],.shot .wq-win.off-pray [data-c="pray"]{opacity:0;visibility:hidden}
+/* event popover */
+.shot .wq-pop{position:absolute;left:0;top:0;z-index:20;width:224px;background:#fff;border:1px solid #E2E2E5;border-radius:10px;padding:11px 12px;
+  box-shadow:0 12px 32px rgba(17,17,16,.14),0 1px 2px rgba(0,0,0,.06);opacity:0;visibility:hidden;transform:scale(.96);transition:opacity .18s,transform .22s cubic-bezier(.75,0,.25,1),visibility .18s}
+.shot .wq-pop.on{opacity:1;visibility:visible;transform:none}
+.shot .wq-pop .pt{display:flex;align-items:flex-start;gap:8px;font-size:13px;font-weight:700;line-height:1.35;margin-bottom:6px}
+.shot .wq-pop .pt i{width:9px;height:9px;border-radius:50%;background:var(--k);flex:none;margin-top:5px}
+.shot .wq-pop .pr{font-size:11.5px;color:#4A4D52;line-height:1.55;padding-inline-start:17px}
+.shot .wq-pop .pr.k{display:flex;align-items:center;gap:6px;margin-top:6px;padding-top:7px;border-top:1px solid var(--ln2);color:var(--kt);font-weight:500}
+.shot .wq-pop .pr.k i{width:10px;height:10px;border-radius:3px;background:var(--k)}
+/* tasks */
+.shot .wq-tlist{display:grid;align-content:start;overflow:hidden}
+.shot .wq-trow{display:grid;grid-template-columns:24px minmax(0,1fr) 78px 64px 84px;align-items:center;gap:8px;height:37px;border-bottom:1px solid var(--ln2);padding:0 4px}
+.shot .wq-trow.th{height:28px;font-size:11px;color:#8A8D93;border-bottom-color:var(--ln)}
+.shot .wq-ck{width:16px;height:16px;border-radius:50%;border:1.5px solid #C4C6CB;display:grid;place-items:center;flex:none;transition:background .2s,border-color .2s}
+.shot .wq-ck svg{width:10px;height:10px;color:#fff;opacity:0;transition:opacity .2s}
+.shot .wq-ck:hover,.shot .wq-ck.dh{border-color:var(--w)}
+.shot .done .wq-ck{background:var(--w);border-color:var(--w)}
+.shot .done .wq-ck svg{opacity:1}
+.shot .wq-tt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .2s}
+.shot .done .wq-tt{color:#9A9DA3;text-decoration:line-through}
+.shot .wq-tag{justify-self:start;height:20px;padding:0 7px;border-radius:5px;font-size:10.5px;font-weight:500;background:var(--kb);color:var(--kt);display:inline-flex;align-items:center;white-space:nowrap}
+.shot .wq-due{font-size:11px;color:var(--mut);white-space:nowrap}
+.shot .wq-due.today{color:var(--r)}
+.shot .wq-st{justify-self:start;height:20px;padding:0 8px;border-radius:999px;font-size:10.5px;font-weight:500;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;background:#EFEFF1;color:#55585E}
+.shot .wq-st i{width:6px;height:6px;border-radius:50%;background:#A3A6AC}
+.shot .wq-st.s1{background:var(--w-bg);color:var(--w-tx)}.shot .wq-st.s1 i{background:var(--w)}
+.shot .wq-st.s2{background:var(--p-bg);color:var(--p-tx)}.shot .wq-st.s2 i{background:var(--p)}
+.shot .wq-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}
+.shot .wq-bcol{background:#F4F4F5;border-radius:10px;padding:8px;display:grid;gap:7px;min-width:0}
+.shot .wq-bcol>header{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:500;color:#3A3D42}
+.shot .wq-bcard{background:#fff;border:1px solid var(--ln);border-radius:8px;padding:7px 9px;display:grid;gap:5px;box-shadow:0 1px 1px rgba(20,24,27,.03);min-width:0;animation:wqIn .3s cubic-bezier(.75,0,.25,1)}
+.shot .wq-bcard .r{display:flex;align-items:center;gap:7px;min-width:0}
+.shot .wq-bcard .r2{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+/* focus */
+.shot .wq-fc{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:14px}
+.shot .wq-card{border:1px solid var(--ln);border-radius:12px;padding:14px;background:#fff;min-width:0;display:flex;flex-direction:column;gap:10px}
+.shot .wq-lbl{font-size:11px;color:#8A8D93;font-weight:500}
+.shot .wq-ring{position:relative;width:150px;height:150px;margin:2px auto 0}
+.shot .wq-ring svg{width:100%;height:100%;transform:rotate(-90deg);display:block}
+.shot .wq-ring circle{fill:none;stroke-width:9}
+.shot .wq-ring .trk{stroke:#EFEFF1}
+.shot .wq-ring .arc{stroke:var(--f);stroke-linecap:round;stroke-dasharray:314.16;stroke-dashoffset:314.16;transition:stroke-dashoffset .9s cubic-bezier(.75,0,.25,1)}
+.shot .wq-ring .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.shot .wq-ring .in b{font-size:30px;font-weight:500;line-height:1.1;letter-spacing:.5px}
+.shot .wq-ring .in span{font-size:11px;color:var(--mut)}
+.shot .wq-ftitle{text-align:center;font-weight:500;font-size:13px}
+.shot .wq-durs{display:flex;justify-content:center}
+.shot .wq-fbtns{display:flex;justify-content:center;gap:8px;align-items:center;min-height:30px}
+.shot .wq-start{height:30px;padding:0 18px;border-radius:999px;background:var(--w)!important;color:#fff!important;font-weight:500;font-size:12px;transition:background .2s,transform .15s}
+.shot .wq-start:hover{background:#0068DB!important}
+.shot .wq-start.stop{background:#fff!important;color:var(--fg)!important;box-shadow:inset 0 0 0 1px #DCDCDF}
+.shot .wq-fc .wq-pill.lock{opacity:0;transition:opacity .3s}
+.shot .wq-fc.run .wq-pill.lock{opacity:1}
+.shot .wq-chips{display:flex;flex-wrap:wrap;gap:5px}
+.shot .wq-chip{background:#fff;border:1px solid var(--ln);border-radius:999px;height:24px;padding:0 9px;font-size:11px;display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.shot .wq-chip.no{text-decoration:line-through;color:var(--mut);background:#F4F4F5}
+.shot .wq-fav{width:14px;height:14px;border-radius:4px;display:grid;place-items:center;font-size:8.5px;font-weight:700;color:#fff;flex:none;direction:ltr;text-decoration:none}
+.shot .wq-sess{display:grid;gap:6px}
+.shot .wq-sess>div{display:flex;align-items:center;gap:8px;font-size:11.5px}
+.shot .wq-sess i{width:3px;height:18px;border-radius:2px;background:var(--f);flex:none}
+/* activities */
+.shot .wq-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.shot .wq-sum>div{border:1px solid var(--ln);border-radius:10px;padding:8px 11px;min-width:0}
+.shot .wq-sum span{display:block;font-size:11px;color:var(--mut);white-space:nowrap}
+.shot .wq-sum b{font-size:17px;font-weight:700;line-height:1.3;white-space:nowrap}
+.shot .wq-tlw{position:relative;margin:0 2px 18px;direction:ltr}
+.shot .wq-tline{position:relative;height:30px;border-radius:7px;background:#F4F4F5}
+.shot .wq-blk{position:absolute;top:3px;bottom:3px;border-radius:4px;background:var(--k);opacity:.9;transition:opacity .15s,transform .15s;cursor:default}
+.shot .wq-blk.bad{--k:var(--r)}.shot .wq-blk.prw{--k:var(--o)}.shot .wq-blk.wk{--k:var(--w)}.shot .wq-blk.wk2{--k:#5AA9FF}
+.shot .wq-blk:hover,.shot .wq-blk.dh{opacity:1;transform:scaleY(1.12)}
+.shot .wq-tip{direction:rtl;position:absolute;bottom:calc(100% + 9px);left:50%;transform:translateX(-50%);background:#1D1D1F;color:#fff;font-size:11px;line-height:1.45;padding:6px 9px;border-radius:7px;white-space:nowrap;opacity:0;visibility:hidden;pointer-events:none;z-index:5}
+.shot .wq-tip small{display:block;color:#C7C7CC;font-size:10.5px}
+html[lang="en"] .shot .wq-tip{direction:ltr}
+.shot .wq-blk:hover .wq-tip,.shot .wq-blk.dh .wq-tip{opacity:1;visibility:visible}
+.shot .wq-tax{position:relative;height:14px;margin-top:4px}
+.shot .wq-tax span{position:absolute;font-size:9.5px;color:#9A9DA3;transform:translateX(-50%)}
+.shot .wq-tline .wq-nowl{top:-3px;bottom:-3px;right:auto;width:1.5px;height:auto}
+.shot .wq-tline .wq-nowl::before{left:-3px;top:-4px}
+.shot .wq-alist{display:grid;gap:2px}
+.shot .wq-arow{display:grid;grid-template-columns:18px 92px minmax(0,1fr) 54px;align-items:center;gap:9px;height:29px;border-bottom:1px solid var(--ln2);font-size:12px}
+.shot .wq-arow:last-child{border-bottom:0}
+.shot .wq-arow .fv{width:18px;height:18px;border-radius:5px;display:grid;place-items:center;font-size:9.5px;font-weight:700;color:#fff;direction:ltr}
+.shot .wq-arow .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shot .wq-arow .nm small{color:var(--r);font-size:10.5px}
+.shot .wq-arow .br{height:5px;border-radius:3px;background:#F0F0F2;overflow:hidden}
+.shot .wq-arow .br i{display:block;height:100%;border-radius:3px;background:var(--k)}
+.shot .wq-arow .tm{text-align:end;color:#4A4D52;font-size:11.5px}
+/* blocking */
+.shot .wq-blist{display:grid;gap:8px;align-content:start}
+.shot .wq-brow{display:flex;align-items:center;gap:12px;border:1px solid var(--ln);border-radius:10px;padding:9px 12px;min-width:0;transition:background .2s}
+.shot .wq-brow .bi{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:#F4F4F5;color:#55585E;flex:none;transition:background .2s,color .2s}
+.shot .wq-brow .bi svg{width:15px;height:15px}
+.shot .wq-brow.on .bi{background:var(--w-bg);color:var(--w)}
+.shot .wq-brow .bt{flex:1;min-width:0}
+.shot .wq-brow .bt b{display:block;font-weight:500;font-size:12.5px}
+.shot .wq-brow .bt span{display:block;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shot .wq-brow .bs{font-size:11px;color:#55585E;white-space:nowrap}
+.shot .wq-tog{width:32px;height:19px;border-radius:999px;background:#D9DADD!important;position:relative;flex:none;transition:background .25s}
+.shot .wq-tog::after{content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.22);transition:transform .25s cubic-bezier(.75,0,.25,1)}
+.shot .on>.wq-tog{background:var(--p)!important}
+.shot .on>.wq-tog::after{transform:translateX(13px)}
+html[dir="rtl"] .shot .wq-tog::after{left:auto;right:2px}
+html[dir="rtl"] .shot .on>.wq-tog::after{transform:translateX(-13px)}
+/* prayer */
+.shot .wq-pw{flex:1;min-height:0;display:grid;align-content:start;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:14px}
+.shot .wq-next{align-self:start;border-radius:12px;padding:16px;background:var(--o-bg);color:var(--o-tx);display:flex;flex-direction:column;gap:6px}
+.shot .wq-next .nm{font-size:22px;font-weight:700;color:var(--fg);line-height:1.2}
+.shot .wq-next .cd{font-size:34px;font-weight:500;color:var(--fg);line-height:1.1;letter-spacing:.5px;margin-top:6px}
+.shot .wq-next .sm{font-size:11.5px}
+.shot .wq-next .prepbar{margin-top:10px;height:8px;border-radius:4px;background:repeating-linear-gradient(135deg,rgba(255,149,0,.45) 0 3px,rgba(255,149,0,.12) 3px 7px)}
+.shot .wq-plist{display:grid;gap:3px;align-content:start}
+.shot .wq-prow{display:flex;align-items:center;gap:10px;height:40px;padding:0 10px;border-radius:9px}
+.shot .wq-prow.nx{background:var(--o-bg)}
+.shot .wq-prow .tm{width:44px;color:#4A4D52}
+.shot .wq-prow .pn{flex:1;font-weight:500}
+.shot .wq-prow.sun .pn,.shot .wq-prow.sun .tm{color:#9A9DA3;font-weight:400}
+.shot .wq-prow .nx-t{font-size:11px;color:var(--o-tx);font-weight:500}
+.shot .wq-pck{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;flex:none;border:1.5px solid #C9CBD0}
+.shot .wq-pck svg{width:10px;height:10px;color:#fff}
+.shot .wq-pck.ok{background:var(--p);border-color:var(--p)}
+.shot .wq-prayed{height:26px;padding:0 12px;border-radius:999px;background:var(--p)!important;color:#fff!important;font-size:11.5px;font-weight:500;white-space:nowrap}
+.shot .wq-prayed:hover,.shot .wq-prayed.dh{background:#2DB34F!important}
+.shot .wq-okt{font-size:11px;color:var(--p-tx);font-weight:500}
+/* demo cursor + press ripple */
+.shot .wq-cur{position:absolute;left:0;top:0;z-index:40;pointer-events:none;width:22px;height:30px;transition:transform 1s cubic-bezier(.75,0,.25,1),opacity .4s ease;will-change:transform}
+.shot .wq-cur svg{display:block;width:22px;height:30px;transform-origin:3px 3px;transition:transform .12s ease;filter:drop-shadow(0 1px 1.2px rgba(0,0,0,.28))}
+.shot .wq-cur.down svg{transform:scale(.84)}
+.shot .wq-cur.gone{opacity:0}
+.shot .wq-rip{position:absolute;left:0;top:0;z-index:39;pointer-events:none;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:1.5px solid rgba(20,24,27,.35);background:rgba(20,24,27,.08);opacity:0}
+.shot .wq-rip.go{animation:wqRip .5s cubic-bezier(.25,.6,.3,1)}
+@keyframes wqRip{0%{opacity:1;transform:scale(.35)}100%{opacity:0;transform:scale(1.35)}}
+/* responsive */
+@media (max-width:860px){.shot .wq-app{grid-template-columns:156px minmax(0,1fr)}.shot .wq-trow{grid-template-columns:24px minmax(0,1fr) 74px 80px}.shot .wq-trow .wq-due{display:none}}
+@media (max-width:760px){.shot .wq-week{grid-template-columns:36px repeat(3,minmax(0,1fr))}.shot .wq-x{display:none!important}.shot .wq-hd .wq-seg.cal{display:none}}
+@media (max-width:640px){
+  .shot .wq-app{grid-template-columns:minmax(0,1fr);height:468px}
+  .shot .wq-sb{display:none}
+  .shot .wq-tabs{display:flex;gap:2px;padding:5px 6px;border-bottom:1px solid var(--ln);background:var(--sbg)}
+  .shot .wq-tab{flex:1;height:30px;border-radius:7px;display:grid!important;place-items:center;color:#6E6E6E;transition:background .15s}
+  .shot .wq-tab svg{width:16px;height:16px}
+  .shot .wq-tab.on{background:#E3E3E7;color:var(--w)}
+  .shot .wq-tab.dh{background:#ECECEE}
+  .shot .wq-view{padding:10px 10px 12px}
+  .shot .wq-hd{margin-bottom:10px}
+  .shot .wq-hd>b{font-size:16px}
+  .shot .wq-hd .wq-ghost{display:none}
+  .shot .wq-week{grid-template-columns:30px repeat(3,minmax(0,1fr))}
+  .shot .wq-dh{padding:0 3px 6px;font-size:10px;gap:3px}
+  .shot .wq-hrs span{font-size:8.5px;inset-inline-end:3px}
+  .shot .wq-ev{padding:2px 4px;font-size:10px}
+  .shot .wq-trow{grid-template-columns:22px minmax(0,1fr) 70px;gap:6px}
+  .shot .wq-trow .wq-st{display:none}
+  .shot .wq-board{gap:6px}.shot .wq-bcol{padding:6px}.shot .wq-bcard{padding:6px 7px}
+  .shot .wq-bcard .wq-tag{display:none}
+  .shot .wq-fc,.shot .wq-pw{grid-template-columns:minmax(0,1fr);overflow:hidden}
+  .shot .wq-fc .wq-card+.wq-card{display:none}
+  .shot .wq-ring{width:128px;height:128px}
+  .shot .wq-ring .in b{font-size:26px}
+  .shot .wq-pw .wq-next{padding:12px;flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+  .shot .wq-pw .wq-next .cd{font-size:24px;margin:0}
+  .shot .wq-pw .wq-next .prepbar{display:none}
+  .shot .wq-prow{height:36px}
+  .shot .wq-sum{gap:6px}.shot .wq-sum>div{padding:6px 8px}.shot .wq-sum b{font-size:14px}
+  .shot .wq-arow{grid-template-columns:18px 72px minmax(0,1fr) 46px;gap:7px}
+  .shot .wq-brow{padding:8px 10px;gap:9px}.shot .wq-brow .bs{display:none}
+  .shot .wq-pop{width:200px}
+}
+@media (prefers-reduced-motion:reduce){.shot .wq-win *,.shot .wq-win *::after{transition:none!important;animation:none!important}.shot .wq-cur,.shot .wq-rip{display:none}}
+</style>
+      <div class="frame">
+        <div class="win wq-win" id="wqDemo">
+          <div class="bar"><div class="lights"><i></i><i></i><i></i></div><span class="ttl"><span class="ar">وقتي</span><span class="en">Waqti</span></span></div>
+          <div class="wq-app">
+            <aside class="wq-sb">
+              <button type="button" class="wq-it" data-go="tasks"><svg aria-hidden="true"><use href="#i-tasks"/></svg><span class="ar">المهام</span><span class="en">Tasks</span></button>
+              <button type="button" class="wq-it on" data-go="cal"><svg aria-hidden="true"><use href="#i-cal"/></svg><span class="ar">التقويم</span><span class="en">Calendar</span></button>
+              <button type="button" class="wq-it" data-go="act"><svg aria-hidden="true"><use href="#i-clock"/></svg><span class="ar">النشاطات</span><span class="en">Activities</span></button>
+              <button type="button" class="wq-it" data-go="focus"><svg aria-hidden="true"><use href="#i-focus"/></svg><span class="ar">جلسات التركيز</span><span class="en">Focus sessions</span></button>
+              <button type="button" class="wq-it" data-go="block"><svg aria-hidden="true"><use href="#i-block"/></svg><span class="ar">الحظر</span><span class="en">Blocking</span></button>
+              <button type="button" class="wq-it" data-go="pray"><svg aria-hidden="true"><use href="#i-moon"/></svg><span class="ar">الصلاة</span><span class="en">Prayer</span></button>
+              <div class="wq-h6"><span class="ar">التقاويم</span><span class="en">Calendars</span></div>
+              <button type="button" class="wq-cl c-work" data-cal="work"><i><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></i><span class="ar">العمل</span><span class="en">Work</span></button>
+              <button type="button" class="wq-cl c-personal" data-cal="personal"><i><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></i><span class="ar">شخصي</span><span class="en">Personal</span></button>
+              <button type="button" class="wq-cl c-pray" data-cal="pray"><i><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></i><span class="ar">الصلاة</span><span class="en">Prayer</span></button>
+              <div class="wq-sbf"><b><span class="ar">العصر بعد</span><span class="en">Asr in</span> <span class="num wq-cd">1:15:00</span></b><span class="ar">الاستعداد عند</span><span class="en">Get ready at</span> <span class="num">14:40</span></div>
+            </aside>
+            <div class="wq-main">
+              <nav class="wq-tabs">
+                <button type="button" class="wq-tab" data-go="tasks" aria-label="Tasks"><svg aria-hidden="true"><use href="#i-tasks"/></svg></button>
+                <button type="button" class="wq-tab on" data-go="cal" aria-label="Calendar"><svg aria-hidden="true"><use href="#i-cal"/></svg></button>
+                <button type="button" class="wq-tab" data-go="act" aria-label="Activities"><svg aria-hidden="true"><use href="#i-clock"/></svg></button>
+                <button type="button" class="wq-tab" data-go="focus" aria-label="Focus"><svg aria-hidden="true"><use href="#i-focus"/></svg></button>
+                <button type="button" class="wq-tab" data-go="block" aria-label="Blocking"><svg aria-hidden="true"><use href="#i-block"/></svg></button>
+                <button type="button" class="wq-tab" data-go="pray" aria-label="Prayer"><svg aria-hidden="true"><use href="#i-moon"/></svg></button>
+              </nav>
+
+              <div class="wq-view on" data-view="cal">
+                <div class="wq-hd">
+                  <b><span class="ar">ديسمبر</span><span class="en">December</span> <span class="num">2026</span></b>
+                  <span class="wq-sp"></span>
+                  <div class="wq-seg cal"><b><span class="ar">يوم</span><span class="en">Day</span></b><b class="on"><span class="ar">أسبوع</span><span class="en">Week</span></b><b><span class="ar">شهر</span><span class="en">Month</span></b></div>
+                  <span class="wq-ghost"><span class="ar">اليوم</span><span class="en">Today</span></span>
+                </div>
+                <div class="wq-week"></div>
+              </div>
+
+              <div class="wq-view" data-view="tasks">
+                <div class="wq-hd">
+                  <b><span class="ar">المهام</span><span class="en">Tasks</span></b>
+                  <span class="wq-sp"></span>
+                  <div class="wq-seg"><button type="button" class="on" data-mode="list"><span class="ar">قائمة</span><span class="en">List</span></button><button type="button" data-mode="board"><span class="ar">لوحة</span><span class="en">Board</span></button></div>
+                  <span class="wq-ghost">+ <span class="ar">مهمة جديدة</span><span class="en">New task</span></span>
+                </div>
+                <div class="wq-tasks"></div>
+              </div>
+
+              <div class="wq-view" data-view="act">
+                <div class="wq-hd">
+                  <b><span class="ar">النشاطات</span><span class="en">Activities</span></b>
+                  <span class="wq-sp"></span>
+                  <span class="wq-ghost"><span class="ar">اليوم</span><span class="en">Today</span></span>
+                </div>
+                <div class="wq-sum">
+                  <div><span><span class="ar">وقت مُنتج</span><span class="en">Productive</span></span><b class="num" style="color:var(--w-tx)">3:55</b></div>
+                  <div><span><span class="ar">مشتّتات</span><span class="en">Distractions</span></span><b class="num" style="color:var(--r)">0:40</b></div>
+                  <div><span><span class="ar">صلاة</span><span class="en">Prayer</span></span><b class="num" style="color:var(--o-tx)">0:30</b></div>
+                </div>
+                <div class="wq-tlw"><div class="wq-tline"></div><div class="wq-tax num"></div></div>
+                <div class="wq-alist"></div>
+              </div>
+
+              <div class="wq-view" data-view="focus">
+                <div class="wq-hd">
+                  <b><span class="ar">جلسات التركيز</span><span class="en">Focus sessions</span></b>
+                  <span class="wq-sp"></span>
+                  <span class="wq-ghost"><span class="ar">اليوم</span><span class="en">Today</span> · <span class="num">2</span></span>
+                </div>
+                <div class="wq-fc">
+                  <div class="wq-card">
+                    <div class="wq-lbl"><span class="ar">ماذا ستنجز؟</span><span class="en">What will you finish?</span></div>
+                    <div class="wq-ftitle"><span class="ar">كتابة التقرير الشهري</span><span class="en">Write the monthly report</span></div>
+                    <div class="wq-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="trk" cx="60" cy="60" r="50"/><circle class="arc" cx="60" cy="60" r="50"/></svg><div class="in"><b class="num wq-ft">25:00</b><span class="wq-fs"><span class="ar">جاهز</span><span class="en">Ready</span></span></div></div>
+                    <div class="wq-durs"><div class="wq-seg"><button type="button" class="on" data-dur="25"><span class="num">25</span> <span class="ar">د</span><span class="en">min</span></button><button type="button" data-dur="50"><span class="num">50</span> <span class="ar">د</span><span class="en">min</span></button><button type="button" data-dur="90"><span class="num">90</span> <span class="ar">د</span><span class="en">min</span></button></div></div>
+                    <div class="wq-fbtns"><button type="button" class="wq-start"><span class="ar">ابدأ الجلسة</span><span class="en">Start session</span></button><span class="wq-pill c-work lock"><i></i><span class="ar">الحظر يعمل</span><span class="en">Blocking on</span></span></div>
+                  </div>
+                  <div class="wq-card">
+                    <div class="wq-lbl"><span class="ar">تطبيقات العمل</span><span class="en">Work apps</span></div>
+                    <div class="wq-chips">
+                      <span class="wq-chip"><i class="wq-fav" style="background:#111">N</i>Notion</span>
+                      <span class="wq-chip"><i class="wq-fav" style="background:#A259FF">F</i>Figma</span>
+                      <span class="wq-chip"><i class="wq-fav" style="background:#0A7ACC">VS</i>VS Code</span>
+                      <span class="wq-chip"><i class="wq-fav" style="background:#1E88E5">S</i>Safari</span>
+                    </div>
+                    <div class="wq-lbl"><span class="ar">محظور أثناء الجلسة</span><span class="en">Blocked during the session</span></div>
+                    <div class="wq-chips">
+                      <span class="wq-chip no"><i class="wq-fav" style="background:#FF3B30">▶</i>YouTube</span>
+                      <span class="wq-chip no"><i class="wq-fav" style="background:#111">X</i>X</span>
+                      <span class="wq-chip no"><i class="wq-fav" style="background:#D62976">IG</i>Instagram</span>
+                    </div>
+                    <div class="wq-lbl" style="margin-top:4px"><span class="ar">جلسات اليوم</span><span class="en">Today's sessions</span></div>
+                    <div class="wq-sess">
+                      <div><i></i><span class="num">09:30–10:20</span><span class="wq-sp"></span><span class="wq-mut"><span class="ar">تصميم الواجهة</span><span class="en">UI design</span></span></div>
+                      <div><i></i><span class="num">12:55–13:40</span><span class="wq-sp"></span><span class="wq-mut"><span class="ar">مراجعة الكود</span><span class="en">Code review</span></span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="wq-view" data-view="block">
+                <div class="wq-hd">
+                  <b><span class="ar">الحظر</span><span class="en">Blocking</span></b>
+                  <span class="wq-sp"></span>
+                  <span class="wq-pill c-personal"><i></i><span class="ar">يعمل الآن</span><span class="en">Active now</span> · <span class="num wq-bn">3</span></span>
+                </div>
+                <div class="wq-blist"></div>
+              </div>
+
+              <div class="wq-view" data-view="pray">
+                <div class="wq-hd">
+                  <b><span class="ar">الصلاة</span><span class="en">Prayer</span></b>
+                  <span class="wq-sp"></span>
+                  <span class="wq-ghost"><span class="ar">السبت</span><span class="en">Sat</span> <span class="num">12</span> <span class="ar">ديسمبر</span><span class="en">Dec</span></span>
+                </div>
+                <div class="wq-pw">
+                  <div class="wq-next">
+                    <span class="sm"><span class="ar">الصلاة القادمة</span><span class="en">Next prayer</span></span>
+                    <span class="nm"><span class="ar">العصر</span><span class="en">Asr</span> · <span class="num">14:55</span></span>
+                    <span class="cd num wq-cd">1:15:00</span>
+                    <span class="sm"><span class="ar">الاستعداد يبدأ</span><span class="en">Get ready from</span> <span class="num">14:40</span></span>
+                    <span class="prepbar"></span>
+                  </div>
+                  <div class="wq-plist"></div>
+                </div>
+              </div>
+
+              <div class="wq-pop" role="dialog"></div>
+            </div>
+          </div>
+          <div class="wq-cur gone" aria-hidden="true"><svg viewBox="0 0 22 30"><path d="M3 2.5v20.2l4.9-4.6 3.2 7.4 3.4-1.5-3.1-7.2h6.8z" fill="#000" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+          <span class="wq-rip" aria-hidden="true"></span>
+        </div>
+      </div>
+<script>
+(function () {
+  var win = document.getElementById("wqDemo");
+  if (!win) return;
+  var main = win.querySelector(".wq-main");
+  function q(s, r) { return (r || win).querySelector(s); }
+  function qa(s, r) { return Array.prototype.slice.call((r || win).querySelectorAll(s)); }
+  function t(a, e) { return '<span class="ar">' + a + '</span><span class="en">' + e + "</span>"; }
+  function mins(s) { var p = s.split(":"); return +p[0] * 60 + +p[1]; }
+  var CHECK = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var CAL = { work: ["العمل", "Work"], personal: ["شخصي", "Personal"], pray: ["الصلاة", "Prayer"], focus: ["جلسة تركيز", "Focus session"] };
+
+  /* ---------- calendar (Thu 10 – Mon 14 Dec, 09:00–18:00, now 13:40) */
+  var H0 = 9 * 60, H1 = 18 * 60, NOW = 13 * 60 + 40;
+  function pct(m) { return ((m - H0) / (H1 - H0) * 100).toFixed(3) + "%"; }
+  var DAYS = [
+    { ar: "الخميس", en: "Thu", n: 10, x: 1 }, { ar: "الجمعة", en: "Fri", n: 11, fri: 1 }, { ar: "السبت", en: "Sat", n: 12, today: 1 },
+    { ar: "الأحد", en: "Sun", n: 13 }, { ar: "الاثنين", en: "Mon", n: 14, x: 1 }
+  ];
+  var EV = [
+    { d: 0, s: "09:30", e: "10:30", c: "work", ar: "اجتماع الفريق", en: "Team meeting" },
+    { d: 0, s: "13:00", e: "14:30", c: "focus", ar: "عمل عميق", en: "Deep work" },
+    { d: 0, s: "16:00", e: "17:00", c: "personal", ar: "رياضة", en: "Workout" },
+    { d: 1, s: "10:00", e: "11:00", c: "personal", ar: "قراءة", en: "Reading" },
+    { d: 1, s: "13:00", e: "14:30", c: "personal", ar: "غداء عائلي", en: "Family lunch" },
+    { d: 2, s: "09:30", e: "11:00", c: "work", ar: "مراجعة المشروع", en: "Project review", demo: 1 },
+    { d: 2, s: "12:30", e: "14:00", c: "focus", ar: "كتابة التقرير", en: "Write the report" },
+    { d: 2, s: "16:00", e: "17:00", c: "personal", ar: "رياضة", en: "Workout" },
+    { d: 3, s: "10:00", e: "11:00", c: "work", ar: "اجتماع الفريق", en: "Team meeting" },
+    { d: 3, s: "12:30", e: "14:00", c: "work", ar: "تجهيز العرض", en: "Prepare slides" },
+    { d: 3, s: "15:30", e: "16:30", c: "work", ar: "مكالمة مع عميل", en: "Client call" },
+    { d: 4, s: "09:00", e: "10:00", c: "personal", ar: "قراءة", en: "Reading" },
+    { d: 4, s: "12:30", e: "14:15", c: "focus", ar: "عمل عميق", en: "Deep work" }
+  ];
+  var PR = [{ ar: "الظهر", en: "Dhuhr", t: "11:53" }, { ar: "العصر", en: "Asr", t: "14:55" }, { ar: "المغرب", en: "Maghrib", t: "17:15" }];
+  function hm(m) { var h = Math.floor(m / 60), n = m % 60; return (h < 10 ? "0" : "") + h + ":" + (n < 10 ? "0" : "") + n; }
+  DAYS.forEach(function (d, i) {
+    PR.forEach(function (p, j) {
+      var s = mins(p.t), jum = d.fri && j === 0;
+      EV.push({ d: i, s: p.t, e: hm(s + 30), c: "pray", ar: jum ? "صلاة الجمعة" : "صلاة " + p.ar, en: jum ? "Jumu'ah" : p.en + " prayer", prep: 1 });
+    });
+  });
+  (function buildWeek() {
+    var h = '<div class="wq-dh"></div>';
+    DAYS.forEach(function (d) {
+      h += '<div class="wq-dh' + (d.today ? " now" : "") + (d.x ? " wq-x" : "") + '">' + t(d.ar, d.en) + ' <span class="n num">' + d.n + "</span></div>";
+    });
+    h += '<div class="wq-hrs num">';
+    for (var hr = 10; hr <= 17; hr++) h += '<span style="top:' + pct(hr * 60) + '">' + hr + ":00</span>";
+    h += "</div>";
+    DAYS.forEach(function (d, i) {
+      h += '<div class="wq-col' + (d.today ? " today" : "") + (d.x ? " wq-x" : "") + '">';
+      EV.forEach(function (e, k) {
+        if (e.d !== i) return;
+        var s = mins(e.s), en = mins(e.e), dur = en - s;
+        if (e.prep) h += '<i class="wq-prep" data-c="pray" style="top:' + pct(s - 15) + ";height:" + pct(H0 + 15) + '"></i>';
+        h += '<button type="button" class="wq-ev c-' + e.c + (dur <= 30 ? " short" : "") + '" data-c="' + e.c + '" data-ev="' + k + '"' + (e.demo ? ' data-demo="ev"' : "") +
+          ' style="top:' + pct(s) + ";height:" + pct(H0 + dur) + '"><b>' + t(e.ar, e.en) + "</b>" +
+          (dur >= 60 ? '<small><span class="num">' + e.s + "–" + e.e + "</span></small>" : "") + "</button>";
+      });
+      if (d.today) h += '<div class="wq-nowl" style="top:' + pct(NOW) + '"></div>';
+      h += "</div>";
+    });
+    q(".wq-week").innerHTML = h;
+  })();
+
+  var pop = q(".wq-pop"), selEv = null;
+  function openPop(k, el) {
+    var e = EV[k], d = DAYS[e.d];
+    var h = '<div class="pt"><i></i><span>' + t(e.ar, e.en) + "</span></div>" +
+      '<div class="pr">' + t(d.ar + " " + d.n + " ديسمبر", d.en + ", Dec " + d.n) + '</div><div class="pr"><span class="num">' + e.s + "–" + e.e + "</span></div>";
+    if (e.c === "pray") h += '<div class="pr">' + t("الاستعداد قبلها بـ15 دقيقة", "Get ready 15 min before") + "</div>";
+    if (e.c === "focus") h += '<div class="pr">' + t("الحظر يعمل أثناء الجلسة", "Blocking stays on during it") + "</div>";
+    if (e.c === "work" || e.c === "personal") h += '<div class="pr">' + t("تنبيه قبلها بـ10 دقائق", "Alert 10 min before") + "</div>";
+    h += '<div class="pr k"><i></i>' + t(CAL[e.c][0], CAL[e.c][1]) + "</div>";
+    pop.innerHTML = h;
+    pop.className = "wq-pop c-" + e.c;
+    if (selEv) selEv.classList.remove("sel");
+    selEv = el; el.classList.add("sel");
+    var m = main.getBoundingClientRect(), r = el.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+    var rtl = getComputedStyle(win).direction === "rtl", W = m.width;
+    function fits(x) { return x >= 6 && x + pw <= W - 6; }
+    var a = r.left - m.left - pw - 8, b = r.right - m.left + 8;
+    var x = rtl ? (fits(a) ? a : b) : (fits(b) ? b : a), y;
+    if (fits(x)) y = r.top - m.top;
+    else { x = Math.max(6, Math.min(W - pw - 6, r.left - m.left + r.width / 2 - pw / 2)); y = r.bottom - m.top + 6; if (y + ph > m.height - 6) y = r.top - m.top - ph - 6; }
+    y = Math.max(6, Math.min(m.height - ph - 6, y));
+    pop.style.left = Math.round(x) + "px"; pop.style.top = Math.round(y) + "px";
+    pop.style.transformOrigin = (x < r.left - m.left ? "right" : "left") + " top";
+    pop.offsetWidth; pop.classList.add("on");
+  }
+  function closePop() { pop.classList.remove("on"); if (selEv) { selEv.classList.remove("sel"); selEv = null; } }
+  function toggleCal(c) {
+    var off = win.classList.toggle("off-" + c);
+    qa('[data-cal="' + c + '"]').forEach(function (b) { b.classList.toggle("off", off); });
+  }
+
+  /* ---------- tasks */
+  var TASKS = [
+    { ar: "تجهيز عرض الاجتماع", en: "Prepare the meeting slides", c: "work", due: ["اليوم", "Today"], today: 1, st: 1 },
+    { ar: "مراجعة المشروع", en: "Review the project", c: "work", due: ["اليوم", "Today"], today: 1, st: 0 },
+    { ar: "قراءة 20 صفحة", en: "Read 20 pages", c: "personal", due: ["اليوم", "Today"], today: 1, st: 0 },
+    { ar: "الرد على الإيميلات", en: "Reply to emails", c: "work", due: ["أمس", "Yesterday"], st: 2, done: 1 },
+    { ar: "حجز موعد الطبيب", en: "Book a doctor visit", c: "personal", due: ["غدًا", "Tomorrow"], st: 0 },
+    { ar: "ترتيب المكتب", en: "Tidy the desk", c: "personal", due: ["الأحد", "Sunday"], st: 0 },
+    { ar: "خطة الأسبوع القادم", en: "Plan next week", c: "work", due: ["الأحد", "Sunday"], st: 1 }
+  ];
+  TASKS.forEach(function (k) { k.d0 = !!k.done; });
+  var STN = [["لم تبدأ", "To do"], ["قيد العمل", "In progress"], ["مكتملة", "Done"]];
+  var tmode = "list";
+  function stOf(k) { return k.done ? 2 : (k.st === 2 ? 0 : k.st); }
+  function renderTasks() {
+    var h = "";
+    if (tmode === "list") {
+      h = '<div class="wq-tlist"><div class="wq-trow th"><span></span><span>' + t("المهمة", "Task") + "</span><span>" + t("التقويم", "Calendar") + '</span><span class="wq-due" style="color:inherit">' + t("الموعد", "Due") + "</span><span>" + t("الحالة", "Status") + "</span></div>";
+      TASKS.forEach(function (k, i) {
+        var s = stOf(k);
+        h += '<div class="wq-trow' + (k.done ? " done" : "") + '" data-task="' + i + '"><button type="button" class="wq-ck" aria-label="done">' + CHECK + '</button><span class="wq-tt">' + t(k.ar, k.en) +
+          '</span><span class="wq-tag c-' + k.c + '">' + t(CAL[k.c][0], CAL[k.c][1]) + '</span><span class="wq-due' + (k.today && !k.done ? " today" : "") + '">' + t(k.due[0], k.due[1]) +
+          '</span><span class="wq-st s' + s + '"><i></i>' + t(STN[s][0], STN[s][1]) + "</span></div>";
+      });
+      h += "</div>";
+    } else {
+      h = '<div class="wq-board">';
+      [0, 1, 2].forEach(function (col) {
+        var items = TASKS.filter(function (k) { return stOf(k) === col; });
+        h += '<div class="wq-bcol"><header><span class="wq-st s' + col + '"><i></i>' + t(STN[col][0], STN[col][1]) + '</span><span class="wq-mut num">' + items.length + "</span></header>";
+        TASKS.forEach(function (k, i) {
+          if (stOf(k) !== col) return;
+          h += '<div class="wq-bcard' + (k.done ? " done" : "") + '" data-task="' + i + '"><div class="r"><button type="button" class="wq-ck" aria-label="done">' + CHECK + '</button><span class="wq-tt">' + t(k.ar, k.en) +
+            '</span></div><div class="r2"><span class="wq-tag c-' + k.c + '">' + t(CAL[k.c][0], CAL[k.c][1]) + '</span><span class="wq-due' + (k.today && !k.done ? " today" : "") + '">' + t(k.due[0], k.due[1]) + "</span></div></div>";
+        });
+        h += "</div>";
+      });
+      h += "</div>";
+    }
+    q(".wq-tasks").innerHTML = h;
+    qa("[data-mode]").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-mode") === tmode); });
+  }
+
+  /* ---------- activities */
+  var A0 = 8 * 60, A1 = 14 * 60;
+  var ACT = [
+    { a: "Mail", s: "08:30", e: "09:15", k: "wk2", fv: "#1E88E5", l: "M" },
+    { a: "Figma", s: "09:20", e: "10:50", k: "wk", fv: "#A259FF", l: "F" },
+    { a: "YouTube", s: "10:50", e: "11:15", k: "bad", fv: "#FF3B30", l: "▶" },
+    { a: "Notion", s: "11:15", e: "11:45", k: "wk", fv: "#111", l: "N" },
+    { a: "prayer", s: "11:48", e: "12:13", k: "prw" },
+    { a: "Safari", s: "12:15", e: "12:40", k: "wk2", fv: "#1E88E5", l: "S" },
+    { a: "X", s: "12:40", e: "12:55", k: "bad", fv: "#111", l: "X" },
+    { a: "VS Code", s: "12:55", e: "13:40", k: "wk", fv: "#0A7ACC", l: "VS" }
+  ];
+  (function buildAct() {
+    function ap(m) { return ((m - A0) / (A1 - A0) * 100).toFixed(3); }
+    var h = "";
+    ACT.forEach(function (x) {
+      var s = mins(x.s), e = mins(x.e), d = e - s, side = getSide();
+      var nm = x.a === "prayer" ? t("صلاة الظهر", "Dhuhr prayer") : x.a;
+      var tag = x.k === "bad" ? t("مشتّت", "Distraction") : x.k === "prw" ? t("صلاة", "Prayer") : t("عمل", "Work");
+      h += '<span class="wq-blk ' + x.k + '" style="left:' + ap(s) + "%;width:" + (ap(e) - ap(s)).toFixed(3) + '%"><span class="wq-tip">' + nm + ' · <span class="num">' + d + "</span> " + t("د", "min") +
+        '<small><span class="num">' + x.s + "–" + x.e + "</span> · " + tag + "</small></span></span>";
+    });
+    h += '<div class="wq-nowl" style="left:' + ap(NOW) + '%"></div>';
+    q(".wq-tline").innerHTML = h;
+    var ax = "";
+    for (var hr = 8; hr <= 14; hr += 2) ax += '<span style="left:' + ap(hr * 60) + '%">' + hr + ":00</span>";
+    q(".wq-tax").innerHTML = ax;
+    var tot = {}, order = [];
+    ACT.forEach(function (x) { if (x.a === "prayer") return; if (!tot[x.a]) { tot[x.a] = { x: x, m: 0 }; order.push(x.a); } tot[x.a].m += mins(x.e) - mins(x.s); });
+    order.sort(function (a, b) { return tot[b].m - tot[a].m; });
+    var max = tot[order[0]].m, l = "";
+    order.slice(0, 6).forEach(function (a) {
+      var o = tot[a], bad = o.x.k === "bad";
+      l += '<div class="wq-arow"><span class="fv" style="background:' + o.x.fv + '">' + o.x.l + '</span><span class="nm">' + a + (bad ? " <small>" + t("مشتّت", "distraction") + "</small>" : "") +
+        '</span><span class="br"><i style="width:' + (o.m / max * 100).toFixed(1) + "%;--k:" + (bad ? "var(--r)" : "var(--w)") + '"></i></span><span class="tm num">' + Math.floor(o.m / 60) + ":" + ("0" + o.m % 60).slice(-2) + "</span></div>";
+    });
+    q(".wq-alist").innerHTML = l;
+    function getSide() { return 0; }
+  })();
+
+  /* ---------- blocking */
+  var BL = [
+    { id: "social", ar: "مواقع التواصل", en: "Social media", s: "X · Instagram · TikTok", sch: ["أثناء جلسات التركيز", "During focus sessions"], on: 1, ic: "i-block" },
+    { id: "video", ar: "الفيديو", en: "Video", s: "YouTube · Netflix", sch: ["يوميًا 09:00–17:00", "Daily 09:00–17:00"], on: 1, ic: "i-mon" },
+    { id: "news", ar: "الأخبار", en: "News", s: "Reddit · Google News", sch: ["أيام العمل", "Weekdays"], on: 0, ic: "i-globe" },
+    { id: "adhan", ar: "وقت الأذان", en: "At adhan time", s: t("كل المشتّتات لمدة 20 دقيقة", "Every distraction for 20 minutes"), sch: ["مع كل صلاة", "With every prayer"], on: 1, ic: "i-moon" }
+  ];
+  BL.forEach(function (b) { b.on0 = b.on; });
+  function renderBlock() {
+    var h = "", n = 0;
+    BL.forEach(function (b) {
+      if (b.on) n++;
+      h += '<div class="wq-brow' + (b.on ? " on" : "") + '" data-blk="' + b.id + '"><span class="bi"><svg aria-hidden="true"><use href="#' + b.ic + '"/></svg></span><span class="bt"><b>' + t(b.ar, b.en) + "</b><span>" + b.s +
+        '</span></span><span class="bs">' + t(b.sch[0], b.sch[1]) + '</span><button type="button" class="wq-tog" aria-label="toggle"></button></div>';
+    });
+    q(".wq-blist").innerHTML = h;
+    q(".wq-bn").textContent = n;
+  }
+
+  /* ---------- prayer */
+  var prayed = false;
+  function renderPray() {
+    var rows = [
+      { ar: "الفجر", en: "Fajr", t: "05:10", st: "ok" }, { ar: "الشروق", en: "Sunrise", t: "06:32", st: "sun" },
+      { ar: "الظهر", en: "Dhuhr", t: "11:53", st: prayed ? "ok" : "btn" }, { ar: "العصر", en: "Asr", t: "14:55", st: "nx" },
+      { ar: "المغرب", en: "Maghrib", t: "17:15" }, { ar: "العشاء", en: "Isha", t: "18:45" }
+    ], h = "";
+    rows.forEach(function (r) {
+      h += '<div class="wq-prow' + (r.st === "nx" ? " nx" : "") + (r.st === "sun" ? " sun" : "") + '">' +
+        (r.st === "sun" ? '<span class="wq-pck" style="border-color:transparent"></span>' : '<span class="wq-pck' + (r.st === "ok" ? " ok" : "") + '">' + (r.st === "ok" ? CHECK : "") + "</span>") +
+        '<span class="pn">' + t(r.ar, r.en) + '</span><span class="tm num">' + r.t + "</span>" +
+        (r.st === "btn" ? '<button type="button" class="wq-prayed">' + t("صلّيت", "I prayed") + "</button>" : "") +
+        (r.st === "ok" && r.en === "Dhuhr" ? '<span class="wq-okt">' + t("في وقتها", "On time") + "</span>" : "") +
+        (r.st === "nx" ? '<span class="nx-t">' + t("بعد", "in") + ' <span class="num wq-cd">' + cdText() + "</span></span>" : "") + "</div>";
+    });
+    q(".wq-plist").innerHTML = h;
+  }
+
+  /* ---------- live clock: fake "now" 13:40, counts down to Asr 14:55 */
+  var t0 = Date.now(), ASR = (14 * 60 + 55) * 60;
+  function cdText() {
+    var left = Math.max(0, Math.round(ASR - (NOW * 60 + (Date.now() - t0) / 1000)));
+    var h = Math.floor(left / 3600), m = Math.floor(left % 3600 / 60), s = left % 60;
+    return h + ":" + ("0" + m).slice(-2) + ":" + ("0" + s).slice(-2);
+  }
+  /* focus session */
+  var F = { run: false, dur: 25, end: 0 }, C = 2 * Math.PI * 50;
+  function renderFocus() {
+    var fc = q(".wq-fc"), arc = q(".wq-ring .arc"), left = F.run ? Math.max(0, F.end - Date.now()) : F.dur * 60000;
+    var s = Math.ceil(left / 1000), mm = Math.floor(s / 60), ss = s % 60;
+    q(".wq-ft").textContent = mm + ":" + ("0" + ss).slice(-2);
+    arc.style.strokeDashoffset = F.run ? (C * (1 - left / (F.dur * 60000))).toFixed(2) : C.toFixed(2);
+    fc.classList.toggle("run", F.run);
+    var b = q(".wq-start");
+    b.classList.toggle("stop", F.run);
+    b.innerHTML = F.run ? t("إيقاف", "Stop") : t("ابدأ الجلسة", "Start session");
+    q(".wq-fs").innerHTML = F.run ? t("متبقٍ", "left") : t("جاهز", "Ready");
+    qa("[data-dur]").forEach(function (x) { x.classList.toggle("on", +x.getAttribute("data-dur") === F.dur); });
+  }
+  function tick() {
+    var c = cdText();
+    qa(".wq-cd").forEach(function (x) { x.textContent = c; });
+    if (F.run) {
+      var left = Math.max(0, F.end - Date.now()), s = Math.ceil(left / 1000);
+      q(".wq-ft").textContent = Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2);
+      q(".wq-ring .arc").style.strokeDashoffset = (C * (1 - left / (F.dur * 60000))).toFixed(2);
+      if (!left) { F.run = false; renderFocus(); }
+    }
+  }
+  setInterval(tick, 500);
+
+  /* ---------- views + clicks */
+  function go(v) {
+    closePop();
+    qa("[data-go]").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-go") === v); });
+    qa(".wq-view").forEach(function (x) { x.classList.toggle("on", x.getAttribute("data-view") === v); });
+  }
+  win.addEventListener("click", function (e) {
+    var el = e.target.closest ? e.target : e.target.parentNode, x;
+    if ((x = el.closest("[data-go]"))) return go(x.getAttribute("data-go"));
+    if ((x = el.closest(".wq-ev"))) return openPop(+x.getAttribute("data-ev"), x);
+    if (el.closest(".wq-pop")) return;
+    closePop();
+    if ((x = el.closest("[data-cal]"))) return toggleCal(x.getAttribute("data-cal"));
+    if ((x = el.closest("[data-mode]"))) { tmode = x.getAttribute("data-mode"); return renderTasks(); }
+    if ((x = el.closest(".wq-ck"))) { var k = TASKS[+x.closest("[data-task]").getAttribute("data-task")]; k.done = !k.done; return renderTasks(); }
+    if ((x = el.closest("[data-dur]"))) { if (!F.run) { F.dur = +x.getAttribute("data-dur"); renderFocus(); } return; }
+    if (el.closest(".wq-start")) { F.run = !F.run; F.end = Date.now() + F.dur * 60000; return renderFocus(); }
+    if ((x = el.closest(".wq-tog"))) { var id = x.closest("[data-blk]").getAttribute("data-blk"); BL.forEach(function (b) { if (b.id === id) b.on = !b.on; }); return renderBlock(); }
+    if (el.closest(".wq-prayed")) { prayed = true; return renderPray(); }
+  });
+  win.addEventListener("keydown", function (e) { if (e.key === "Escape") closePop(); });
+
+  function resetAll() {
+    closePop();
+    ["work", "personal", "pray"].forEach(function (c) { win.classList.remove("off-" + c); qa('[data-cal="' + c + '"]').forEach(function (b) { b.classList.remove("off"); }); });
+    TASKS.forEach(function (k) { k.done = k.d0; }); tmode = "list";
+    BL.forEach(function (b) { b.on = b.on0; });
+    prayed = false; F.run = false; F.dur = 25;
+    renderTasks(); renderBlock(); renderPray(); renderFocus();
+  }
+  resetAll();
+
+  /* ---------- the demo cursor: a loop of real actions, mountain speed graph (ease in 75% / out 75%) */
+  var reduced = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var cur = q(".wq-cur"), rip = q(".wq-rip"), demo = false, acting = false, timers = [], hov = null;
+  var pos = null, last = Date.now(), inside = false, started = false;
+  var STEPS = [
+    ["wait", 700],
+    ["click", '[data-demo="ev"]'], ["wait", 1900],
+    ["click", '.wq-sb [data-cal="personal"]'], ["wait", 1100],
+    ["click", '.wq-sb [data-cal="personal"]'], ["wait", 700],
+    ["go", "pray"], ["wait", 500], ["click", ".wq-prayed"], ["wait", 1700],
+    ["go", "tasks"], ["wait", 400], ['click', '[data-task="1"] .wq-ck'], ["wait", 900], ["click", '[data-mode="board"]'], ["wait", 1800],
+    ["go", "focus"], ["wait", 400], ["click", ".wq-start"], ["wait", 2400],
+    ["go", "act"], ["wait", 300], ["hover", ".wq-blk.bad"], ["wait", 2000],
+    ["go", "block"], ["wait", 400], ["click", '[data-blk="news"] .wq-tog'], ["wait", 1600],
+    ["go", "cal"], ["wait", 500], ["reset"]
+  ];
+  function later(f, ms) { timers.push(setTimeout(f, ms)); }
+  function vis(el) { return el && el.getClientRects().length > 0 && el.offsetParent !== null; }
+  function find(sel) { return qa(sel).filter(vis)[0]; }
+  function place(p, d) {
+    cur.style.transitionDuration = d + "s, .4s";
+    cur.style.transform = "translate(" + (p.x - 3).toFixed(1) + "px," + (p.y - 3).toFixed(1) + "px)";
+    pos = p;
+  }
+  function moveTo(el, cb) {
+    var w = win.getBoundingClientRect(), r = el.getBoundingClientRect();
+    var p = { x: r.left - w.left + Math.min(r.width / 2, 46), y: r.top - w.top + r.height / 2 };
+    if (getComputedStyle(win).direction === "rtl" && r.width > 92) p.x = r.right - w.left - 46;
+    var dx = p.x - pos.x, dy = p.y - pos.y, d = Math.min(1.1, 0.8 + Math.sqrt(dx * dx + dy * dy) / 1800);
+    place(p, d.toFixed(2));
+    later(cb, d * 1000 + 60);
+  }
+  function press(el, cb) {
+    cur.classList.add("down");
+    rip.style.left = pos.x + "px"; rip.style.top = pos.y + "px";
+    rip.classList.remove("go"); void rip.offsetWidth; rip.classList.add("go");
+    later(function () {
+      cur.classList.remove("down");
+      acting = true; try { el.click(); } finally { acting = false; }
+      cb();
+    }, 140);
+  }
+  function unhover() { if (hov) { hov.classList.remove("dh"); hov = null; } }
+  function run(i) {
+    if (!demo) return;
+    if (i >= STEPS.length) i = 0;
+    var s = STEPS[i], next = function () { run(i + 1); };
+    if (s[0] === "wait") return later(next, s[1]);
+    if (s[0] === "reset") { resetAll(); return later(next, 0); }
+    unhover();
+    var el = s[0] === "go" ? find('[data-go="' + s[1] + '"]') : find(s[1]);
+    if (!el) return later(next, 0);
+    moveTo(el, function () {
+      if (s[0] === "hover") { el.classList.add("dh"); hov = el; return later(next, 200); }
+      el.classList.add("dh"); hov = el;
+      press(el, function () { unhover(); later(next, 380); });
+    });
+  }
+  function startDemo() {
+    if (reduced || demo) return;
+    demo = true; started = true;
+    resetAll(); go("cal");
+    if (!pos) { var w = win.getBoundingClientRect(); place({ x: w.width * 0.55, y: w.height * 0.72 }, 0); }
+    cur.classList.remove("gone");
+    run(0);
+  }
+  function stopDemo() {
+    if (!demo) return;
+    demo = false; timers.forEach(clearTimeout); timers = [];
+    unhover(); cur.classList.add("gone"); cur.classList.remove("down");
+  }
+  function user() { if (acting) return; last = Date.now(); stopDemo(); }
+  ["pointerdown", "mousedown", "touchstart", "keydown"].forEach(function (n) { win.addEventListener(n, user, { passive: true }); });
+  win.addEventListener("click", function () { if (!acting) user(); }, true);
+  win.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") inside = true; });
+  win.addEventListener("pointerleave", function () { inside = false; last = Date.now(); });
+  win.addEventListener("pointermove", function () { if (!demo) last = Date.now(); }, { passive: true });
+  win.addEventListener("touchend", function () { inside = false; last = Date.now(); }, { passive: true });
+  setInterval(function () { if (started && !demo && !inside && Date.now() - last > 12000) startDemo(); }, 1000);
+  if (reduced) return;
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (en) { if (en[0].isIntersecting && !started) { io.disconnect(); startDemo(); } }, { threshold: 0.3 });
+    io.observe(win);
+  } else startDemo();
+})();
+</script>
+    </section>
+
+    <section id="features" class="sec">
+      <div class="sh">
+        <span class="kicker"><span class="ar">المزايا</span><span class="en">Features</span></span>
+        <h2><span class="ar">ستة أدوات كنت تستعمل لها ستة تطبيقات</span><span class="en">Six tools you used to need six apps for</span></h2>
+        <p><span class="ar">كلها تعرف بعضها: الحظر يقرأ تقويمك، والتركيز يقرأ تتبّع وقتك، والصلاة تظهر في التقويم وتوقف الحظر.</span><span class="en">They all know each other: blocking reads your calendar, focus reads your tracked time, and prayers appear in the calendar and pause blocking.</span></p>
+      </div>
+
+      <div class="grid">
+
+        <!-- Tasks -->
+        <article class="card">
+          <div class="t">
+            <span class="ic"><svg aria-hidden="true"><use href="#i-tasks"/></svg></span>
+            <h3><span class="ar">المهام</span><span class="en">Tasks</span></h3>
+          </div>
+          <p><span class="ar">قاعدة بيانات مهام على طريقة Notion: قائمة أو جدول أو لوحة، مع صفحة لكل مهمة فيها نص وقائمة تحقق.</span><span class="en">A Notion-style task database: list, table or board, with a page for each task holding notes and a checklist.</span></p>
+          <div class="win" aria-hidden="true">
+            <div class="bar"><div class="lights"><i></i><i></i><i></i></div><span class="ttl"><span class="ar">المهام</span><span class="en">Tasks</span></span></div>
+            <div class="body">
+              <div class="row">
+                <div class="seg"><b><span class="ar">قائمة</span><span class="en">List</span></b><b><span class="ar">جدول</span><span class="en">Table</span></b><b class="on"><span class="ar">لوحة</span><span class="en">Board</span></b></div>
+                <span class="sp"></span><span class="mut"><span class="ar">بحث…</span><span class="en">Search…</span></span>
+              </div>
+              <div class="board">
+                <div class="col">
+                  <div class="h"><span class="dot" style="background:#A1A4AA"></span>Not started <span class="mut">2</span></div>
+                  <div class="tcard"><span class="ar">تجهيز عرض الاجتماع</span><span class="en">Prepare meeting slides</span><div class="s"><span class="ar">الخميس</span><span class="en">Thu</span></div></div>
+                  <div class="tcard"><span class="ar">قراءة الفصل الثالث</span><span class="en">Read chapter 3</span></div>
+                </div>
+                <div class="col">
+                  <div class="h"><span class="dot" style="background:var(--blue)"></span>In progress <span class="mut">1</span></div>
+                  <div class="tcard"><span class="ar">كتابة التقرير الشهري</span><span class="en">Write the monthly report</span><div class="s"><span class="num">3/5</span><span class="ar">اليوم</span><span class="en">Today</span></div><div class="prog"><i style="width:60%"></i></div></div>
+                </div>
+                <div class="col">
+                  <div class="h"><span class="dot" style="background:var(--c-green)"></span>Done <span class="mut">1</span></div>
+                  <div class="tcard" style="opacity:.55"><span class="ar">دفع الفاتورة</span><span class="en">Pay the bill</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <ul>
+            <li><span class="ar">تصفية وترتيب وبحث وعروض محفوظة وقوالب</span><span class="en">Filters, sorting, search, saved views and templates</span></li>
+            <li><span class="ar">استيراد قاعدة بيانات Notion من ملف CSV</span><span class="en">Import a Notion database from CSV</span></li>
+          </ul>
+        </article>
+
+        <!-- Calendar -->
+        <article class="card">
+          <div class="t">
+            <span class="ic"><svg aria-hidden="true"><use href="#i-cal"/></svg></span>
+            <h3><span class="ar">التقويم</span><span class="en">Calendar</span></h3>
+          </div>
+          <p><span class="ar">تقويمك الحقيقي من تقويم النظام، في الاتجاهين: ما تضيفه أو تعدّله أو تحذفه في وقتي يظهر في تقويمك، والعكس.</span><span class="en">Your real calendars, through the system calendar, both ways: what you add, edit or delete in Waqti shows up in your calendar, and the other way round.</span></p>
+          <div class="win" aria-hidden="true">
+            <div class="bar"><div class="lights"><i></i><i></i><i></i></div><span class="ttl"><span class="ar">التقويم</span><span class="en">Calendar</span></span></div>
+            <div class="body">
+              <div class="cal">
+                <div class="hd"></div>
+                <div class="hd"><span class="ar">الجمعة</span><span class="en">Fri</span> <span class="num">11</span></div>
+                <div class="hd today"><span class="ar">السبت</span><span class="en">Sat</span> <span class="num">12</span></div>
+                <div class="hd"><span class="ar">الأحد</span><span class="en">Sun</span> <span class="num">13</span></div>
+                <div class="hours num"><span style="top:30px">13</span><span style="top:60px">14</span><span style="top:90px">15</span><span style="top:120px">16</span></div>
+                <div class="day">
+                  <div class="ev blue" style="top:4px;height:44px"><b><span class="ar">مراجعة المشروع</span><span class="en">Project review</span></b></div>
+                  <div class="ev prep" style="top:56px;height:8px"></div>
+                  <div class="ev pray" style="top:64px;height:24px"><b><span class="ar">صلاة الظهر</span><span class="en">Dhuhr prayer</span></b></div>
+                  <div class="ev green" style="top:96px;height:50px"><b><span class="ar">كتابة</span><span class="en">Writing</span></b></div>
+                </div>
+                <div class="day">
+                  <div class="ev purple" style="top:2px;height:50px"><b><span class="ar">عمل عميق</span><span class="en">Deep work</span></b><small><span class="ar">الحظر يعمل</span><span class="en">Blocking on</span></small></div>
+                  <div class="ev prep" style="top:56px;height:8px"></div>
+                  <div class="ev pray" style="top:64px;height:24px"><b><span class="ar">صلاة الظهر</span><span class="en">Dhuhr prayer</span></b></div>
+                  <div class="nowline" style="top:104px"></div>
+                </div>
+                <div class="day">
+                  <div class="ev prep" style="top:56px;height:8px"></div>
+                  <div class="ev pray" style="top:64px;height:24px"><b><span class="ar">صلاة الظهر</span><span class="en">Dhuhr prayer</span></b></div>
+                  <div class="ev blue" style="top:100px;height:40px"><b><span class="ar">مكالمة</span><span class="en">Call</span></b></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <ul>
+            <li><span class="ar">أي حساب أضفته إلى تقويم النظام (iCloud وGoogle وغيرهما)</span><span class="en">Any account added to the system calendar (iCloud, Google and others)</span></li>
+            <li><span class="ar">الصلوات وأوقات الحظر تظهر فوق أسبوعك</span><span class="en">Prayers and blocking times shown over your week</span></li>
+          </ul>
+        </article>
+
+        <!-- Tracking -->
+        <article class="card">
+          <div class="t">
+            <span class="ic"><svg aria-hidden="true"><use href="#i-clock"/></svg></span>
+            <h3><span class="ar">تتبّع الوقت تلقائيًا</span><span class="en">Automatic time tracking</span></h3>
+          </div>
+          <p><span class="ar">يسجّل وقتي التطبيق الذي أمامك وعنوان النافذة والموقع في المتصفح، ويعرف متى ابتعدت عن الجهاز. لا شيء تشغّله أو توقفه.</span><span class="en">Waqti records the app in front of you, the window title and the site in your browser, and knows when you step away. Nothing to start or stop.</span></p>
+          <div class="win" aria-hidden="true">
+            <div class="bar"><div class="lights"><i></i><i></i><i></i></div><span class="ttl"><span class="ar">النشاطات</span><span class="en">Activities</span></span></div>
+            <div class="body">
+              <div class="row"><b style="font-weight:500"><span class="ar">اليوم</span><span class="en">Today</span></b><span class="sp"></span><span class="mut num">6h 12m</span></div>
+              <div class="band">
+                <i style="flex:3;background:var(--c-blue)"></i><i style="flex:1;background:#D9DADD"></i><i style="flex:2;background:var(--c-green)"></i><i style="flex:.6;background:var(--c-red)"></i><i style="flex:2.4;background:var(--c-blue)"></i><i style="flex:1.2;background:var(--c-purple)"></i><i style="flex:.8;background:#D9DADD"></i>
+              </div>
+              <div class="list">
+                <div class="lit"><span class="fav" style="background:#3B6FD8">D</span><span class="nm"><span class="ar">محرر المستندات</span><span class="en">Docs editor</span> <small><span class="ar">· التقرير</span><span class="en">· Report</span></small></span><span class="bar2" style="width:42%"></span><span class="sp"></span><span class="tm num">2h 31m</span></div>
+                <div class="lit"><span class="fav" style="background:#1E9E62">w</span><span class="nm num" style="text-align:start">wikipedia.org</span><span class="bar2" style="width:22%;background:var(--c-green)"></span><span class="sp"></span><span class="tm num">1h 14m</span></div>
+                <div class="lit"><span class="fav" style="background:#8A4FD0">M</span><span class="nm"><span class="ar">البريد</span><span class="en">Mail</span></span><span class="bar2" style="width:14%;background:var(--c-purple)"></span><span class="sp"></span><span class="tm num">48m</span></div>
+                <div class="lit"><span class="fav" style="background:#D33A3A">▶</span><span class="nm num" style="text-align:start">youtube.com</span><span class="bar2" style="width:8%;background:var(--c-red)"></span><span class="sp"></span><span class="tm num">22m</span></div>
+                <div class="lit"><span class="fav" style="background:#B5B7BC">z</span><span class="nm mut"><span class="ar">بعيد عن الجهاز</span><span class="en">Away</span></span><span class="bar2" style="width:12%;background:#D9DADD"></span><span class="sp"></span><span class="tm num">41m</span></div>
+              </div>
+            </div>
+          </div>
+          <ul>
+            <li><span class="ar">أيقونات المواقع والتطبيقات، ومشاريع من تقاويمك</span><span class="en">Site and app icons, and projects from your calendars</span></li>
+            <li><span class="ar">«ماذا فعلت؟» عند عودتك بعد غياب</span><span class="en">“What did you do?” when you come back after a break</span></li>
+            <li><span class="ar">إحصائيات وتقارير، وتصدير CSV وHTML</span><span class="en">Stats and reports, with CSV and HTML export</span></li>
+          </ul>
+        </article>
+
+        <!-- Focus -->
+        <article class="card">
+          <div class="t">
+            <span class="ic"><svg aria-hidden="true"><use href="#i-focus"/></svg></span>
+            <h3><span class="ar">جلسات التركيز</span><span class="en">Focus sessions</span></h3>
+          </div>
+          <p><span class="ar">أنت من يحدد ما يُعدّ عملًا في كل جلسة: تطبيقات ومواقع، وأجزاء من المواقع (بحث إنستغرام عمل، وReels ليست عملًا)، وكلمات مشروعك. وفي نهايتها مراجعة قصيرة.</span><span class="en">You decide what counts as work in each session: apps, sites, parts of sites (Instagram search is work, Reels is not) and your project’s keywords. A short review closes it.</span></p>
+          <div class="win" aria-hidden="true">
+            <div class="bar"><div class="lights"><i></i><i></i><i></i></div><span class="ttl"><span class="ar">جلسات التركيز</span><span class="en">Focus sessions</span></span></div>
+            <div class="body" style="display:grid;gap:9px">
+              <div class="row">
+                <div><div class="mut"><span class="ar">كتابة التقرير الشهري</span><span class="en">Write the monthly report</span></div><div class="timer num">42:10</div></div>
+                <span class="sp"></span>
+                <span class="pill" style="background:var(--c-green-bg);color:var(--c-green-tx)"><span class="dot" style="background:var(--c-green)"></span><span class="ar">الحظر يعمل</span><span class="en">Blocking on</span></span>
+              </div>
+              <div class="chips">
+                <span class="chip"><span class="ar">محرر المستندات</span><span class="en">Docs editor</span></span>
+                <span class="chip num">instagram.com</span>
+                <span class="chip no">Reels</span>
+                <span class="chip"><span class="ar">كلمة: «التقرير»</span><span class="en">keyword: “report”</span></span>
+              </div>
+              <div class="review">
+                <div class="row"><b style="font-weight:500"><span class="ar">مراجعة الجلسة</span><span class="en">Session review</span></b><span class="sp"></span><span class="stars">★★★★☆</span></div>
+                <div class="meter"><i style="width:86%;background:var(--c-blue)"></i><i style="width:14%;background:var(--c-red)"></i></div>
+                <div class="row mut"><span><span class="ar">تركيز</span><span class="en">Focus</span> <span class="num">86%</span></span><span class="sp"></span><span><span class="ar">هل تشتّت؟ قليلًا</span><span class="en">Distracted? A little</span></span></div>
+              </div>
+            </div>
+          </div>
+          <ul>
+            <li><span class="ar">احفظ ما يُعدّ عملًا لحدث في التقويم، فيصبح الحدث جلسة تركيز تلقائيًا</span><span class="en">Save what counts as work for a calendar event and it becomes a focus session by itself</span></li>
+            <li><span class="ar">يمكنها حظر المشتّتات أثناء الجلسة وإبقاء أدوات العمل مفتوحة</span><span class="en">Can block distractions during the session while your work stays open</span></li>
+          </ul>
+        </article>
+
+        <!-- Blocking -->
+        <article class="card">
+          <div class="t">
+            <span class="ic"><svg aria-hidden="true"><use href="#i-block"/></svg></span>
+            <h3><span class="ar">حظر المواقع والتطبيقات</span><span class="en">Website and app blocking</span></h3>
+          </div>
+          <p><span class="ar">قوائم حظر تعمل دائمًا أو بجدول أسبوعي أو خلال أحداث تقويمك، مع استراحات، وستة أنواع من الأقفال حتى لا تتراجع عن قرارك.</span><span class="en">Block lists that run always, on a weekly schedule or during your calendar events, with breaks, and six kinds of lock so you can’t back out.</span></p>
+          <div class="win" aria-hidden="true">
+            <div class="bar"><div class="lights"><i></i><i></i><i></i></div><span class="ttl"><span class="ar">الحظر</span><span class="en">Blocking</span></span></div>
+            <div class="body">
+              <div class="blk">
+                <div class="row"><span class="tog"></span><b style="font-weight:500"><span class="ar">شبكات التواصل</span><span class="en">Social media</span></b><span class="sp"></span><span class="pill" style="background:var(--c-green-bg);color:var(--c-green-tx)"><span class="ar">يعمل الآن</span><span class="en">On now</span></span></div>
+                <div class="row mut" style="flex-wrap:wrap;gap:4px 10px"><span><span class="ar">جدول أسبوعي</span><span class="en">Weekly schedule</span></span><span>·</span><span><span class="ar">بومودورو</span><span class="en">Pomodoro</span> <span class="num">25/5</span></span><span>·</span><span>🔒 <span class="ar">نص عشوائي</span><span class="en">Random text</span></span></div>
+              </div>
+              <div class="blk">
+                <div class="row"><span class="tog off"></span><b style="font-weight:500"><span class="ar">الأخبار</span><span class="en">News</span></b><span class="sp"></span><span class="mut"><span class="ar">في انتظار وقته</span><span class="en">Waiting</span></span></div>
+                <div class="row mut"><span><span class="ar">من التقويم</span><span class="en">From calendar</span></span><span>·</span><span><span class="ar">وقت مسموح</span><span class="en">Allowance</span> <span class="num">15</span><span class="ar"> د في اليوم</span><span class="en"> min/day</span></span></div>
+              </div>
+              <div class="locks">
+                <span><span class="ar">بدون قفل</span><span class="en">No lock</span></span>
+                <span><span class="ar">مؤقت</span><span class="en">Timer</span></span>
+                <span class="on"><span class="ar">نص عشوائي</span><span class="en">Random text</span></span>
+                <span><span class="ar">نافذة زمنية</span><span class="en">Time window</span></span>
+                <span><span class="ar">مهلة</span><span class="en">Delay</span></span>
+                <span><span class="ar">حتى إعادة التشغيل</span><span class="en">Until restart</span></span>
+              </div>
+            </div>
+          </div>
+          <ul>
+            <li><span class="ar">تجميد الشاشة كلها بعدّ تنازلي حين تريد الابتعاد فعلًا</span><span class="en">Freeze the whole screen with a countdown when you really need to step away</span></li>
+            <li><span class="ar">على الماك، حظر المواقع يحتاج إلى خدمة صغيرة تُثبَّت بكلمة سر الجهاز مرة واحدة</span><span class="en">On the Mac, website blocking uses a small service installed once with your Mac password</span></li>
+          </ul>
+        </article>
+
+        <!-- Prayer -->
+        <article class="card">
+          <div class="t">
+            <span class="ic"><svg aria-hidden="true"><use href="#i-moon"/></svg></span>
+            <h3><span class="ar">مواقيت الصلاة</span><span class="en">Prayer times</span></h3>
+          </div>
+          <p><span class="ar">المواقيت الرسمية لوزارة الأوقاف والشؤون الإسلامية المغربية: ألصق رابط مدينتك من yabiladi مرة واحدة، ويحدّثها وقتي بنفسه. تظهر في التقويم وقتًا للاستعداد ثم وقتًا للصلاة.</span><span class="en">The official times of Morocco’s Ministry of Habous and Islamic Affairs: paste your city’s yabiladi link once and Waqti keeps them up to date. They appear in your calendar as time to get ready, then time to pray.</span></p>
+          <div class="win" aria-hidden="true">
+            <div class="bar"><div class="lights"><i></i><i></i><i></i></div><span class="ttl"><span class="ar">الصلاة</span><span class="en">Prayer</span></span></div>
+            <div class="body">
+              <div class="count"><b><span class="ar">العصر</span><span class="en">Asr</span></b><span class="mut"><span class="ar">بعد</span><span class="en">in</span> <span class="num">01:12:40</span></span></div>
+              <div class="pr">
+                <div class="p"><span class="chk ok">✓</span><span class="ar">الفجر</span><span class="en">Fajr</span><span class="sp"></span><span class="tm num">06:38</span></div>
+                <div class="p"><span class="chk late">✓</span><span class="ar">الظهر</span><span class="en">Dhuhr</span><span class="sp"></span><span class="tm num">13:18</span></div>
+                <div class="p next"><span class="chk wait" style="border-color:var(--blue)"></span><b style="font-weight:500"><span class="ar">العصر</span><span class="en">Asr</span></b><span class="sp"></span><span class="tm num">15:52</span></div>
+                <div class="p mut"><span class="chk wait"></span><span class="ar">المغرب</span><span class="en">Maghrib</span><span class="sp"></span><span class="tm num">18:17</span></div>
+                <div class="p mut"><span class="chk wait"></span><span class="ar">العشاء</span><span class="en">Isha</span><span class="sp"></span><span class="tm num">19:38</span></div>
+              </div>
+            </div>
+          </div>
+          <ul>
+            <li><span class="ar">تنبيه للاستعداد وتنبيه عند الأذان، وإيقاف الحظر وقت الصلاة إن أردت</span><span class="en">A get-ready alert and an adhan alert, and blocking can pause at prayer time</span></li>
+            <li><span class="ar">سجل الصلاة: يعرف إن قمت عن الجهاز بعد الأذان، ولك أن تصحّحه</span><span class="en">Prayer log: notices if you left the computer after the adhan, and you can correct it</span></li>
+          </ul>
+        </article>
+
+      </div>
+    </section>
+
+    <section id="reminders" class="sec">
+      <div class="sh">
+        <span class="kicker"><span class="ar">الإشعارات</span><span class="en">Notifications</span></span>
+        <h2><span class="ar">إشعارات تذكّرك في وقتها</span><span class="en">Reminders that arrive on time</span></h2>
+        <p><span class="ar">تنبيهات هادئة من وقتي على شاشتك، تصلك في اللحظة المناسبة.</span><span class="en">Calm alerts from Waqti on your screen, at the right moment.</span></p>
+      </div>
+      <div class="ntf-stage">
+        <div class="ntf-col">
+          <div class="ntf-item"><div class="ntf"><svg viewBox="100 100 824 824" aria-hidden="true"><use href="#appicon" width="1024" height="1024"/></svg><div class="nb"><div class="nh"><b><span class="ar">استعد لصلاة الظهر</span><span class="en">Get ready for Dhuhr</span></b><time class="num">12:06</time></div><p><span class="ar">الأذان بعد 5 دقائق: وقت الوضوء والاستعداد.</span><span class="en">Adhan in 5 minutes: time for wudu and getting ready.</span></p></div></div><p class="ntf-cap"><span class="ar">قبل الأذان بالمدة التي تختارها، ليكون عندك وقت للوضوء والاستعداد.</span><span class="en">Before the adhan, by as many minutes as you choose, so you have time to get ready.</span></p></div>
+          <div class="ntf-item"><div class="ntf-x"><span class="close" aria-hidden="true">✕</span><div class="ntf"><svg viewBox="100 100 824 824" aria-hidden="true"><use href="#appicon" width="1024" height="1024"/></svg><div class="nb"><div class="nh"><b><span class="ar">حان وقت صلاة الظهر · قم للصلاة</span><span class="en">It’s time for Dhuhr · Go pray</span></b><time class="num">12:11</time></div><p><span class="ar">الأذان 12:11 · سأذكّرك حتى تصلّي.</span><span class="en">Adhan 12:11 · I’ll keep reminding you until you pray.</span><br><b class="late"><span class="ar">متأخر</span><span class="en">Late</span> <span class="num">4:12</span></b></p><div class="na"><span class="pri"><span class="ar">صلّيت</span><span class="en">I prayed</span></span><span class="go"><span class="ar">أنا ذاهب الآن</span><span class="en">I’m going now</span></span><span><span class="ar">ذكّرني بعد قليل</span><span class="en">Remind me soon</span></span></div></div></div></div>
+            <p class="ntf-cap"><span class="ar">يعود كل بضع دقائق حتى تضغط «صلّيت»، والعدّاد الأحمر يبيّن كم تأخرت عن الأذان. «أنا ذاهب الآن» يخفيه ويتأكد من الماوس أنك تركت الجهاز فعلًا، وعند عودتك تُسجَّل الصلاة في وقتها. وزر ✕ يصغّره إلى شارة صغيرة:</span><span class="en">It comes back every few minutes until you press “I prayed”; the red counter shows how late you are. “I’m going now” hides it and checks the mouse to make sure you really left; when you’re back the prayer is logged on time. The ✕ shrinks it to a small pill:</span></p>
+            <div class="ntf-pillrow"><span class="ntf-pill"><svg viewBox="100 100 824 824" aria-hidden="true"><use href="#appicon" width="1024" height="1024"/></svg><i></i><span class="ar">الظهر</span><span class="en">Dhuhr</span> <span class="m"><span class="ar">· لم تصلِّ بعد ·</span><span class="en">· not prayed yet ·</span> <b class="late"><span class="ar">متأخر</span><span class="en">Late</span> <span class="num">4:12</span></b></span> <span class="px" aria-hidden="true">✕</span></span></div>
+            <p class="ntf-cap"><span class="ar">وإذا خرج وقت الصلاة بلا «صلّيت»، يسجّلها سجل يومك فائتة.</span><span class="en">If the prayer time ends without “I prayed”, the day’s log marks it as missed.</span></p></div>
+        </div>
+        <div class="ntf-col">
+          <div class="ntf-item"><div class="ntf"><svg viewBox="100 100 824 824" aria-hidden="true"><use href="#appicon" width="1024" height="1024"/></svg><div class="nb"><div class="nh"><b><span class="ar">تشتّت أثناء الجلسة</span><span class="en">Distracted during a session</span></b><time class="num">14:20</time></div><p><span class="ar">تستخدم Instagram منذ 3 دقائق خارج عمل جلسة «كتابة التقرير».</span><span class="en">You’ve been on Instagram for 3 minutes, outside the work of the session “Write the report”.</span></p></div></div><p class="ntf-cap"><span class="ar">إذا خرجت عن عمل الجلسة إلى تطبيق مشتّت، ينبّهك بلطف.</span><span class="en">If you drift from the session’s work to a distracting app, it nudges you.</span></p></div>
+          <div class="ntf-item"><div class="ntf"><svg viewBox="100 100 824 824" aria-hidden="true"><use href="#appicon" width="1024" height="1024"/></svg><div class="nb"><div class="nh"><b><span class="ar">YouTube محظور</span><span class="en">YouTube is blocked</span></b><time class="num">15:02</time></div><p><span class="ar">بواسطة «وقت العمل». ركّز، وعُد إليه لاحقًا.</span><span class="en">By “Work time”. Focus, and come back to it later.</span></p></div></div><p class="ntf-cap"><span class="ar">التطبيقات والمواقع المحظورة لا تفتح، ويذكّرك بالقاعدة التي حظرتها.</span><span class="en">Blocked apps and sites won’t open, and it tells you which rule blocked them.</span></p></div>
+          <div class="ntf-item"><div class="ntf"><svg viewBox="100 100 824 824" aria-hidden="true"><use href="#appicon" width="1024" height="1024"/></svg><div class="nb"><div class="nh"><b><span class="ar">تقرير يومك</span><span class="en">Your day report</span></b><time class="num">21:30</time></div><p><span class="ar">على الجهاز 6س 20د · تركيز 78% · الصلوات 5/5 · مهام أُنجزت 4</span><span class="en">On the computer 6h 20m · Focus 78% · Prayers 5/5 · Tasks done 4</span></p></div></div><p class="ntf-cap"><span class="ar">وفي آخر اليوم، ملخّص سريع لوقتك وتركيزك وصلواتك ومهامك.</span><span class="en">And at the end of the day, a quick summary of your time, focus, prayers and tasks.</span></p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="privacy" class="sec">
+      <div class="sh">
+        <span class="kicker"><span class="ar">كيف يعمل</span><span class="en">How it works</span></span>
+        <h2><span class="ar">كل شيء يبقى على جهازك</span><span class="en">Everything stays on your device</span></h2>
+        <p><span class="ar">وقتي يرى ما تفعله على جهازك، ولهذا صُمّم ألا يرسله إلى أي مكان.</span><span class="en">Waqti sees what you do on your computer, which is exactly why it is built never to send it anywhere.</span></p>
+      </div>
+      <div class="cols">
+        <div class="colf">
+          <span class="ic"><svg aria-hidden="true"><use href="#i-mon"/></svg></span>
+          <h3><span class="ar">بلا خادم ولا حساب</span><span class="en">No server, no account</span></h3>
+          <p><span class="ar">لا تسجيل دخول، ولا مزامنة سحابية خاصة بنا. بياناتك ملفات عادية في مجلد على جهازك يمكنك نسخها أو حذفها.</span><span class="en">No sign-in and no cloud of ours. Your data is plain files in a folder on your computer that you can back up or delete.</span></p>
+        </div>
+        <div class="colf">
+          <span class="ic"><svg aria-hidden="true"><use href="#i-shield"/></svg></span>
+          <h3><span class="ar">بلا تتبّع ولا ذكاء اصطناعي</span><span class="en">No telemetry, no AI</span></h3>
+          <p><span class="ar">لا إحصاءات استخدام ولا إعلانات ولا نماذج ذكاء اصطناعي داخل التطبيق. الشيفرة مفتوحة ويمكن لأي أحد التحقق منها.</span><span class="en">No usage analytics, no ads and no AI models inside the app. The code is open for anyone to check.</span></p>
+        </div>
+        <div class="colf">
+          <span class="ic"><svg aria-hidden="true"><use href="#i-globe"/></svg></span>
+          <h3><span class="ar">الاتصال الوحيد بالإنترنت</span><span class="en">The only network use</span></h3>
+          <p><span class="ar">جلب صفحة مواقيت مدينتك، وأيقونات المواقع من المواقع نفسها. لا يُرسل شيء من نشاطك.</span><span class="en">Fetching your city’s prayer-times page, and site icons from the sites themselves. Nothing about your activity is sent.</span></p>
+        </div>
+      </div>
+      <div class="flow" aria-hidden="true">
+        <span class="node"><span class="ar">التطبيقات والمتصفح</span><span class="en">Apps and browser</span></span><span class="arrow">→</span>
+        <span class="node"><span class="ar">تقويم النظام</span><span class="en">System calendar</span></span><span class="arrow">→</span>
+        <span class="node me"><span class="ar">وقتي</span><span class="en">Waqti</span></span><span class="arrow">→</span>
+        <span class="node"><span class="ar">ملفات على جهازك</span><span class="en">Files on your device</span></span>
+      </div>
+    </section>
+
+    <section id="install" class="sec">
+      <div class="sh">
+        <span class="kicker"><span class="ar">أول تشغيل</span><span class="en">First launch</span></span>
+        <h2><span class="ar">سيحذّرك النظام في المرة الأولى</span><span class="en">Your system will warn you the first time</span></h2>
+        <p><span class="ar">وقتي مشروع مجاني بلا شهادة توقيع مدفوعة، لذلك يطلب ماك وويندوز تأكيدك مرة واحدة. هذا طبيعي.</span><span class="en">Waqti is a free project without a paid signing certificate, so macOS and Windows ask you to confirm once. That is expected.</span></p>
+      </div>
+      <div class="two">
+        <div class="step">
+          <div class="t"><span class="ic"><svg aria-hidden="true"><use href="#i-apple"/></svg></span><h3>macOS</h3></div>
+          <ol>
+            <li><span class="ar">فكّ ضغط <code>Waqti-macOS.zip</code> وانقل <b>Waqti</b> إلى مجلد التطبيقات.</span><span class="en">Unzip <code>Waqti-macOS.zip</code> and move <b>Waqti</b> to Applications.</span></li>
+            <li><span class="ar">انقر على التطبيق بالزر الأيمن ثم اختر <b>فتح</b>، ثم <b>فتح</b> مرة أخرى. التطبيق غير موثّق (notarized) لدى Apple.</span><span class="en">Right-click the app and choose <b>Open</b>, then <b>Open</b> again. The app is not notarized by Apple.</span></li>
+            <li><span class="ar">اسمح بالأذونات التي يشرحها التطبيق عند أول تشغيل: التقويم، وتسهيلات الاستخدام لقراءة عناوين النوافذ، والتحكم في المتصفح لقراءة الموقع الحالي.</span><span class="en">Grant the permissions the app explains on first launch: Calendar, Accessibility for window titles, and browser automation for the current site.</span></li>
+          </ol>
+          <p class="note"><span class="ar">إن لم يظهر زر «فتح»: إعدادات النظام › الخصوصية والأمن › «فتح على أي حال».</span><span class="en">No Open button? System Settings › Privacy &amp; Security › “Open Anyway”.</span></p>
+        </div>
+        <div class="step">
+          <div class="t"><span class="ic"><svg aria-hidden="true"><use href="#i-win"/></svg></span><h3>Windows</h3></div>
+          <ol>
+            <li><span class="ar">فكّ ضغط <code>Waqti-Windows-x64.zip</code> في مجلد تختاره.</span><span class="en">Unzip <code>Waqti-Windows-x64.zip</code> into a folder of your choice.</span></li>
+            <li><span class="ar">شغّل التطبيق. إذا ظهرت نافذة SmartScreen الزرقاء، اضغط <b>مزيد من المعلومات</b> (More info) ثم <b>التشغيل على أي حال</b> (Run anyway).</span><span class="en">Run the app. If the blue SmartScreen window appears, click <b>More info</b>, then <b>Run anyway</b>.</span></li>
+          </ol>
+          <p class="note"><span class="ar">نسخة ويندوز قيد التطوير، وقد لا تتوفر فيها كل المزايا بعد.</span><span class="en">The Windows version is in progress and may not have every feature yet.</span></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="contribute" class="sec">
+      <div class="box">
+        <div class="sh">
+          <span class="kicker"><span class="ar">ساهم</span><span class="en">Contribute</span></span>
+          <h2><span class="ar">الشيفرة لك: انسخها وحسّنها</span><span class="en">The code is yours: fork it and improve it</span></h2>
+          <p><span class="ar">وقتي مفتوح المصدر برخصة MIT. يمكنك إصلاح خطأ، أو ترجمة الواجهة إلى لغتك، أو اقتراح ميزة. المستودع مجهّز للعمل مع Claude Code وغيره من وكلاء البرمجة: فيه ملفا <code>CLAUDE.md</code> و<code>AGENTS.md</code> يشرحان بنية المشروع وقواعده.</span><span class="en">Waqti is open source under the MIT licence. Fix a bug, translate the interface into your language, or propose a feature. The repository is ready for Claude Code and other coding agents: <code>CLAUDE.md</code> and <code>AGENTS.md</code> explain the project map and its rules.</span></p>
+        </div>
+        <div class="two">
+          <div class="term"><span class="c"># macOS 14+, Swift 6 (Xcode command-line tools)</span>
+git clone https://github.com/aminellkadaoui/waqti
+cd waqti
+swift test
+./scripts/build-app.sh release
+<span class="g">open build/Waqti.app</span></div>
+          <div>
+            <ol class="steps3">
+              <li><span class="ar">انسخ المستودع (Fork) وأنشئ فرعًا لتعديلك.</span><span class="en">Fork the repository and create a branch for your change.</span></li>
+              <li><span class="ar">اجعل التعديل صغيرًا وواضحًا، وشغّل الاختبارات.</span><span class="en">Keep the change small and clear, and run the tests.</span></li>
+              <li><span class="ar">افتح طلب دمج (Pull Request) واشرح ما تغيّر ولماذا.</span><span class="en">Open a pull request explaining what changed and why.</span></li>
+            </ol>
+            <div class="links">
+              <a class="btn btn-lg btn-pri" href="https://github.com/aminellkadaoui/waqti/blob/main/CONTRIBUTING.md"><span class="ar">دليل المساهمة</span><span class="en">Contributing guide</span></a>
+              <a class="btn btn-lg btn-out" href="https://github.com/aminellkadaoui/waqti/fork"><svg aria-hidden="true"><use href="#i-gh"/></svg><span class="ar">انسخ المستودع</span><span class="en">Fork on GitHub</span></a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="download" class="sec getit">
+      <h2><span class="ar">جرّب «وقتي» على جهازك</span><span class="en">Try Waqti on your computer</span></h2>
+      <p class="sub"><span class="ar">مجاني ومفتوح المصدر، للماك وويندوز.</span><span class="en">Free and open source, for Mac and Windows.</span></p>
+      <div class="dl">
+        <a class="btn btn-lg btn-mac" href="https://github.com/aminellkadaoui/waqti/releases/latest/download/Waqti-macOS.zip">
+          <svg aria-hidden="true"><use href="#i-apple"/></svg><span class="ar">تنزيل للماك</span><span class="en">Download for Mac</span>
+        </a>
+        <a class="btn btn-lg btn-win" href="https://github.com/aminellkadaoui/waqti/releases/latest/download/Waqti-Windows-x64.zip">
+          <svg aria-hidden="true"><use href="#i-win"/></svg><span class="ar">تنزيل لويندوز</span><span class="en">Download for Windows</span>
+        </a>
+        <a class="btn btn-lg btn-out" href="https://github.com/aminellkadaoui/waqti">
+          <svg aria-hidden="true"><use href="#i-gh"/></svg><span class="ar">الكود على GitHub</span><span class="en">Source on GitHub</span>
+        </a>
+      </div>
+    <div class="meta">
+        <span class="mono">MACOS 14+ · WINDOWS X64 · MIT</span>
+        <p>
+          <span class="ar">للماك: macOS 14 أو أحدث · لويندوز: نسخة قيد التطوير (x64) · أو ابنِ التطبيق بنفسك من الشيفرة.<br>آيفون: تطبيق مرافق في مرحلة تجريبية، <a href="https://github.com/aminellkadaoui/waqti/blob/main/ios/README.md">ابنِه من الشيفرة المصدرية</a>. · واجهة التطبيق بالعربية والإنجليزية والفرنسية والإسبانية.</span>
+          <span class="en">Mac: macOS 14 or later · Windows: early version (x64) · or build it yourself.<br>iPhone: a companion app in testing, <a href="https://github.com/aminellkadaoui/waqti/blob/main/ios/README.md">build it from source</a>. · The app speaks Arabic, English, French and Spanish.</span>
+        </p>
+      </div>
+    </section>
+
+    <section id="feedback" class="sec">
+      <div class="closing">
+        <span class="kicker"><span class="ar">رأيك</span><span class="en">Feedback</span></span>
+        <h2><span class="ar">ما سنبنيه بعد ذلك يحدده رأيك</span><span class="en">What comes next is decided by your feedback</span></h2>
+        <p><span class="ar">وجدت خطأ؟ تريد ميزة؟ أخبرنا بما ينقصك. كل اقتراح يُقرأ.</span><span class="en">Found a bug? Want a feature? Tell us what is missing. Every suggestion is read.</span></p>
+        <div class="links">
+          <a class="btn btn-lg btn-pri" href="https://github.com/aminellkadaoui/waqti/issues/new/choose">
+            <svg aria-hidden="true"><use href="#i-issue"/></svg><span class="ar">افتح بلاغًا على GitHub</span><span class="en">Open an issue on GitHub</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="fc">
+    <a class="brand" href="#top" aria-label="Waqti"><svg viewBox="96 96 832 832" aria-hidden="true"><use href="#appicon"/></svg><span><span class="ar">وقتي</span><span class="en">Waqti</span></span></a>
+    <div class="fl">
+      <span class="lic"><span class="ar">وقتي · مفتوح المصدر برخصة</span><span class="en">Waqti · open source under the</span> <a href="https://github.com/aminellkadaoui/waqti/blob/main/LICENSE">MIT</a></span>
+      <a href="https://github.com/aminellkadaoui/waqti">GitHub</a>
+      <a href="https://github.com/aminellkadaoui/waqti/blob/main/SECURITY.md"><span class="ar">الأمان</span><span class="en">Security</span></a>
+      <a href="https://github.com/aminellkadaoui/waqti/blob/main/CODE_OF_CONDUCT.md"><span class="ar">قواعد السلوك</span><span class="en">Code of conduct</span></a>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  var btns = document.querySelectorAll(".lsw button");
+  function apply(lang) {
+    root.lang = lang;
+    root.dir = lang === "ar" ? "rtl" : "ltr";
+    document.title = lang === "ar" ? "وقتي · Waqti" : "Waqti · وقتي";
+    for (var i = 0; i < btns.length; i++) {
+      var on = btns[i].getAttribute("data-lang") === lang;
+      btns[i].classList.toggle("on", on);
+      btns[i].setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  }
+  var q = new URLSearchParams(location.search).get("lang");
+  var saved = null;
+  try { saved = localStorage.getItem("waqti-lang"); } catch (e) {}
+  apply(q === "en" || q === "ar" ? q : (saved === "en" ? "en" : "ar"));
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].addEventListener("click", function () {
+      var next = this.getAttribute("data-lang");
+      if (next === root.lang) return;
+      apply(next);
+      try { localStorage.setItem("waqti-lang", next); } catch (e) {}
+    });
+  }
+})();
+</script>
+<script>
+(function(){var w=/Windows/i.test(navigator.userAgent);var u="https://github.com/aminellkadaoui/waqti/releases/latest/download/"+(w?"Waqti-Windows-x64.zip":"Waqti-macOS.zip");
+document.querySelectorAll('a[href$="/releases/latest"]').forEach(function(a){a.href=u;a.setAttribute("download","")});})();
+</script>
+</body>
+</html>
