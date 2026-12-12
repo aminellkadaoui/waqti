@@ -24,7 +24,23 @@ public sealed class BlockerService
     public static string Binary => Path.Combine(InstallDir, "waqti-blocker.exe");
 
     public string? Message { get; private set; }
-    public bool Installed => OperatingSystem.IsWindows() && File.Exists(Binary) && TaskExists();
+    /// <summary>The task is created by an administrator and runs as SYSTEM, so a normal user's `schtasks /Query`
+    /// can fail with "access denied" even when it is installed. The running daemon (visible to everyone) or a
+    /// readable task both count.</summary>
+    public bool Installed => OperatingSystem.IsWindows() && File.Exists(Binary) && (DaemonRunning() || TaskExists());
+
+    private static bool DaemonRunning()
+    {
+        try
+        {
+            var name = Path.GetFileNameWithoutExtension(Binary);
+            var ps = Process.GetProcessesByName(name);
+            bool any = ps.Length > 0;
+            foreach (var p in ps) p.Dispose();
+            return any;
+        }
+        catch { return false; }
+    }
 
     private static bool TaskExists()
     {
