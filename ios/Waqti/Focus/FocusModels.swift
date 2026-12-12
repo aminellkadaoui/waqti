@@ -32,13 +32,26 @@ struct FocusSession: Codable, Identifiable, Hashable {
     var note: String = ""
     /// iPhone addition, for sync (optional: the Mac ignores it).
     var updatedAt: Date? = nil
+    /// Prayer pauses (same as the Mac): the session stood still from `start` to `end` (nil = still paused).
+    var pauses: [Pause]? = nil
+
+    struct Pause: Codable, Hashable {
+        var start: Date
+        var end: Date? = nil
+        var prayerID: String? = nil
+    }
 
     enum Distraction: String, Codable, CaseIterable { case none, little, lot
         var title: String { switch self { case .none: String(localized: "لا"); case .little: String(localized: "قليلًا"); case .lot: String(localized: "كثيرًا") } }
     }
 
     var end: Date { endedAt ?? plannedEnd }
-    var isRunning: Bool { endedAt == nil && Date() < plannedEnd }
+    var isRunning: Bool { endedAt == nil && (isPaused || Date() < plannedEnd) }
+    /// «متوقفة للصلاة» (paused on the Mac at a prayer's get-ready time).
+    var isPaused: Bool { endedAt == nil && pauses?.last.map { $0.end == nil } == true }
+    func remaining(at now: Date = Date()) -> TimeInterval {
+        max(0, plannedEnd.timeIntervalSince(pauses?.last.flatMap { $0.end == nil ? $0.start : nil } ?? now))
+    }
 }
 
 @Observable
@@ -102,8 +115,16 @@ final class FocusStore {
     func finish(_ id: UUID) {
         guard let i = sessions.firstIndex(where: { $0.id == id }) else { return }
         if sessions[i].endedAt == nil {
-            sessions[i].endedAt = min(Date(), sessions[i].plannedEnd)
-            sessions[i].updatedAt = Date()
+            var s = sessions[i]
+            if s.isPaused, var ps = s.pauses, let p = ps.popLast() {
+                // Ended while paused for a prayer: it ended when it stopped.
+                s.pauses = ps.isEmpty ? nil : ps
+                s.endedAt = min(p.start, s.plannedEnd)
+            } else {
+                s.endedAt = min(Date(), s.plannedEnd)
+            }
+            s.updatedAt = Date()
+            sessions[i] = s
         }
         Notifier.cancelFocus()
         reviewing = sessions[i]
@@ -121,8 +142,21 @@ final class FocusStore {
         sessions.removeAll { $0.id == id }
     }
 
-    /// A session that reached its end while the app was closed goes to review.
+    /// «استئناف» after the prayer: the countdown continues, the planned end moves by the paused time.
+    func resume(_ id: UUID) {
+        guard let i = sessions.firstIndex(where: { $0.id == id }), var ps = sessions[i].pauses, let k = ps.indices.last, ps[k].end == nil else { return }
+        var s = sessions[i]
+        let now = max(Date(), ps[k].start)
+        ps[k].end = now
+        s.pauses = ps
+        s.plannedEnd = s.plannedEnd.addingTimeInterval(now.timeIntervalSince(ps[k].start))
+        s.updatedAt = Date()
+        sessions[i] = s
+        Notifier.scheduleFocusEnd(s)
+    }
+
+    /// A session that reached its end while the app was closed goes to review (a paused one waits).
     func checkEnded() {
-        if reviewing == nil, let s = sessions.last(where: { $0.endedAt == nil && Date() >= $0.plannedEnd }) { finish(s.id) }
+        if reviewing == nil, let s = sessions.last(where: { $0.endedAt == nil && !$0.isPaused && Date() >= $0.plannedEnd }) { finish(s.id) }
     }
 }

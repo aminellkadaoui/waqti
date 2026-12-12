@@ -61,7 +61,7 @@ struct TaskActivityView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
                             Text(relativeDay(s.start, time: true))
-                            Text("· \(durationText(s.end.timeIntervalSince(s.start))) · تركيز \(r.focusPercent)%").foregroundStyle(.secondary)
+                            Text("· \(durationText(s.activeTime())) · تركيز \(r.focusPercent)%").foregroundStyle(.secondary)
                             Spacer()
                             if let rt = s.rating { Text(String(repeating: "★", count: rt)).foregroundStyle(.yellow) }
                             Button("مراجعة") { focus.reviewing = s }.controlSize(.small)

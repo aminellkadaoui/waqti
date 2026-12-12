@@ -36,7 +36,7 @@ struct FocusView: View {
 
     private func running(_ r: FocusSession) -> some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
-            let left = max(0, r.plannedEnd.timeIntervalSince(ctx.date))
+            let left = r.remaining(at: ctx.date)
             let total = r.plannedEnd.timeIntervalSince(r.start)
             VStack(spacing: 12) {
                 Text(r.title).font(Typo.heading(22)).multilineTextAlignment(.center)
@@ -50,12 +50,17 @@ struct FocusView: View {
                         .environment(\.layoutDirection, .leftToRight)
                 }
                 .frame(width: 200, height: 200)
-                Text("جارية: \(r.title) · تنتهي \(clockFormatter.string(from: r.plannedEnd))").font(.callout).foregroundStyle(.green)
+                if r.isPaused {
+                    Text("متوقفة للصلاة: \(r.title) · بقي \(durationText(r.remaining()))").font(.callout).foregroundStyle(.orange)
+                    Button("استئناف") { focus.resume(r.id) }.buttonStyle(.borderedProminent)
+                } else {
+                    Text("جارية: \(r.title) · تنتهي \(clockFormatter.string(from: r.plannedEnd))").font(.callout).foregroundStyle(.green)
+                }
                 Button("إنهاء الجلسة", role: .destructive) { focus.finish(r.id) }.buttonStyle(.bordered)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
-            .onChange(of: left <= 0) { if left <= 0 { focus.checkEnded() } }
+            .onChange(of: left <= 0) { if left <= 0, !r.isPaused { focus.checkEnded() } }
         }
     }
 }

@@ -230,7 +230,7 @@ struct ActivitiesView: View {
 
     private func inside(_ e: ActivityEvent, _ plans: [FocusSession]) -> Bool {
         let mid = e.start.addingTimeInterval(e.duration / 2)
-        return plans.contains { mid >= $0.start && mid < ($0.endedAt ?? $0.plannedEnd) }
+        return plans.contains { $0.covers(mid) }
     }
 
     private var projectTitle: String {
@@ -452,7 +452,7 @@ struct ActivitiesView: View {
             if let l = ActivityLabels.lookup(ev, in: entries) { return l.label == .distraction }
             guard !plans.isEmpty else { return false }
             let mid = ev.start.addingTimeInterval(ev.end.timeIntervalSince(ev.start) / 2)
-            let inside = plans.filter { mid >= $0.start && mid < ($0.endedAt ?? $0.plannedEnd) }
+            let inside = plans.filter { $0.covers(mid) }
             return !inside.isEmpty && !inside.contains { FocusRules.isOnTask(ev, $0) }
         }
     }

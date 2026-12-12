@@ -1001,6 +1001,22 @@
 "%lld دقيقة متواصلة أمام الجهاز" = "%lld minutos seguidos frente al ordenador";
 "قم وتحرّك قليلًا" = "Levántate y muévete un poco";
 "أنت أمام الجهاز منذ %@ بلا استراحة. بضع دقائق من المشي تكفي." = "Llevas %@ frente al ordenador sin descanso. Bastan unos minutos caminando.";
+"توقفت الجلسة لصلاة %@" = "Sesión en pausa para la oración de %@";
+"«%@» متوقفة حتى تصلّي. بقي %@ تكملها بعد الصلاة." = "«%1$@» está en pausa hasta que reces. Quedan %2$@ para terminar después de la oración.";
+"توقف الحظر السريع لصلاة %@" = "Bloqueo rápido en pausa para la oración de %@";
+"بقي %@. استأنفه بعد الصلاة." = "Quedan %@. Reanúdalo después de la oración.";
+"تقبّل الله · الجلسة متوقفة لصلاة %@" = "Que Alá lo acepte · Sesión en pausa por %@";
+"الجلسة متوقفة للصلاة" = "Sesión en pausa para la oración";
+"أبقِها متوقفة الآن" = "Mantenerla en pausa por ahora";
+"استئناف الجلسة (بقي %lld د)" = "Reanudar sesión (quedan %lld min)";
+"متوقفة للصلاة: %@ · بقي %@" = "En pausa para la oración: %1$@ · quedan %2$@";
+"استئناف" = "Reanudar";
+"متوقفة للصلاة" = "En pausa para la oración";
+"أنت في وقت صلاة %@ الآن" = "Ahora es la hora de la oración de %@";
+"ستقاطعها صلاة %@ بعد %lld د" = "La oración de %1$@ la interrumpirá en %2$lld min";
+"ابدأ، وتتوقف الجلسة للصلاة ثم أكملها" = "Empezar; la sesión se pausa para la oración y luego la termino";
+"اجعلها تنتهي قبل الصلاة (%lld د)" = "Terminarla antes de la oración (%lld min)";
+"الحظر السريع متوقف للصلاة · بقي %@" = "Bloqueo rápido en pausa para la oración · quedan %@";
 
 /* iPhone app (ios/scripts/ios_strings.py) */
 "%@ · %@" = "%1$@ · %2$@";

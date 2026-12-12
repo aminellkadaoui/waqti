@@ -48,7 +48,8 @@ struct MenuBarLabel: View {
                     tracker.onCameBack?(period)
                 }
                 engine.start(prayers: prayers, calendar: calendar, tracker: tracker)
-                focus.tasks = taskStore; focus.prayers = prayers; focus.planSlips = planSlips
+                focus.tasks = taskStore; focus.prayers = prayers; focus.prayerLog = prayerLog; focus.planSlips = planSlips
+                focus.openMain = { openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
                 PrayerNag.shared.log = prayerLog; PrayerNag.shared.tracker = tracker
                 focus.attach(engine, calendar: calendar, eventWork: eventWork, tracker: tracker)
                 sync.start(tasks: taskStore, focus: focus, log: prayerLog, tracker: tracker)
@@ -71,7 +72,7 @@ struct MenuBarLabel: View {
     }()
 
     private var title: String {
-        if let s = focus.running { return "◉ " + String(s.title.prefix(28)) }
+        if let s = focus.running { return (s.isPaused ? "⏸ " : "◉ ") + String(s.title.prefix(28)) }
         guard let next = prayers.next(after: now) else { return "" }
         return "\(next.prayer.localizedName) \(countdown(from: now, to: next.date))"
     }
@@ -85,6 +86,7 @@ struct MenuBarView: View {
     @Environment(\.openWindow) private var openWindow
     @State private var todayTotal: TimeInterval = 0
     @State private var focusMinutes = 25
+    @State private var quickEndBeforePrayer = false
 
     var body: some View {
         @Bindable var tracker = tracker
@@ -130,12 +132,21 @@ struct MenuBarView: View {
             } else {
                 Button { focus.showStart = true; openMain() } label: { Label("ابدأ جلسة تركيز…", systemImage: "scope") }
             }
+            if let q = engine.quickPause {
+                HStack {
+                    Image(systemName: "pause.circle.fill").foregroundStyle(.orange)
+                    Text("الحظر السريع متوقف للصلاة · بقي \(durationText(q.remaining))").font(.callout)
+                    Spacer()
+                    Button("استئناف") { engine.resumeQuickFocus(); PrayerNag.shared.closeResume() }.controlSize(.small)
+                }
+            }
             HStack {
                 Picker("", selection: $focusMinutes) { ForEach([15, 25, 45, 60, 90], id: \.self) { Text("\($0) د").tag($0) } }
                     .labelsHidden().frame(width: 80)
                 Button("حظر سريع") { startFocus() }
                     .help("يشغّل حظر «تركيز سريع» على كل المواقع والتطبيقات المحظورة لديك، لمدة محددة ومقفلًا بمؤقت")
             }
+            PrayerCrossingNotice(end: Date().addingTimeInterval(TimeInterval(focusMinutes * 60)), endBefore: $quickEndBeforePrayer, compact: true)
             Divider()
             HStack {
                 Button("فتح وقتي") {
@@ -156,7 +167,14 @@ struct MenuBarView: View {
 
     private func openMain() { openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
 
-    private func startFocus() { engine.startQuickFocus(minutes: focusMinutes) }
+    private func startFocus() {
+        var m = focusMinutes
+        // «اجعلها تنتهي قبل الصلاة»: quick focus ends at the get-ready time.
+        if quickEndBeforePrayer, let o = PrayerPause.crossing(start: Date(), end: Date().addingTimeInterval(TimeInterval(m * 60)), occurrences: PrayerPause.occurrences(prayers)) {
+            m = PrayerPause.minutesBefore(o, from: Date())
+        }
+        engine.startQuickFocus(minutes: m)
+    }
 
     private func todays() -> [PrayerStore.Occurrence] {
         let cal = Calendar.current
@@ -175,10 +193,13 @@ struct SessionLiveCard: View {
     private let tick = Timer.publish(every: 10, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        let total = session.plannedEnd.timeIntervalSince(session.start)
-        let passed = min(total, now.timeIntervalSince(session.start))
+        let passed = session.activeTime(now: now)
+        let total = passed + session.remaining(at: now)
         VStack(alignment: .leading, spacing: 8) {
-            Label(session.title, systemImage: "scope").font(.headline).foregroundStyle(.green)
+            Label(session.title, systemImage: session.isPaused ? "pause.circle.fill" : "scope").font(.headline).foregroundStyle(session.isPaused ? .orange : .green)
+            if session.isPaused {
+                Text("متوقفة للصلاة").font(.caption.weight(.semibold)).foregroundStyle(.orange)
+            }
             ProgressView(value: passed, total: max(total, 1)).tint(.green)
             HStack {
                 Text("مضى \(durationText(passed))")
@@ -189,20 +210,24 @@ struct SessionLiveCard: View {
             HStack(spacing: 8) {
                 bar(String(localized: "تركيز"), report.onTask, .green)
                 bar(String(localized: "تشتت"), report.offTask, .red)
-                bar(String(localized: "بعيد"), max(0, passed - report.onTask - report.offTask), .gray)
+                bar(String(localized: "بعيد"), report.away, .gray)
             }
             Toggle("احجب المشتتات", isOn: Binding(get: { focus.running?.blockDistractions ?? false },
                                                  set: { v in focus.update(session.id) { $0.blockDistractions = v } }))
             Toggle("تنبيهات التشتت", isOn: Binding(get: { focus.distractionWarnings }, set: { focus.distractionWarnings = $0 }))
             HStack {
-                Button("+10 د") { focus.update(session.id) { $0.plannedEnd = $0.plannedEnd.addingTimeInterval(600) } }
+                if session.isPaused {
+                    Button("استئناف") { focus.resume(session.id) }.buttonStyle(.borderedProminent)
+                } else {
+                    Button("+10 د") { focus.update(session.id) { $0.plannedEnd = $0.plannedEnd.addingTimeInterval(600) } }
+                }
                 Spacer()
                 Button("إنهاء ومراجعة") { focus.finish(session.id); openMain() }
             }
         }
         .toggleStyle(.switch).controlSize(.small)
         .padding(10)
-        .background(.green.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+        .background((session.isPaused ? Color.orange : .green).opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
         .onAppear(perform: refresh)
         .onReceive(tick) { _ in refresh() }
     }
@@ -218,8 +243,10 @@ struct SessionLiveCard: View {
     private func refresh() {
         now = Date()
         let evs = (try? tracker.db?.events(from: session.start, to: now)) ?? []
-        report = FocusRules.report(FocusSession(title: session.title, start: session.start, plannedEnd: now,
-                                                workApps: session.workApps, workSites: session.workSites,
-                                                keywords: session.keywords, excludedSites: session.excludedSites), events: evs)
+        var live = FocusSession(title: session.title, start: session.start, plannedEnd: now,
+                                workApps: session.workApps, workSites: session.workSites,
+                                keywords: session.keywords, excludedSites: session.excludedSites)
+        live.pauses = session.pauses
+        report = FocusRules.report(live, events: evs)
     }
 }

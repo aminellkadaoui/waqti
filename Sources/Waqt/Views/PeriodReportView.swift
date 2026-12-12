@@ -485,8 +485,8 @@ struct PeriodReportView: View {
             for (x, _) in perSession where x.start < next && x.end > t {
                 let r = FocusRules.report(x, events: part.filter { $0.end > x.start && $0.start < x.end })
                 on += r.onTask; off += r.offTask
-                let overlap = min(x.end, next, Date()).timeIntervalSince(max(x.start, t))
-                away += max(0, overlap - r.onTask - r.offTask)
+                // Prayer pauses count neither as focus nor as away.
+                away += max(0, x.activeTime(from: t, to: next) - r.onTask - r.offTask)
             }
             let occ = prayers.occurrences().filter { $0.date >= t && $0.date < next && $0.date <= Date() }
             let checks = occ.map { prayerLog.check($0, events: evs) }
@@ -497,7 +497,7 @@ struct PeriodReportView: View {
             // Time labelled as distraction by hand outside any session counts too (inside sessions FocusRules already did).
             let labelledOutside = part.filter { e in
                 let mid = e.start.addingTimeInterval(e.duration / 2)
-                return !perSession.contains { mid >= $0.0.start && mid < $0.0.end } && ActivityLabels.shared.label(for: e) == .distraction
+                return !perSession.contains { $0.0.covers(mid) } && ActivityLabels.shared.label(for: e) == .distraction
             }
             b.distraction = off + ActivitySummary.total(labelledOutside); b.away = away; b.prayersOnTime = onTime; b.prayersTotal = checks.filter { $0.prayed != nil }.count
             s.buckets.append(b)

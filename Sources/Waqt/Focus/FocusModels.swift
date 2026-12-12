@@ -29,13 +29,141 @@ struct FocusSession: Codable, Identifiable, Hashable {
     var note: String = ""
     /// When this session last changed (for the iPhone sync, ios/SYNC.md; optional so older files still decode).
     var updatedAt: Date? = nil
+    /// Stretches when the session stood still for a prayer (optional so older files still decode).
+    /// Paused time counts neither as focus nor as distraction.
+    var pauses: [Pause]? = nil
+
+    /// A stop for a prayer: from its get-ready time until «استئناف» (`end` is nil while paused).
+    struct Pause: Codable, Hashable {
+        var start: Date
+        var end: Date? = nil
+        /// PrayerStore.Occurrence id ("maghrib@…"), so one prayer pauses a session only once.
+        var prayerID: String? = nil
+    }
 
     enum Distraction: String, Codable, CaseIterable { case none, little, lot
         var title: String { switch self { case .none: String(localized: "لا"); case .little: String(localized: "قليلًا"); case .lot: String(localized: "كثيرًا") } }
     }
 
     var end: Date { endedAt ?? plannedEnd }
-    var isRunning: Bool { endedAt == nil && Date() < plannedEnd }
+    /// Running includes «متوقفة للصلاة»: the session is not over, it waits for «استئناف».
+    var isRunning: Bool { endedAt == nil && (isPaused || Date() < plannedEnd) }
+
+    /// The open pause, while the session stands still for a prayer.
+    var openPause: Pause? { endedAt == nil ? pauses?.last.flatMap { $0.end == nil ? $0 : nil } : nil }
+    var isPaused: Bool { openPause != nil }
+
+    /// Time left on the countdown (frozen while paused).
+    func remaining(at now: Date = Date()) -> TimeInterval {
+        max(0, plannedEnd.timeIntervalSince(openPause?.start ?? now))
+    }
+
+    /// Paused stretches as closed intervals (an open pause runs until `now`).
+    func pauseIntervals(now: Date = Date()) -> [DateInterval] {
+        (pauses ?? []).compactMap { p in
+            let e = p.end ?? max(now, p.start)
+            return e > p.start ? DateInterval(start: p.start, end: e) : nil
+        }
+    }
+
+    /// Is this moment inside the session and not in a prayer pause?
+    func covers(_ date: Date, now: Date = Date()) -> Bool {
+        date >= start && date < end && !pauseIntervals(now: now).contains { date >= $0.start && date < $0.end }
+    }
+
+    /// Session time between `from` and `to` (at most until now), without the prayer pauses.
+    func activeTime(from: Date = .distantPast, to: Date = .distantFuture, now: Date = Date()) -> TimeInterval {
+        let a = max(start, from), b = min(end, to, now)
+        guard b > a else { return 0 }
+        let paused = pauseIntervals(now: now).reduce(0.0) { t, p in t + max(0, min(p.end, b).timeIntervalSince(max(p.start, a))) }
+        return max(0, b.timeIntervalSince(a) - paused)
+    }
+
+    /// The events cut to the session's working time (prayer pauses removed).
+    func activeEvents(_ events: [ActivityEvent], now: Date = Date()) -> [ActivityEvent] {
+        let gaps = pauseIntervals(now: now)
+        guard !gaps.isEmpty else { return events }
+        return events.flatMap { e -> [ActivityEvent] in
+            var pieces = [e]
+            for g in gaps {
+                pieces = pieces.flatMap { x -> [ActivityEvent] in
+                    guard x.end > g.start, x.start < g.end else { return [x] }
+                    var out: [ActivityEvent] = []
+                    if x.start < g.start { var a = x; a.end = g.start; out.append(a) }
+                    if x.end > g.end { var b = x; b.start = g.end; out.append(b) }
+                    return out
+                }
+            }
+            return pieces
+        }
+    }
+}
+
+/// «الصلاة أولًا»: a focus session never runs over a prayer. Pure rules, tested in FocusTests.
+enum PrayerPause {
+    /// The prayer times for the start UI. `--fake-prayer-warning` (hidden, for snapshots) adds
+    /// a Maghrib whose get-ready time is 16 minutes from launch.
+    static func occurrences(_ prayers: PrayerStore) -> [PrayerStore.Occurrence] {
+        guard CommandLine.arguments.contains("--fake-prayer-warning") else { return prayers.occurrences() }
+        return [PrayerStore.Occurrence(prayer: .maghrib, date: fakeAdhan, city: "")]
+    }
+    private static let fakeAdhan = Date().addingTimeInterval(TimeInterval((BlockEngine.prepMinutes + 16) * 60 + 30))
+
+    /// Get-ready time of a prayer (adhan − BlockEngine.prepMinutes).
+    static func prepTime(_ o: PrayerStore.Occurrence, prepMinutes: Int = BlockEngine.prepMinutes) -> Date {
+        o.date.addingTimeInterval(TimeInterval(-prepMinutes * 60))
+    }
+
+    /// First prayer (sunrise excluded) whose get-ready time falls inside [start, end): the start warning.
+    static func crossing(start: Date, end: Date, occurrences: [PrayerStore.Occurrence], prepMinutes: Int = BlockEngine.prepMinutes) -> PrayerStore.Occurrence? {
+        occurrences.first { $0.prayer.isPrayer && prepTime($0, prepMinutes: prepMinutes) > start && prepTime($0, prepMinutes: prepMinutes) < end }
+    }
+
+    /// Whole minutes from `start` to the get-ready time (for «اجعلها تنتهي قبل الصلاة»).
+    static func minutesBefore(_ o: PrayerStore.Occurrence, from start: Date, prepMinutes: Int = BlockEngine.prepMinutes) -> Int {
+        max(1, Int(prepTime(o, prepMinutes: prepMinutes).timeIntervalSince(start) / 60))
+    }
+
+    /// The prayer whose time it is now (from its get-ready time to the end of its on-time window).
+    static func current(at now: Date, occurrences: [PrayerStore.Occurrence], graceMinutes: Int, prepMinutes: Int = BlockEngine.prepMinutes) -> PrayerStore.Occurrence? {
+        occurrences.last { $0.prayer.isPrayer && prepTime($0, prepMinutes: prepMinutes) <= now && now < $0.date.addingTimeInterval(TimeInterval(graceMinutes * 60)) }
+    }
+
+    /// The prayer that should pause this running session now, if any: its get-ready time came
+    /// after the session started and before its planned end, it is still inside its window,
+    /// and it has not paused this session already.
+    static func due(for s: FocusSession, occurrences: [PrayerStore.Occurrence], now: Date, graceMinutes: Int, prepMinutes: Int = BlockEngine.prepMinutes) -> PrayerStore.Occurrence? {
+        guard s.endedAt == nil, !s.isPaused else { return nil }
+        let done = Set((s.pauses ?? []).compactMap(\.prayerID))
+        return occurrences.first { o in
+            let prep = prepTime(o, prepMinutes: prepMinutes)
+            return o.prayer.isPrayer && !done.contains(o.id) && prep > s.start && prep < s.plannedEnd && prep <= now
+                && now < o.date.addingTimeInterval(TimeInterval(graceMinutes * 60))
+        }
+    }
+
+    /// Stops the countdown at `at` (kept: the remaining time).
+    static func pause(_ s: inout FocusSession, at: Date, prayerID: String?) {
+        guard !s.isPaused else { return }
+        s.pauses = (s.pauses ?? []) + [FocusSession.Pause(start: max(at, s.start), prayerID: prayerID)]
+    }
+
+    /// Continues the countdown: the planned end moves by the time spent paused.
+    static func resume(_ s: inout FocusSession, at: Date) {
+        guard var ps = s.pauses, let i = ps.indices.last, ps[i].end == nil else { return }
+        let end = max(at, ps[i].start)
+        ps[i].end = end
+        s.pauses = ps
+        s.plannedEnd = s.plannedEnd.addingTimeInterval(end.timeIntervalSince(ps[i].start))
+    }
+
+    /// Ending a paused session: it ended when it stopped for the prayer.
+    static func endWhilePaused(_ s: inout FocusSession) {
+        guard let p = s.openPause, var ps = s.pauses else { return }
+        ps.removeLast()
+        s.pauses = ps.isEmpty ? nil : ps
+        s.endedAt = min(p.start, s.plannedEnd)
+    }
 }
 
 /// What the session looked like, computed from the tracked activity.
@@ -69,7 +197,7 @@ enum FocusRules {
         var r = SessionReport()
         var grouped: [String: SessionReport.Item] = [:]
         var streak: TimeInterval = 0, lastEnd: Date? = nil
-        for e in events.sorted(by: { $0.start < $1.start }) {
+        for e in s.activeEvents(events).sorted(by: { $0.start < $1.start }) {
             let on = isOnTask(e, s)
             if on { r.onTask += e.duration } else { r.offTask += e.duration }
             let key = (e.domain ?? e.bundleID) + (on ? "|on" : "|off")
@@ -80,7 +208,7 @@ enum FocusRules {
             r.longestStreak = max(r.longestStreak, streak)
             lastEnd = on ? e.end : nil
         }
-        r.away = max(0, s.end.timeIntervalSince(s.start) - r.onTask - r.offTask)
+        r.away = max(0, s.activeTime() - r.onTask - r.offTask)
         r.items = grouped.values.sorted { $0.duration > $1.duration }
         return r
     }
@@ -105,7 +233,14 @@ final class FocusStore {
     private weak var tracker: ActivityTracker?
     weak var tasks: TaskStore?
     weak var prayers: PrayerStore?
+    weak var prayerLog: PrayerLogStore?
     weak var planSlips: PlanSlipStore?
+    /// Opens the main window (set by the menu bar at launch), for «إنهاء الجلسة» from the resume card.
+    @ObservationIgnored var openMain: (() -> Void)?
+    /// Prayer pauses already offered «استئناف» (once each per launch).
+    private var offeredResume = Set<String>()
+    /// Start sheet: «اجعلها تنتهي قبل الصلاة» picked on the Focus screen card.
+    var startEndBeforePrayer = false
     private var lastSlipScan = Date.distantPast
     private var warnedAt: Date?
     /// Events already turned into a session (so finishing one does not restart it).
@@ -163,6 +298,7 @@ final class FocusStore {
         self.calendar = calendar
         self.eventWork = eventWork
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.tick() }
+        PrayerNag.shared.onAnswered = { [weak self] in self?.offerResumeIfReady() }
         tick()
     }
 
@@ -191,12 +327,68 @@ final class FocusStore {
         guard let i = sessions.firstIndex(where: { $0.id == id }) else { return }
         if sessions[i].endedAt == nil {
             var s = sessions[i]
-            s.endedAt = min(Date(), s.plannedEnd)
+            if s.isPaused { PrayerPause.endWhilePaused(&s); PrayerNag.shared.closeResume() }
+            else { s.endedAt = min(Date(), s.plannedEnd) }
             s.updatedAt = Date()
             sessions[i] = s
         }
         engine?.sessionBlock = nil
         reviewing = sessions[i]
+    }
+
+    // MARK: Prayer pause («الصلاة أولًا»)
+
+    /// Stops the session for a prayer: the remaining time is kept, the session's blocking is lifted.
+    func pause(_ id: UUID, for o: PrayerStore.Occurrence, at: Date) {
+        update(id) { PrayerPause.pause(&$0, at: at, prayerID: o.id) }
+        engine?.sessionBlock = nil
+        guard let s = sessions.first(where: { $0.id == id }) else { return }
+        Notifier.show(String(localized: "توقفت الجلسة لصلاة \(o.prayer.localizedName)"),
+                      String(localized: "«\(s.title)» متوقفة حتى تصلّي. بقي \(durationText(s.remaining())) تكملها بعد الصلاة."), kind: .session)
+    }
+
+    /// «استئناف»: the countdown continues with the remaining minutes, blocking comes back.
+    func resume(_ id: UUID) {
+        update(id) { PrayerPause.resume(&$0, at: Date()) }
+        PrayerNag.shared.closeResume()
+        tick()
+    }
+
+    /// The prayer this paused session waits for.
+    func pausedPrayer(_ s: FocusSession) -> PrayerStore.Occurrence? {
+        guard let id = s.openPause?.prayerID else { return nil }
+        return prayers?.occurrences().first { $0.id == id }
+    }
+
+    /// After the prayer is confirmed (any way: «صلّيت», the prayer list, an away entry, «أنا ذاهب الآن»),
+    /// or once its on-time window is over, offer «استئناف الجلسة» in the prayer card.
+    /// Not resumed within the window: it stays paused and is asked again when the app opens.
+    func offerResumeIfReady() {
+        guard !AppDelegate.snapshotRun else { return }
+        if let s = running, let p = s.openPause {
+            let key = p.prayerID ?? "\(p.start.timeIntervalSince1970)"
+            guard !offeredResume.contains(key), ready(pausedPrayer(s)) else { return }
+            offeredResume.insert(key)
+            let id = s.id
+            PrayerNag.shared.offerResume(title: s.title, prayer: pausedPrayer(s)?.prayer.localizedName, minutesLeft: Int((s.remaining() / 60).rounded(.up)),
+                                         resume: { [weak self] in self?.resume(id) },
+                                         end: { [weak self] in self?.finish(id); self?.openMain?() })
+        } else if let engine, let q = engine.quickPause {
+            let key = "quick|" + (q.prayerID ?? "")
+            let o = prayers?.occurrences().first { $0.id == q.prayerID }
+            guard !offeredResume.contains(key), ready(o) else { return }
+            offeredResume.insert(key)
+            PrayerNag.shared.offerResume(title: BlockList.quickFocusName, prayer: o?.prayer.localizedName, minutesLeft: Int((q.remaining / 60).rounded(.up)),
+                                         resume: { [weak engine] in engine?.resumeQuickFocus(); PrayerNag.shared.closeResume() },
+                                         end: { [weak engine] in engine?.quickPause = nil; PrayerNag.shared.closeResume() })
+        }
+    }
+
+    /// The prayer was confirmed, or its on-time window is over.
+    private func ready(_ o: PrayerStore.Occurrence?) -> Bool {
+        guard let o else { return true }
+        if prayerLog?.manual[o.id] == true || PrayerNag.shared.prayedAlready(o) { return true }
+        return Date() >= o.date.addingTimeInterval(TimeInterval((prayerLog?.graceMinutes ?? 60) * 60))
     }
 
     func saveReview(_ s: FocusSession) {
@@ -254,10 +446,18 @@ final class FocusStore {
             planSlips?.scan(calendar: cal, tracker: tracker, eventWork: eventWork)
         }
         guard let engine else { return }
-        // A session that reached its end goes to review.
-        if let s = sessions.last(where: { $0.endedAt == nil && Date() >= $0.plannedEnd }) { finish(s.id); return }
+        let now = Date()
+        // Prayer always wins: at a prayer's get-ready time the running session stops and waits.
+        if !AppDelegate.snapshotRun, let s = running, !s.isPaused, let ps = prayers,
+           let o = PrayerPause.due(for: s, occurrences: ps.occurrences(), now: now, graceMinutes: prayerLog?.graceMinutes ?? 60) {
+            pause(s.id, for: o, at: min(now, max(s.start, PrayerPause.prepTime(o))))
+        }
+        // A session that reached its end goes to review (a paused one waits for «استئناف»).
+        if let s = sessions.last(where: { $0.endedAt == nil && !$0.isPaused && now >= $0.plannedEnd }) { finish(s.id); return }
         startSessionForCurrentEvent()
+        if running == nil, engine.quickPause != nil { offerResumeIfReady() }
         guard let s = running else { engine.sessionBlock = nil; return }
+        if s.isPaused { engine.sessionBlock = nil; offerResumeIfReady(); return }
         warnIfDistracted(s)
         guard s.blockDistractions else { engine.sessionBlock = nil; return }
         // Everything on the block lists, minus what is work in this session.

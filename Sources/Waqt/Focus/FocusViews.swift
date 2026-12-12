@@ -20,6 +20,12 @@ struct StartSessionSheet: View {
     @State private var recentApps: [ActivityRow] = []
     @State private var recentSites: [ActivityRow] = []
     @State private var extraSite = ""
+    @State private var endBeforePrayer = false
+    @Environment(PrayerStore.self) private var prayers
+
+    private var plannedEnd: Date {
+        durationMode == 1 ? max(endAt, Date().addingTimeInterval(300)) : Date().addingTimeInterval(TimeInterval(max(5, minutes) * 60))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -44,6 +50,7 @@ struct StartSessionSheet: View {
                 } else {
                     DatePicker("تنتهي الجلسة عند", selection: $endAt, in: Date()..., displayedComponents: [.hourAndMinute])
                 }
+                PrayerCrossingNotice(end: plannedEnd, endBefore: $endBeforePrayer)
                 Section {
                     TextField("كلمات المشروع", text: $keywords, prompt: Text("مثال: اسم المشروع، VSL"))
                     Text("اكتب كلمات تظهر في اسم الملف أو المجلد أو عنوان الصفحة. هكذا يُحسب وقتك في Premiere على هذا المشروع فقط، لا على أي مشروع آخر.")
@@ -93,6 +100,7 @@ struct StartSessionSheet: View {
     private func load() {
         title = focus.startTitle
         if let m = focus.startMinutes { minutes = m; durationMode = 0 }
+        endBeforePrayer = focus.startEndBeforePrayer; focus.startEndBeforePrayer = false
         let since = Calendar.current.date(byAdding: .day, value: -7, to: .now)!
         let evs = (try? tracker.db?.events(from: since, to: .now)) ?? []
         recentApps = Array(ActivitySummary.applications(evs).prefix(14))
@@ -115,10 +123,15 @@ struct StartSessionSheet: View {
     private func start() {
         let apps = pickedApps
         let kw = keywords.split(whereSeparator: { "،,".contains($0) }).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        let s = FocusSession(title: title, taskID: focus.startTaskID, start: Date(), plannedEnd: durationMode == 1 ? max(endAt, Date().addingTimeInterval(300)) : Date().addingTimeInterval(TimeInterval(max(5, minutes) * 60)),
+        var end = plannedEnd
+        // «اجعلها تنتهي قبل الصلاة»: the session ends at the get-ready time.
+        if endBeforePrayer, let o = PrayerPause.crossing(start: Date(), end: end, occurrences: PrayerPause.occurrences(prayers)) {
+            end = max(Date().addingTimeInterval(60), PrayerPause.prepTime(o))
+        }
+        let s = FocusSession(title: title, taskID: focus.startTaskID, start: Date(), plannedEnd: end,
                              workApps: apps, workSites: pickedSites, keywords: kw, excludedSites: pickedExcluded, blockDistractions: blockDistractions)
         focus.start(s)
-        focus.startTitle = ""; focus.startTaskID = nil; focus.startMinutes = nil
+        focus.startTitle = ""; focus.startTaskID = nil; focus.startMinutes = nil; focus.startEndBeforePrayer = false
         dismiss()
     }
 }
@@ -221,6 +234,7 @@ struct SessionsView: View {
     @Environment(PlanSlipStore.self) private var planSlips
     @Environment(BlockEngine.self) private var blocks
     @AppStorage("focusScreenMinutes") private var minutes = 25
+    @State private var cardEndBeforePrayer = false
 
     private var todaySessions: [FocusSession] { focus.sessions.filter { Calendar.current.isDateInToday($0.start) } }
 
@@ -232,7 +246,11 @@ struct SessionsView: View {
                     .padding(.horizontal, 8).padding(.vertical, 2)
                     .background(.quaternary.opacity(0.6), in: Capsule())
                 Spacer()
-                if let r = focus.running {
+                if let r = focus.running, r.isPaused {
+                    Text("متوقفة للصلاة: \(r.title) · بقي \(durationText(r.remaining()))").foregroundStyle(.orange)
+                    Button("استئناف") { focus.resume(r.id) }.buttonStyle(.borderedProminent)
+                    Button("إنهاء الجلسة") { focus.finish(r.id) }
+                } else if let r = focus.running {
                     Text("جارية: \(r.title) · تنتهي \(clockFormatter.string(from: r.plannedEnd))").foregroundStyle(.green)
                     Button("إنهاء الجلسة") { focus.finish(r.id) }
                 } else {
@@ -279,7 +297,7 @@ struct SessionsView: View {
                 Table(focus.sessions.reversed()) {
                     TableColumn("الجلسة") { s in Text(s.title) }.width(min: 160, ideal: 240)
                     TableColumn("اليوم") { s in Text(relativeDay(s.start, time: true)) }.width(min: 100, ideal: 130)
-                    TableColumn("المدة") { s in Text(durationText(s.end.timeIntervalSince(s.start))).monospacedDigit() }.width(70)
+                    TableColumn("المدة") { s in Text(durationText(s.activeTime())).monospacedDigit() }.width(70)
                     TableColumn("التركيز") { s in
                         let p = FocusRules.report(s, events: (try? tracker.db?.events(from: s.start, to: s.end)) ?? []).focusPercent
                         Text("\(p)%").monospacedDigit().foregroundStyle(p >= 70 ? .green : .orange)
@@ -317,8 +335,14 @@ extension SessionsView {
                     ForEach([25, 50, 90], id: \.self) { Text("\($0) د").tag($0) }
                 }
                 .pickerStyle(.segmented).labelsHidden().frame(width: 200)
-                Button { focus.startMinutes = minutes; focus.showStart = true } label: { Text("ابدأ الجلسة").padding(.horizontal, 10) }
+                PrayerCrossingNotice(end: Date().addingTimeInterval(TimeInterval(minutes * 60)), endBefore: $cardEndBeforePrayer, compact: true)
+                Button { focus.startMinutes = minutes; focus.startEndBeforePrayer = cardEndBeforePrayer; focus.showStart = true } label: { Text("ابدأ الجلسة").padding(.horizontal, 10) }
                     .buttonStyle(.borderedProminent)
+            } else if let r = focus.running, r.isPaused {
+                HStack {
+                    Button("استئناف") { focus.resume(r.id) }.buttonStyle(.borderedProminent)
+                    Button("إنهاء الجلسة") { focus.finish(r.id) }
+                }
             } else if let r = focus.running {
                 Button("إنهاء الجلسة") { focus.finish(r.id) }
             }
@@ -330,15 +354,15 @@ extension SessionsView {
 
     @ViewBuilder private func ring(now: Date) -> some View {
         let r = focus.running
-        let total = r.map { $0.plannedEnd.timeIntervalSince($0.start) } ?? TimeInterval(minutes * 60)
-        let left = r.map { max(0, $0.plannedEnd.timeIntervalSince(now)) } ?? total
+        let total = r.map { $0.plannedEnd.timeIntervalSince($0.start) - ($0.pauseIntervals(now: now).reduce(0) { $0 + $1.duration }) } ?? TimeInterval(minutes * 60)
+        let left = r.map { $0.remaining(at: now) } ?? total
         let progress = r == nil ? 0 : 1 - left / max(1, total)
         ZStack {
             Circle().stroke(.quaternary, lineWidth: 9)
             Circle().trim(from: 0, to: progress).stroke(.purple, style: StrokeStyle(lineWidth: 9, lineCap: .round)).rotationEffect(.degrees(-90))
             VStack(spacing: 2) {
                 Text(verbatim: String(format: "%d:%02d", Int(left) / 60, Int(left) % 60)).font(.system(size: 30, weight: .medium)).monospacedDigit()
-                Text(r == nil ? "جاهز" : "جارية").font(.caption).foregroundStyle(.secondary)
+                Text(r == nil ? "جاهز" : r?.isPaused == true ? "متوقفة للصلاة" : "جارية").font(.caption).foregroundStyle(r?.isPaused == true ? .orange : .secondary)
             }
         }
         .padding(5)
@@ -441,5 +465,53 @@ struct SessionLabelMenu: View {
         } label: { Image(systemName: "tag") }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             .help("صنّف ما استُخدم في هذه الجلسة: تشتت أو عمل")
+    }
+}
+
+/// «الصلاة أولًا» in the start UI: a session that would run over a prayer's get-ready time
+/// stops for it (default) or ends before it; starting inside a prayer's time says so.
+struct PrayerCrossingNotice: View {
+    @Environment(PrayerStore.self) private var prayers
+    @Environment(PrayerLogStore.self) private var log
+    let end: Date
+    @Binding var endBefore: Bool
+    var compact = false
+
+    var body: some View {
+        let now = Date()
+        let occs = PrayerPause.occurrences(prayers)
+        let inside = PrayerPause.current(at: now, occurrences: occs, graceMinutes: log.graceMinutes).flatMap { log.manual[$0.id] == true ? nil : $0 }
+        let cross = PrayerPause.crossing(start: now, end: end, occurrences: occs)
+        if inside != nil || cross != nil {
+            VStack(alignment: .leading, spacing: 6) {
+                if let o = inside {
+                    Label("أنت في وقت صلاة \(o.prayer.localizedName) الآن", systemImage: "moon.stars.fill")
+                        .font(.callout.weight(.semibold)).foregroundStyle(.orange)
+                }
+                if let o = cross {
+                    let m = PrayerPause.minutesBefore(o, from: now)
+                    Label("ستقاطعها صلاة \(o.prayer.localizedName) بعد \(m) د", systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout.weight(.semibold)).foregroundStyle(.orange)
+                    choice(String(localized: "ابدأ، وتتوقف الجلسة للصلاة ثم أكملها"), on: !endBefore) { endBefore = false }
+                    choice(String(localized: "اجعلها تنتهي قبل الصلاة (\(m) د)"), on: endBefore) { endBefore = true }
+                }
+            }
+            .padding(compact ? 8 : 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.orange.opacity(0.35)))
+        }
+    }
+
+    private func choice(_ text: String, on: Bool, _ pick: @escaping () -> Void) -> some View {
+        Button(action: pick) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: on ? "largecircle.fill.circle" : "circle").foregroundStyle(on ? Color.accentColor : .secondary)
+                Text(verbatim: text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            }
+            .font(compact ? .caption : .callout)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }

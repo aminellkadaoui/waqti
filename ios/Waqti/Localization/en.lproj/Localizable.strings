@@ -1001,6 +1001,22 @@
 "%lld دقيقة متواصلة أمام الجهاز" = "%lld minutes in a row at the computer";
 "قم وتحرّك قليلًا" = "Get up and move a little";
 "أنت أمام الجهاز منذ %@ بلا استراحة. بضع دقائق من المشي تكفي." = "You have been at the computer for %@ without a break. A few minutes of walking is enough.";
+"توقفت الجلسة لصلاة %@" = "Session paused for %@ prayer";
+"«%@» متوقفة حتى تصلّي. بقي %@ تكملها بعد الصلاة." = "“%1$@” is paused until you pray. %2$@ left to finish after the prayer.";
+"توقف الحظر السريع لصلاة %@" = "Quick block paused for %@ prayer";
+"بقي %@. استأنفه بعد الصلاة." = "%@ left. Resume it after the prayer.";
+"تقبّل الله · الجلسة متوقفة لصلاة %@" = "May Allah accept it · Session paused for %@";
+"الجلسة متوقفة للصلاة" = "Session paused for prayer";
+"أبقِها متوقفة الآن" = "Keep it paused for now";
+"استئناف الجلسة (بقي %lld د)" = "Resume session (%lld min left)";
+"متوقفة للصلاة: %@ · بقي %@" = "Paused for prayer: %1$@ · %2$@ left";
+"استئناف" = "Resume";
+"متوقفة للصلاة" = "Paused for prayer";
+"أنت في وقت صلاة %@ الآن" = "It is %@ prayer time now";
+"ستقاطعها صلاة %@ بعد %lld د" = "%1$@ prayer will interrupt it in %2$lld min";
+"ابدأ، وتتوقف الجلسة للصلاة ثم أكملها" = "Start; the session pauses for the prayer, then I finish it";
+"اجعلها تنتهي قبل الصلاة (%lld د)" = "End it before the prayer (%lld min)";
+"الحظر السريع متوقف للصلاة · بقي %@" = "Quick block paused for prayer · %@ left";
 
 /* iPhone app (ios/scripts/ios_strings.py) */
 "%@ · %@" = "%1$@ · %2$@";

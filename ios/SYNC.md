@@ -102,7 +102,7 @@ Formats are exactly the Mac's:
 
 - `tasks.json` = `TaskStore.File` → `{ "tasks": [TaskItem], "projects": [String], "views": [TaskViewConfig] }`
   (pretty-printed, like the Mac).
-- `sessions.json` = `[FocusSession]`.
+- `sessions.json` = `[FocusSession]`. Optional `pauses` (prayer pauses: `start`, `end` nil while paused, `prayerID`) must be kept when the iPhone rewrites the file.
 
 **One optional field is added to each item: `updatedAt`** (a `Date`, when the item last changed).
 The Mac's current decoder ignores it, so nothing breaks. The Mac should add it to its models

@@ -18,6 +18,14 @@ final class BlockEngine {
     private(set) var attemptsToday = 0
     /// Ends of the on-demand "freeze the Mac" mode.
     var freezeUntil: Date? { didSet { UserDefaults.standard.set(freezeUntil, forKey: "freezeUntil"); FreezeOverlay.shared.update(until: freezeUntil, title: String(localized: "الجهاز مجمّد")) } }
+    /// Quick focus stopped for a prayer (kept across restarts): the time it still had.
+    struct QuickPause: Codable, Equatable { var remaining: TimeInterval; var prayerID: String?; var at: Date }
+    var quickPause: QuickPause? = BlockEngine.loadQuickPause() {
+        didSet { UserDefaults.standard.set(quickPause.flatMap { try? JSONEncoder().encode($0) }, forKey: "quickFocusPause") }
+    }
+    private static func loadQuickPause() -> QuickPause? {
+        (UserDefaults.standard.data(forKey: "quickFocusPause")).flatMap { try? JSONDecoder().decode(QuickPause.self, from: $0) }
+    }
     var prayerFreezeMinutes = UserDefaults.standard.integer(forKey: "prayerFreezeMinutes") { didSet { UserDefaults.standard.set(prayerFreezeMinutes, forKey: "prayerFreezeMinutes") } }
 
     private let folder: URL
@@ -126,6 +134,7 @@ final class BlockEngine {
         let now = Date()
         if now.timeIntervalSince(calendarFetchedAt) > 60 { refreshCalendar(now) }
         if !Calendar.current.isDate(attemptsDay, inSameDayAs: now) { attemptsDay = Calendar.current.startOfDay(for: now); attemptsToday = 0 }
+        pauseQuickFocusForPrayer(now)
         applyScheduledOffs(now)
         active = blocks.filter { isOn($0, at: now) } + (sessionBlock.map { [$0] } ?? [])
         for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular { enforce(app) }
@@ -168,8 +177,11 @@ final class BlockEngine {
     private var lastStateData: Data?
     private func writeState(_ now: Date) {
         var entries: [BlockerState.Entry] = []
+        // Quick focus is held by the service only until the next get-ready time: it pauses for the prayer.
+        let nextPrep = prayers?.occurrences().map { PrayerPause.prepTime($0) }.first { $0 > now }
         for b in active {
-            let sticky: Date? = b.lock.kind == .timer ? b.lock.until : nil
+            var sticky: Date? = b.lock.kind == .timer ? b.lock.until : nil
+            if BlockList.isQuickFocus(b), let s = sticky, let p = nextPrep, p < s { sticky = p }
             for s in b.sites { entries.append(.init(site: s, until: sticky)) }
         }
         let state = BlockerState(updated: now, entries: entries.sorted { $0.site < $1.site })
@@ -227,6 +239,7 @@ final class BlockEngine {
 
     /// Quick focus: one block «تركيز سريع» with everything from the other blocks, locked with a timer.
     func startQuickFocus(minutes: Int) {
+        quickPause = nil
         let until = Date().addingTimeInterval(TimeInterval(minutes * 60))
         var b = blocks.first(where: BlockList.isQuickFocus) ?? BlockList.new(BlockList.quickFocusName)
         b.name = BlockList.quickFocusName
@@ -240,6 +253,32 @@ final class BlockEngine {
         b.enabled = true
         if let i = blocks.firstIndex(where: { $0.id == b.id }) { blocks[i] = b } else { blocks.append(b) }
         scheduleOff(b.id, at: until)
+    }
+
+    /// At a prayer's get-ready time a running quick focus stops and keeps the time it had left.
+    private func pauseQuickFocusForPrayer(_ now: Date) {
+        guard !AppDelegate.snapshotRun, let i = blocks.firstIndex(where: BlockList.isQuickFocus), blocks[i].enabled,
+              let off = UserDefaults.standard.object(forKey: "offAt-\(blocks[i].id.uuidString)") as? Date, off > now,
+              let started = blocks[i].lock.lockedAt, let ps = prayers else { return }
+        let grace = TimeInterval((UserDefaults.standard.object(forKey: "prayerGrace") as? Int ?? 60) * 60)
+        guard let o = ps.occurrences().first(where: { o in
+            let prep = PrayerPause.prepTime(o)
+            return prep > started && prep < off && prep <= now && now < o.date.addingTimeInterval(grace)
+        }) else { return }
+        let at = min(now, PrayerPause.prepTime(o))
+        quickPause = QuickPause(remaining: off.timeIntervalSince(at), prayerID: o.id, at: at)
+        blocks[i].enabled = false
+        blocks[i].lock = BlockLock()
+        UserDefaults.standard.removeObject(forKey: "offAt-\(blocks[i].id.uuidString)")
+        Notifier.show(String(localized: "توقف الحظر السريع لصلاة \(o.prayer.localizedName)"),
+                      String(localized: "بقي \(durationText(off.timeIntervalSince(at))). استأنفه بعد الصلاة."), kind: .session)
+    }
+
+    /// «استئناف» after the prayer: quick focus again for the minutes it still had.
+    func resumeQuickFocus() {
+        guard let q = quickPause else { return }
+        quickPause = nil
+        startQuickFocus(minutes: max(1, Int((q.remaining / 60).rounded(.up))))
     }
 
     /// Switches a block off at a time (used by quick focus). Kept in the block itself so it survives restarts.
