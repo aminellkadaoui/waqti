@@ -944,3 +944,10 @@
 "عنوان هذا الماك: %@" = "Adresse de ce Mac : %@";
 "قد يسألك الماك أول مرة: «هل تريد السماح لـ Waqti بقبول الاتصالات الواردة؟». اختر «السماح»." = "La première fois, le Mac peut demander si Waqti peut accepter les connexions entrantes. Choisissez « Autoriser ».";
 "لم تتم مزامنة بعد" = "Pas encore synchronisé";
+"كنت بعيدًا %@ (من %@ إلى %@). اختر ما فعلته بالترتيب، ويمكنك اختيار أكثر من نشاط." = "Vous étiez absent pendant %@ (de %@ à %@). Choisissez ce que vous avez fait, dans l’ordre ; vous pouvez en choisir plusieurs.";
+"ملاحظات (اختياري)" = "Notes (facultatif)";
+"مثلًا: زيارة الأهل، مكالمة مع عميل" = "ex. : visite à la famille, appel avec un client";
+"ملاحظة لهذا النشاط (اختياري)" = "Note pour cette activité (facultatif)";
+"اسم النشاط" = "Nom de l’activité";
+"أضف" = "Ajouter";
+"أخرى…" = "Autre…";

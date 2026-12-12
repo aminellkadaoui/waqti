@@ -944,6 +944,13 @@
 "عنوان هذا الماك: %@" = "Dirección de este Mac: %@";
 "قد يسألك الماك أول مرة: «هل تريد السماح لـ Waqti بقبول الاتصالات الواردة؟». اختر «السماح»." = "La primera vez, el Mac puede preguntar si Waqti puede aceptar conexiones entrantes. Elige «Permitir».";
 "لم تتم مزامنة بعد" = "Aún sin sincronizar";
+"كنت بعيدًا %@ (من %@ إلى %@). اختر ما فعلته بالترتيب، ويمكنك اختيار أكثر من نشاط." = "Estuviste fuera %@ (de %@ a %@). Elige lo que hiciste, en orden; puedes elegir más de una cosa.";
+"ملاحظات (اختياري)" = "Notas (opcional)";
+"مثلًا: زيارة الأهل، مكالمة مع عميل" = "p. ej.: visita a la familia, llamada con un cliente";
+"ملاحظة لهذا النشاط (اختياري)" = "Nota para esta actividad (opcional)";
+"اسم النشاط" = "Nombre de la actividad";
+"أضف" = "Añadir";
+"أخرى…" = "Otra…";
 
 /* iPhone app (ios/scripts/ios_strings.py) */
 "%@ · %@" = "%1$@ · %2$@";

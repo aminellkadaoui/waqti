@@ -13,6 +13,11 @@ final class ActivityTracker {
     var isAway = false
     /// Set when you come back after being away; the app asks «وش سويت؟».
     var pendingAway: AwayPeriod?
+    /// Called once per absence when you come back (the app shows the floating «ماذا فعلت أثناء غيابك؟» window).
+    var onCameBack: ((AwayPeriod) -> Void)?
+    /// The screen is locked, or the Mac/display is asleep: away even if the idle timer says otherwise.
+    private var screenLocked = false
+    private var asleep = false
     var askWhenBack = UserDefaults.standard.object(forKey: "askWhenBack") as? Bool ?? true { didSet { UserDefaults.standard.set(askWhenBack, forKey: "askWhenBack") } }
     private var awayStart: Date?
     var hasAccessibility = AXIsProcessTrusted()
@@ -40,8 +45,20 @@ final class ActivityTracker {
         timer = Timer.scheduledTimer(withTimeInterval: Self.interval, repeats: true) { [weak self] _ in self?.tick() }
         timer?.tolerance = 0.5
         let ws = NSWorkspace.shared.notificationCenter
-        ws.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.current = nil }
-        ws.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.current = nil }
+        ws.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.wentAway { $0.asleep = true } }
+        ws.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.wentAway { $0.asleep = true } }
+        ws.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.asleep = false; self?.tick() }
+        ws.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.asleep = false; self?.tick() }
+        let dc = DistributedNotificationCenter.default()
+        dc.addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in self?.wentAway { $0.screenLocked = true } }
+        dc.addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in self?.screenLocked = false; self?.tick() }
+    }
+
+    /// Screen locked or Mac asleep: the absence starts now (unless the idle timer already started it).
+    private func wentAway(_ change: (ActivityTracker) -> Void) {
+        change(self)
+        current = nil
+        if !isAway { isAway = true; awayStart = Date() }
     }
 
     static func displayKeptAwake() -> Bool {
@@ -51,9 +68,10 @@ final class ActivityTracker {
     }
 
     /// Saves what you did while away as a manual entry («وش سويت؟»).
-    func addManual(title: String, start: Date, end: Date) {
+    /// The optional note goes in the event's `title` (older entries have «أُضيف يدويًا» there; see `manualNote`).
+    func addManual(title: String, start: Date, end: Date, note: String = "") {
         guard end > start else { return }
-        _ = try? db?.insert(ActivityEvent(id: 0, start: start, end: end, bundleID: "waqt.manual", appName: title, title: String(localized: "أُضيف يدويًا"), url: nil))
+        _ = try? db?.insert(ActivityEvent(id: 0, start: start, end: end, bundleID: ActivityLabels.manualBundle, appName: title, title: note, url: nil))
         revision &+= 1
     }
 
@@ -77,14 +95,17 @@ final class ActivityTracker {
         let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
         let wasAway = isAway
         // Watching a video or dictating keeps the display awake (a power assertion): that is not "away".
-        isAway = idle >= idleThreshold && !Self.displayKeptAwake()
+        isAway = screenLocked || asleep || (idle >= idleThreshold && !Self.displayKeptAwake())
         if isAway {
             if !wasAway { awayStart = Date().addingTimeInterval(-idle) }
             current = nil
             return
         }
-        if wasAway, let s = awayStart, askWhenBack {
-            pendingAway = AwayPeriod(start: s, end: Date())
+        // Back after an absence at least as long as the away threshold (a quick lock and unlock doesn't ask).
+        if wasAway, let s = awayStart, askWhenBack, Date().timeIntervalSince(s) >= idleThreshold {
+            let p = AwayPeriod(start: s, end: Date())
+            pendingAway = p
+            onCameBack?(p)
         }
         awayStart = nil
 

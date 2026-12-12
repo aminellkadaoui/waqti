@@ -13,6 +13,7 @@ struct MenuBarLabel: View {
     @Environment(PlanSlipStore.self) private var planSlips
     @Environment(PrayerLogStore.self) private var prayerLog
     @Environment(SyncFolder.self) private var sync
+    @Environment(ProjectModel.self) private var projects
     @Environment(\.openWindow) private var openWindow
     @State private var now = Date()
     private static var openedAtLaunch = false
@@ -30,6 +31,22 @@ struct MenuBarLabel: View {
                 guard !Self.openedAtLaunch else { return }
                 Self.openedAtLaunch = true
                 tracker.start()
+                // Back at the Mac after being away: ask «ماذا فعلت أثناء غيابك؟» in a small floating window,
+                // even when the main window is closed (snapshot runs show it inside the window instead).
+                let (t, p, l, pr, c) = (tracker, prayers, prayerLog, projects, calendar)
+                if !AppDelegate.snapshotRun {
+                    tracker.onCameBack = { period in
+                        AwayPanel.shared.show(AnyView(AwaySheet(period: period)
+                            .environment(t).environment(p).environment(l).environment(pr).environment(c)))
+                    }
+                }
+                // `--fake-away 45` (hidden): pretend you just came back after 45 minutes away.
+                let a = CommandLine.arguments
+                if let i = a.firstIndex(of: "--fake-away"), i + 1 < a.count, let m = Double(a[i + 1]) {
+                    let period = AwayPeriod(start: Date().addingTimeInterval(-m * 60), end: Date())
+                    tracker.pendingAway = period
+                    tracker.onCameBack?(period)
+                }
                 engine.start(prayers: prayers, calendar: calendar, tracker: tracker)
                 focus.tasks = taskStore; focus.prayers = prayers; focus.planSlips = planSlips
                 PrayerNag.shared.log = prayerLog; PrayerNag.shared.tracker = tracker

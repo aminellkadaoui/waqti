@@ -954,4 +954,12 @@ T = [
     ('عنوان هذا الماك: %@', 'This Mac’s address: %@', 'Adresse de ce Mac : %@', 'Dirección de este Mac: %@'),
     ('قد يسألك الماك أول مرة: «هل تريد السماح لـ Waqti بقبول الاتصالات الواردة؟». اختر «السماح».', 'The first time, the Mac may ask whether Waqti may accept incoming network connections. Choose “Allow”.', 'La première fois, le Mac peut demander si Waqti peut accepter les connexions entrantes. Choisissez « Autoriser ».', 'La primera vez, el Mac puede preguntar si Waqti puede aceptar conexiones entrantes. Elige «Permitir».'),
     ('لم تتم مزامنة بعد', 'Not synced yet', 'Pas encore synchronisé', 'Aún sin sincronizar'),
+    # «ماذا فعلت أثناء غيابك؟» with several activities
+    ('كنت بعيدًا %@ (من %@ إلى %@). اختر ما فعلته بالترتيب، ويمكنك اختيار أكثر من نشاط.', 'You were away for %@ (from %@ to %@). Pick what you did, in order; you can pick more than one.', 'Vous étiez absent pendant %@ (de %@ à %@). Choisissez ce que vous avez fait, dans l’ordre ; vous pouvez en choisir plusieurs.', 'Estuviste fuera %@ (de %@ a %@). Elige lo que hiciste, en orden; puedes elegir más de una cosa.'),
+    ('ملاحظات (اختياري)', 'Notes (optional)', 'Notes (facultatif)', 'Notas (opcional)'),
+    ('مثلًا: زيارة الأهل، مكالمة مع عميل', 'e.g. visiting family, a call with a client', 'ex. : visite à la famille, appel avec un client', 'p. ej.: visita a la familia, llamada con un cliente'),
+    ('ملاحظة لهذا النشاط (اختياري)', 'Note for this activity (optional)', 'Note pour cette activité (facultatif)', 'Nota para esta actividad (opcional)'),
+    ('اسم النشاط', 'Activity name', 'Nom de l’activité', 'Nombre de la actividad'),
+    ('أضف', 'Add', 'Ajouter', 'Añadir'),
+    ('أخرى…', 'Other…', 'Autre…', 'Otra…'),
 ]

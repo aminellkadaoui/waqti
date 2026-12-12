@@ -24,7 +24,11 @@ enum ActivitySummary {
         let byApp = Dictionary(grouping: events, by: \.bundleID)
         var apps: [ActivityRow] = byApp.map { bundle, evs in
             let appName = evs.first?.appName ?? bundle
-            let groups = Dictionary(grouping: evs) { $0.domain ?? ($0.title.isEmpty ? "—" : cleanWindowTitle($0.title, app: appName)) }
+            let groups = Dictionary(grouping: evs) { e -> String in
+                // Hand-added away time: one line per activity, with its note («صلاة العصر · …»).
+                if bundle == ActivityLabels.manualBundle { return [e.appName, e.manualNote].compactMap { $0 }.joined(separator: " · ") }
+                return e.domain ?? (e.title.isEmpty ? "—" : cleanWindowTitle(e.title, app: appName))
+            }
             let kids: [ActivityRow] = groups.map { key, list in
                 ActivityRow(id: bundle + "|" + key, title: key, duration: total(list), bundleID: bundle,
                             kind: list.first?.domain != nil ? .site : .window, children: nil)
@@ -61,7 +65,7 @@ enum ActivitySummary {
             if let last = out.last, last.bundle == e.bundleID, e.start.timeIntervalSince(last.end) < 60 {
                 out[out.count - 1].end = e.end
             } else {
-                out.append((e.start, e.end, e.appName, e.bundleID, e.domain ?? e.title))
+                out.append((e.start, e.end, e.appName, e.bundleID, e.domain ?? (e.bundleID == ActivityLabels.manualBundle ? e.manualNote ?? "" : e.title)))
             }
         }
         return out.filter { $0.end.timeIntervalSince($0.start) >= 60 }

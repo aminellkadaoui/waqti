@@ -507,7 +507,8 @@ struct ActivityRowView: View {
         case .app:
             if row.bundleID == "waqt.manual" { AwayIcon(title: row.title) } else { AppIcon(bundleID: row.bundleID ?? row.id) }
         case .site: SiteIcon(domain: row.title)
-        case .window: AppIcon(bundleID: row.bundleID ?? "", size: 13).opacity(0.75)
+        case .window:
+            if row.bundleID == ActivityLabels.manualBundle { AwayIcon(title: row.title, size: 13) } else { AppIcon(bundleID: row.bundleID ?? "", size: 13).opacity(0.75) }
         case .small: EmptyView()
         }
     }

@@ -67,7 +67,8 @@ struct MainView: View {
         @Bindable var focusBinding = focus
         @Bindable var labels = ActivityLabels.shared
         @Bindable var updater = Updater.shared
-        split.popup(item: $tracker.pendingAway) { AwaySheet(period: $0) }
+        // Coming back is asked in its own floating window (AwayPanel); a snapshot run shows it here instead.
+        split.popup(item: AppDelegate.snapshotRun ? $tracker.pendingAway : .constant(nil)) { AwaySheet(period: $0) }
             .popup(isPresented: $focusBinding.showStart) { StartSessionSheet() }
             .popup(item: $focusBinding.reviewing) { SessionReviewSheet(session: $0) }
             .popup(isPresented: $showOnboarding) { OnboardingView() }

@@ -290,7 +290,11 @@ struct TimelineBand: View {
             Text(clockFormatter.string(from: d)).font(.system(size: 12, weight: .bold)).monospacedDigit()
             if let e {
                 Text(e.appName).font(.system(size: 11, weight: .semibold))
-                Text(e.domain ?? e.title).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).frame(maxWidth: 220, alignment: .leading)
+                if e.bundleID == ActivityLabels.manualBundle {
+                    if let n = e.manualNote { Text(n).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(3).frame(maxWidth: 220, alignment: .leading) }
+                } else {
+                    Text(e.domain ?? e.title).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).frame(maxWidth: 220, alignment: .leading)
+                }
                 if let l = ActivityLabels.shared.entry(for: e) {
                     HStack(spacing: 4) {
                         LabelTag(kind: l.label)
