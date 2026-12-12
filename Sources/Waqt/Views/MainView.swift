@@ -87,7 +87,7 @@ struct MainView: View {
             .onChange(of: showOnboarding) { if !showOnboarding { checkPrayersAtLaunch() } }
             .task { await Self.snapshotIfAsked() }
             // `--fake-prayer-warning` (hidden, with --snapshot): the start sheet with a prayer 16 minutes away.
-            .task { if CommandLine.arguments.contains("--fake-prayer-warning") { focus.startTitle = "سكربت فيديو"; focus.startMinutes = 50; focus.showStart = true } }
+            .task { if CommandLine.arguments.contains("--fake-prayer-warning") { focus.startTitle = "سكربت فيديو"; focus.startMinutes = 50; if !CommandLine.arguments.contains("--no-sheet") { focus.showStart = true } } }
             .task { Updater.shared.start() }
             .onReceive(NotificationCenter.default.publisher(for: .showOnboarding)) { _ in showOnboarding = true }
     }

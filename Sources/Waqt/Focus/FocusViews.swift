@@ -233,8 +233,19 @@ struct SessionsView: View {
     @Environment(ActivityTracker.self) private var tracker
     @Environment(PlanSlipStore.self) private var planSlips
     @Environment(BlockEngine.self) private var blocks
+    @Environment(PrayerStore.self) private var prayers
+    @Environment(PrayerLogStore.self) private var prayerLog
     @AppStorage("focusScreenMinutes") private var minutes = 25
     @State private var cardEndBeforePrayer = false
+
+    /// The cards grow when the prayer warning shows (it used to push «ابدأ الجلسة» out of the card).
+    private var cardsHeight: CGFloat {
+        guard focus.running == nil else { return 320 }
+        let now = Date(), occs = PrayerPause.occurrences(prayers)
+        let inside = PrayerPause.current(at: now, occurrences: occs, graceMinutes: prayerLog.graceMinutes).flatMap { prayerLog.manual[$0.id] == true ? nil : $0 }
+        let cross = PrayerPause.crossing(start: now, end: now.addingTimeInterval(TimeInterval(minutes * 60)), occurrences: occs)
+        return 320 + (inside != nil ? 34 : 0) + (cross != nil ? 84 : 0)
+    }
 
     private var todaySessions: [FocusSession] { focus.sessions.filter { Calendar.current.isDateInToday($0.start) } }
 
@@ -262,7 +273,8 @@ struct SessionsView: View {
                 startCard
                 detailsCard
             }
-            .frame(height: 320)
+            // grows with its content (the prayer warning used to push «ابدأ الجلسة» out of the card); both cards keep equal height
+            .frame(height: cardsHeight)
             .padding(.horizontal, 20).padding(.bottom, 12)
             Text("في كل جلسة تحدد بنفسك ما يُعدّ عملًا وما يُعدّ تشتتًا، فيُقاس تركيزك على ما يجب أن تعمل عليه، لا على التطبيق المفتوح فقط.")
                 .foregroundStyle(.secondary).padding(.horizontal, 20).padding(.bottom, 10)
@@ -329,7 +341,7 @@ extension SessionsView {
                 TextField("على ماذا ستعمل؟", text: $focus.startTitle).textFieldStyle(.roundedBorder).multilineTextAlignment(.center)
             }
             TimelineView(.periodic(from: .now, by: 1)) { ctx in ring(now: ctx.date) }
-                .frame(width: 150, height: 150)
+                .frame(width: 140, height: 140)
             if focus.running == nil {
                 Picker("المدة", selection: $minutes) {
                     ForEach([25, 50, 90], id: \.self) { Text("\($0) د").tag($0) }
