@@ -1,4 +1,6 @@
 #!/bin/bash
+# keep the build copy out of Spotlight/Launchpad so only /Applications/Waqti.app shows up
+mkdir -p build && touch build/.metadata_never_index
 # Builds Waqti.app into ./build without Xcode project files. Free: ad-hoc signed, no Apple developer account.
 set -euo pipefail
 cd "$(dirname "$0")/.."
