@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Waqti · 5 · Focus lock</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1f24"/><stop offset="1" stop-color="#0f1113"/></linearGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity="0.20"/><stop offset="0.3" stop-color="#ffffff" stop-opacity="0.04"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.02"/></linearGradient>
+<radialGradient id="sheen" cx="0.5" cy="0" r="0.75"><stop offset="0" stop-color="#ffffff" stop-opacity="0.07"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+<linearGradient id="mint" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#b8f5d0"/><stop offset="1" stop-color="#2fbf71"/></linearGradient>
+<linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd36a"/><stop offset="1" stop-color="#ffb020"/></linearGradient>
+<radialGradient id="glowSun"><stop offset="0" stop-color="#ffb020" stop-opacity="0.45"/><stop offset="1" stop-color="#ffb020" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowMint"><stop offset="0" stop-color="#2fbf71" stop-opacity="0.30"/><stop offset="1" stop-color="#2fbf71" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowSky"><stop offset="0" stop-color="#4aa3ff" stop-opacity="0.30"/><stop offset="1" stop-color="#4aa3ff" stop-opacity="0"/></radialGradient>
+<linearGradient id="lk" gradientUnits="userSpaceOnUse" x1="0" y1="280" x2="0" y2="790"><stop offset="0" stop-color="#b8f5d0"/><stop offset="1" stop-color="#2fbf71"/></linearGradient>
+</defs>
+<rect x="100" y="116" width="824" height="824" rx="185" fill="#000" opacity="0.20"/>
+<rect x="100" y="106" width="824" height="824" rx="185" fill="#000" opacity="0.16"/>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#sheen)"/>
+<rect x="101.5" y="101.5" width="821" height="821" rx="183.5" fill="none" stroke="url(#rim)" stroke-width="3"/>
+<g transform="translate(0 -8)">
+<circle cx="512" cy="600" r="300" fill="url(#glowMint)"/>
+<path d="M402,470 V390 A110,110 0 0 1 622,390 V470" fill="none" stroke="url(#lk)" stroke-width="64"/>
+<rect x="302" y="440" width="420" height="350" rx="96" fill="url(#lk)"/>
+<circle cx="512" cy="615" r="112" fill="#111418"/>
+<path d="M512,615 V546 M512,615 L566,646" fill="none" stroke="#F4F1EA" stroke-width="26" stroke-linecap="round"/>
+<circle cx="512" cy="615" r="18" fill="#F4F1EA"/>
+</g>
+</svg>

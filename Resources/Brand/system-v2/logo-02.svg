@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Waqti v2 · 02</title>
+<rect x="100" y="112" width="824" height="824" rx="185" fill="#000" opacity="0.10"/>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="#0A84FF"/>
+
+<path d="M212,512 a300,300 0 1 0 600,0 a300,300 0 1 0 -600,0 Z" fill="none" stroke="#FFFFFF" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/><path d="M469.0,298.2 H555.0 A0,0 0 0 1 555.0,298.2 V540.0 A0,0 0 0 1 555.0,540.0 H469.0 A0,0 0 0 1 469.0,540.0 V298.2 A0,0 0 0 1 469.0,298.2 ZM460.4,323.0 H563.5999999999999 A17.2,17.2 0 0 1 580.8,340.2 V341.92 A17.2,17.2 0 0 1 563.5999999999999,359.12 H460.4 A17.2,17.2 0 0 1 443.2,341.92 V340.2 A17.2,17.2 0 0 1 460.4,323.0 ZM469.0,301.3 L512,230 L555.0,301.3 Z" fill="#FFFFFF"/><path d="M512.0,511.9 L512,512 L647.9,575.4" fill="none" stroke="#FFFFFF" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/><path d="M472,512 a40,40 0 1 0 80,0 a40,40 0 1 0 -80,0 Z" fill="#FFFFFF"/>
+</svg>

@@ -1,0 +1,90 @@
+import ServiceManagement
+import AppKit
+import SwiftUI
+
+struct WaqtApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @State private var prayers: PrayerStore
+    @State private var calendar = CalendarSync()
+    @State private var tracker = ActivityTracker()
+    @State private var blocks = BlockEngine()
+    @State private var service = BlockerService()
+    @State private var projects = ProjectModel()
+    @State private var tasks = TaskStore()
+    @State private var focus = FocusStore()
+    @State private var prayerLog = PrayerLogStore()
+    @State private var eventWork = EventWorkStore()
+    @State private var workPresets = WorkPresetStore()
+    @State private var planSlips = PlanSlipStore()
+    @State private var sync = SyncFolder()
+
+    init() {
+        let store = PrayerStore()
+        // `Waqt --import file.csv` imports a monthly sheet from the command line (handy for scripts and testing).
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--import"), i + 1 < args.count {
+            do { try store.importFile(URL(fileURLWithPath: args[i + 1])) }
+            catch { store.lastError = error.localizedDescription }
+        }
+        _prayers = State(initialValue: store)
+    }
+
+    var body: some Scene {
+        Window("وقتي", id: "main") {
+            MainView()
+                .waqtEnvironment(prayers, calendar, tracker, blocks, service, projects, tasks, focus, prayerLog, eventWork, workPresets, planSlips, sync)
+                .frame(minWidth: 960, minHeight: 600)
+        }
+        .defaultSize(width: 1180, height: 760)
+
+        MenuBarExtra {
+            MenuBarView().waqtEnvironment(prayers, calendar, tracker, blocks, service, projects, tasks, focus, prayerLog, eventWork, workPresets, planSlips, sync)
+        } label: {
+            MenuBarLabel().waqtEnvironment(prayers, calendar, tracker, blocks, service, projects, tasks, focus, prayerLog, eventWork, workPresets, planSlips, sync)
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
+
+extension View {
+    func waqtEnvironment(_ p: PrayerStore, _ c: CalendarSync, _ t: ActivityTracker, _ b: BlockEngine, _ s: BlockerService, _ pr: ProjectModel, _ tk: TaskStore, _ f: FocusStore, _ pl: PrayerLogStore, _ ew: EventWorkStore, _ wp: WorkPresetStore, _ ps: PlanSlipStore, _ sy: SyncFolder) -> some View {
+        environment(p).environment(c).environment(t).environment(b).environment(s).environment(pr).environment(tk).environment(f).environment(pl).environment(ew).environment(wp).environment(ps).environment(sy)
+            .environment(\.layoutDirection, AppLanguage.direction)
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Set only by «إنهاء وقتي» in the menu bar (or a language restart): a real quit.
+    static var reallyQuit = false
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Built with SwiftPM (no Xcode project), so make it a regular app with a Dock icon and focus.
+        NSApp.setActivationPolicy(.regular)
+        Notifier.refresh()
+        NSApp.activate(ignoringOtherApps: true)
+        // Start with the Mac (once; the user can turn it off in Settings › General › Login Items).
+        if !UserDefaults.standard.bool(forKey: "loginItemAsked") {
+            UserDefaults.standard.set(true, forKey: "loginItemAsked")
+            try? SMAppService.mainApp.register()
+        }
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { _ in
+            DispatchQueue.main.async {
+                // No window left: keep running in the menu bar only (like WhatsApp), reminders keep working.
+                if !NSApp.windows.contains(where: { $0.isVisible && $0.styleMask.contains(.titled) }) { NSApp.setActivationPolicy(.accessory) }
+            }
+        }
+        NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { n in
+            if let w = n.object as? NSWindow, w.styleMask.contains(.titled), NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
+        }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    /// ⌘Q closes the windows but keeps Waqti (prayer reminders, tracking, blocking) running.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if Self.reallyQuit { return .terminateNow }
+        for w in NSApp.windows where w.styleMask.contains(.titled) { w.close() }
+        NSApp.setActivationPolicy(.accessory)
+        return .terminateCancel
+    }
+}

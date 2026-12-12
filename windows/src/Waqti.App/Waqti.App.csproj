@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The Windows app. Two targets:
+      net8.0-windows : the real app (Win32 tracking, UI Automation for browser addresses, hosts blocker).
+      net8.0         : the same interface on any OS, for previewing on macOS (`dotnet run -f net8.0`).
+    The Windows target is only added when building on Windows, so a Mac never needs the Windows SDK.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFrameworks Condition="'$(OS)' == 'Windows_NT'">net8.0-windows;net8.0</TargetFrameworks>
+    <TargetFramework Condition="'$(OS)' != 'Windows_NT'">net8.0</TargetFramework>
+    <RootNamespace>Waqti.App</RootNamespace>
+    <AssemblyName>Waqti</AssemblyName>
+    <ApplicationIcon>Assets\waqti.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <!-- UI Automation (System.Windows.Automation) and icon extraction come from the WPF framework pack.
+       No WPF window is ever created; there is no .xaml file, so the WPF markup compiler has nothing to do. -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0-windows'">
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.2.3" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.2.3" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Waqti.Core\Waqti.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\waqti.ico" LogicalName="Waqti.Assets.waqti.ico" />
+    <EmbeddedResource Include="Assets\tray.png" LogicalName="Waqti.Assets.tray.png" />
+    <EmbeddedResource Include="Assets\waqti-256.png" LogicalName="Waqti.Assets.waqti-256.png" />
+    <EmbeddedResource Include="Assets\adhan.png" LogicalName="Waqti.Assets.adhan.png" />
+  </ItemGroup>
+</Project>

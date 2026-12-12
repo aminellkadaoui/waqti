@@ -1,0 +1,5 @@
+"CFBundleName" = "وقتي";
+"CFBundleDisplayName" = "وقتي";
+"NSCalendarsFullAccessUsageDescription" = "يكتب وقتي مواقيت الصلاة في تقويمك، ويقرأ أحداثك ليشغّل الحظر في وقتها.";
+"NSCalendarsUsageDescription" = "يكتب وقتي مواقيت الصلاة في تقويمك، ويقرأ أحداثك ليشغّل الحظر في وقتها.";
+"NSAppleEventsUsageDescription" = "يقرأ وقتي رابط الصفحة المفتوحة في المتصفح ليسجّل وقتك في كل موقع، ولا يغيّر أي شيء في المتصفح.";

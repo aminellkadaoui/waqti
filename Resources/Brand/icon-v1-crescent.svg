@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Waqt app icon</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#16271F"/>
+      <stop offset="1" stop-color="#09130F"/>
+    </linearGradient>
+    <linearGradient id="mint" x1="0.2" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#b8f5d0"/>
+      <stop offset="1" stop-color="#2fbf71"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="114" width="824" height="824" rx="185" fill="#000" opacity="0.18"/>
+  <rect x="100" y="106" width="824" height="824" rx="185" fill="#000" opacity="0.14"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <rect x="101.5" y="101.5" width="821" height="821" rx="183.5" fill="none" stroke="url(#rim)" stroke-width="3"/>
+  <g transform="translate(522 512) scale(0.86) translate(-512 -512)">
+    <path d="M515.55 212.02 A300 300 0 1 0 809.68 549.20 A236 236 0 1 1 515.55 212.02 Z" fill="url(#mint)"/>
+    <polyline points="606,268 606,430 690,382" fill="none" stroke="#F4F1EA" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

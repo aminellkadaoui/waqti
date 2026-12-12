@@ -1,0 +1,298 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Waqti.Core;
+using Waqti.Core.Blocking;
+using Waqti.Core.Focus;
+using Waqti.Core.Tracking;
+
+namespace Waqti.App.Views;
+
+/// <summary>«جلسات التركيز»: history of focus sessions with their focus % and the person's own rating.</summary>
+public sealed class SessionsView : Screen
+{
+    public override void OnPulse(int tick) { if (tick % 15 == 0) Render(); }
+
+    protected override Control Build()
+    {
+        var running = S.Focus.Running;
+        var trailing = running != null
+            ? new Control[] { Ui.T(L.T("جارية: %@ · تنتهي %@", running.Title, Format.Clock(running.PlannedEnd)), 13, FontWeight.Normal, Ui.Green), Ui.Btn(L.T("إنهاء الجلسة"), () => { S.Focus.Finish(running.Id); Render(); }) }
+            : new Control[] { Ui.Btn("◎ " + L.T("ابدأ جلسة"), () => S.RequestStartSession(), prominent: true) };
+        var header = Ui.Bar(new Control[] { Ui.ScreenTitle(L.T("جلسات التركيز")) }, trailing);
+        header.Margin = new Thickness(20, 20, 20, 8);
+        var intro = Ui.Sec(L.T("في كل جلسة تحدد بنفسك ما يُعدّ عملًا وما يُعدّ تشتتًا، فيُقاس تركيزك على ما يجب أن تعمل عليه، لا على التطبيق المفتوح فقط."), 13, wrap: true);
+        intro.Margin = new Thickness(20, 0, 20, 10);
+        var top = Ui.V(0, header, intro, Ui.Separator());
+        var root = new DockPanel();
+        DockPanel.SetDock(top, Dock.Top);
+        root.Children.Add(top);
+        if (S.Focus.Sessions.Count == 0)
+        {
+            root.Children.Add(Ui.Empty(L.T("لا توجد جلسات بعد"), L.T("ابدأ جلسة من هنا، أو من شريط القائمة، أو من أي مهمة."), "◎"));
+            return root;
+        }
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("2*,140,80,80,90,100"), Margin = new Thickness(16, 8) };
+        void Cell(Control c, int r, int col) { c.Margin = new Thickness(6, 5); Grid.SetRow(c, r); Grid.SetColumn(c, col); g.Children.Add(c); }
+        g.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        var heads = new[] { L.T("الجلسة"), L.T("اليوم"), L.T("المدة"), L.T("التركيز"), L.T("تقييمك"), "" };
+        for (int i = 0; i < heads.Length; i++) Cell(Ui.Caption(heads[i]), 0, i);
+        int row = 1;
+        foreach (var s in Enumerable.Reverse(S.Focus.Sessions).Take(300))
+        {
+            g.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            if (row % 2 == 0) { var bg = new Border { Background = Ui.Alpha("#FFFFFF", 0.03) }; Grid.SetRow(bg, row); Grid.SetColumnSpan(bg, 6); g.Children.Add(bg); }
+            int p = FocusRules.Report(s, S.Events(s.Start, s.End)).FocusPercent;
+            Cell(Ui.T(s.Title), row, 0);
+            Cell(Ui.T(Format.RelativeDay(s.Start, true)), row, 1);
+            Cell(Ui.T(Format.Duration((s.End - s.Start).TotalSeconds)), row, 2);
+            Cell(Ui.T($"{p}%", 13, FontWeight.Normal, p >= 70 ? Ui.Green : Ui.Orange), row, 3);
+            Cell(Ui.T(s.Rating is int r ? Ui.Stars(r) : "—", 13, FontWeight.Normal, Ui.Yellow), row, 4);
+            var session = s;
+            Cell(Ui.Btn(L.T("مراجعة"), () => Main.ShowPopup(new SessionReviewSheet(session), 640), small: true), row, 5);
+            row++;
+        }
+        root.Children.Add(Ui.Scroll(g));
+        return root;
+    }
+}
+
+/// <summary>Start a focus session: what is work in THIS session, project keywords, duration.</summary>
+public sealed class StartSessionSheet : UserControl
+{
+    private static AppState S => AppState.Shared;
+    private string _title;
+    private readonly Guid? _taskId;
+    private int _minutes = 50;
+    private string _keywords = "";
+    private bool _block = true;
+    private readonly List<BlockedApp> _apps = new();
+    private readonly List<string> _sites = new();
+    private List<ActivityRow> _recentApps = new(), _recentSites = new();
+    private string _extra = "";
+
+    public StartSessionSheet(string title, Guid? taskId)
+    {
+        _title = title; _taskId = taskId;
+        var evs = S.Events(DateTime.Now.AddDays(-7), DateTime.Now);
+        _recentApps = ActivitySummary.Applications(evs).Take(14).ToList();
+        _recentSites = ActivitySummary.Websites(evs).Take(14).ToList();
+        // Last session's choices as a starting point.
+        if (S.Focus.Sessions.LastOrDefault() is FocusSession last)
+        {
+            _apps.AddRange(last.WorkApps); _sites.AddRange(last.WorkSites);
+            _keywords = string.Join(L.T("، "), last.Keywords);
+        }
+        Render();
+    }
+
+    private void Render()
+    {
+        var titleBox = Ui.Field(_title, L.T("مثال: سكربت فيديو للعميل"), s => { _title = s; _start.IsEnabled = _title.Trim().Length > 0; });
+        var mins = new[] { 25, 50, 90, 120, 180 };
+        var dur = Ui.Combo(mins.Select(m => L.T("%lld دقيقة", m)).ToList(), Array.IndexOf(mins, _minutes), i => _minutes = mins[i], 160);
+        var kw = Ui.Field(_keywords, L.T("مثال: اسم المشروع، VSL"), s => _keywords = s);
+        _start = Ui.Btn(L.T("ابدأ الجلسة"), Start, prominent: true);
+        _start.IsEnabled = _title.Trim().Length > 0;
+
+        var chipsApps = new WrapPanel();
+        foreach (var r in _recentApps)
+        {
+            var key = r.BundleId ?? r.Id;
+            bool on = _apps.Any(a => a.BundleId == key);
+            chipsApps.Children.Add(Chip(Ui.AppIcon(key, 14), r.Title, on, () =>
+            {
+                if (on) _apps.RemoveAll(a => a.BundleId == key); else _apps.Add(new BlockedApp { BundleId = key, Name = r.Title });
+                Render();
+            }));
+        }
+        var chipsSites = new WrapPanel();
+        foreach (var r in _recentSites.Concat(_sites.Where(s => _recentSites.All(x => x.Title != s)).Select(s => new ActivityRow { Id = "w|" + s, Title = s, Kind = RowKind.Site })))
+        {
+            bool on = _sites.Contains(r.Title);
+            chipsSites.Children.Add(Chip(Ui.SiteIcon(r.Title, 14), r.Title, on, () =>
+            {
+                if (on) _sites.Remove(r.Title); else _sites.Add(r.Title);
+                Render();
+            }));
+        }
+        var add = Ui.OnEnter(Ui.Field(_extra, "instagram.com · youtube.com/@channel", s => _extra = s, 260), AddSite);
+        add.FlowDirection = FlowDirection.LeftToRight;
+
+        Content = Ui.V(14,
+            Ui.Heading(L.T("جلسة تركيز جديدة"), 22),
+            Ui.Section(null,
+                Ui.FormRow(L.T("على ماذا ستعمل؟"), Sized(titleBox, 300)),
+                Ui.FormRow(L.T("المدة"), dur)),
+            Ui.Section(L.T("ما المشروع؟"),
+                Ui.FormRow(L.T("كلمات المشروع"), Sized(kw, 300)),
+                Ui.Caption(L.T("اكتب كلمات تظهر في اسم الملف أو المجلد أو عنوان الصفحة. هكذا يُحسب وقتك في Premiere على هذا المشروع فقط، لا على أي مشروع آخر."), wrap: true)),
+            Ui.Section(L.T("ما الذي يُعدّ عملًا في هذه الجلسة؟"),
+                Ui.Caption(L.T("التطبيقات")), chipsApps,
+                Ui.Caption(L.T("المواقع")), chipsSites,
+                Ui.H(8, add, Ui.Btn(L.T("إضافة"), AddSite, small: true)),
+                Ui.Caption(L.T("كل شيء آخر يُحسب تشتتًا. مثلًا: إن كنت تكتب سكربتًا وتحتاج Instagram للبحث، اختره هنا."), wrap: true)),
+            Ui.Check(L.T("احجب المشتتات طوال الجلسة (من قوائم الحظر، ما عدا ما اخترته كعمل)"), _block, v => _block = v),
+            Ui.Bar(new Control[] { Ui.Btn(L.T("إلغاء"), () => MainWindow.Current.ClosePopup()) }, new Control[] { _start }));
+        Padding = new Thickness(20);
+    }
+
+    private Button _start = new();
+
+    private static Control Sized(Control c, double w) { c.Width = w; return c; }
+
+    private static Control Chip(Control icon, string title, bool on, Action toggle)
+    {
+        var b = Ui.Plain(Ui.H(5, icon, Ui.T(title, 12), on ? Ui.Glyph("✓", 11, Ui.Primary) : null), toggle);
+        b.Background = on ? Ui.Tint(Ui.Green, 0.22) : Ui.Alpha("#FFFFFF", 0.06);
+        b.CornerRadius = new CornerRadius(20);
+        b.Padding = new Thickness(8, 4);
+        b.Margin = new Thickness(0, 0, 6, 6);
+        return b;
+    }
+
+    private void AddSite()
+    {
+        if (Sites.Normalize(_extra) is string s && !_sites.Contains(s)) _sites.Add(s);
+        _extra = "";
+        Render();
+    }
+
+    private void Start()
+    {
+        var kw = _keywords.Split(new[] { '،', ',' }, StringSplitOptions.RemoveEmptyEntries).Select(k => k.Trim()).Where(k => k.Length > 0).ToList();
+        S.Focus.Start(new FocusSession
+        {
+            Title = _title.Trim(), TaskId = _taskId, Start = DateTime.Now, PlannedEnd = DateTime.Now.AddMinutes(_minutes),
+            WorkApps = _apps.ToList(), WorkSites = _sites.ToList(), Keywords = kw, ExcludedSites = new(), BlockDistractions = _block,
+        });
+        MainWindow.Current.ClosePopup();
+        MainWindow.Current.Select(AppSection.Sessions, force: true);
+    }
+}
+
+/// <summary>End-of-session review: the numbers, what took the time, and the person's own rating.</summary>
+public sealed class SessionReviewSheet : UserControl
+{
+    private static AppState S => AppState.Shared;
+    private readonly FocusSession _s;
+    private SessionReport _report = new();
+
+    public SessionReviewSheet(FocusSession s)
+    {
+        // Edit a copy; "حفظ" writes it back.
+        _s = new FocusSession
+        {
+            Id = s.Id, Title = s.Title, TaskId = s.TaskId, Start = s.Start, PlannedEnd = s.PlannedEnd, EndedAt = s.EndedAt,
+            WorkApps = s.WorkApps.ToList(), WorkSites = s.WorkSites.ToList(), Keywords = s.Keywords.ToList(),
+            ExcludedSites = s.ExcludedSites?.ToList(), BlockDistractions = s.BlockDistractions, Rating = s.Rating, Distraction = s.Distraction, Note = s.Note,
+        };
+        Padding = new Thickness(20);
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        if (S.Focus.Sessions.FirstOrDefault(x => x.Id == _s.Id) is FocusSession saved) { _s.WorkApps = saved.WorkApps.ToList(); _s.WorkSites = saved.WorkSites.ToList(); }
+        _report = FocusRules.Report(_s, S.Events(_s.Start, _s.End));
+        Render();
+    }
+
+    private void Render()
+    {
+        var items = Ui.V(4);
+        foreach (var it in _report.Items.Take(12))
+        {
+            var lead = new Control?[]
+            {
+                new TextBlock { Text = Format.Duration(it.Seconds), Foreground = Ui.Secondary, Width = 60, TextAlignment = TextAlignment.End, VerticalAlignment = VerticalAlignment.Center },
+                it.Domain != null ? Ui.SiteIcon(it.Domain, 15) : Ui.AppIcon(it.BundleId, 15),
+                Ui.T(it.Title), Ui.Pill(it.OnTask ? L.T("عمل") : L.T("تشتت"), it.OnTask ? Ui.Green : Ui.Red),
+            };
+            var item = it;
+            items.Children.Add(Ui.Bar(lead, new Control?[]
+            {
+                it.OnTask ? null : Ui.Btn(L.T("كان عملًا"), () => { S.Focus.MarkAsWork(_s.Id, item); Refresh(); }, small: true, tip: L.T("أضفه إلى ما يُعدّ عملًا في هذه الجلسة وأعد الحساب")),
+            }));
+        }
+        var ratings = new List<string> { "—" };
+        for (int i = 1; i <= 5; i++) ratings.Add(Ui.Stars(i));
+        var dist = Enum.GetValues<Distraction>();
+        var note = Ui.Field(_s.Note, L.T("ما الذي ساعدك أو شتّتك؟"), v => _s.Note = v, multiline: true);
+        note.MinHeight = 60;
+        Content = Ui.V(14,
+            Ui.Heading(L.T("كيف كانت الجلسة؟"), 22),
+            Ui.Sec($"{_s.Title} · {Format.Clock(_s.Start)}–{Format.Clock(_s.End)}"),
+            Ui.Row(12,
+                Ui.Stat(L.T("التركيز"), $"{_report.FocusPercent}%", _report.FocusPercent >= 70 ? Ui.Green : Ui.Orange),
+                Ui.Stat(L.T("وقت العمل"), Format.Duration(_report.OnTask)),
+                Ui.Stat(L.T("التشتت"), Format.Duration(_report.OffTask), Ui.Red),
+                Ui.Stat(L.T("أطول تركيز متواصل"), Format.Duration(_report.LongestStreak))),
+            Ui.Section(L.T("أين ذهب الوقت"), new ScrollViewer { Content = items, MaxHeight = 200 }),
+            Ui.Section(null,
+                Ui.FormRow(L.T("تقييمك للجلسة"), Ui.Combo(ratings, _s.Rating ?? 0, i => _s.Rating = i == 0 ? null : i, 140)),
+                Ui.FormRow(L.T("هل تشتّتّ؟"), Ui.Segmented(dist.Select(FocusSession.DistractionTitle).ToList(), (int)(_s.Distraction ?? Distraction.None), i => { _s.Distraction = dist[i]; Render(); })),
+                Ui.V(4, Ui.T(L.T("ملاحظة لنفسك")), note)),
+            Ui.Bar(Array.Empty<Control>(), new Control[] { Ui.Btn(L.T("حفظ"), () => { S.Focus.SaveReview(_s); MainWindow.Current.ClosePopup(); }, prominent: true) }));
+    }
+}
+
+/// <summary>Timing's "What did you do?": shown when you come back after being away. Suggests «صلاة» if a prayer fell
+/// in that time, else the calendar event you had planned.</summary>
+public sealed class AwaySheet : UserControl
+{
+    private static AppState S => AppState.Shared;
+    private string _title = "";
+    private DateTime _start, _end;
+    private readonly Platform.AwayPeriod _p;
+
+    public AwaySheet(Platform.AwayPeriod p)
+    {
+        _p = p; _start = p.Start; _end = p.End;
+        _title = Suggestions().FirstOrDefault() ?? "";
+        Padding = new Thickness(20);
+        Render();
+    }
+
+    private List<string> Suggestions()
+    {
+        var list = new List<string>();
+        var p = S.Prayers.Occurrences().Where(o => o.Date >= _p.Start.AddMinutes(-10) && o.Date <= _p.End).Select(o => (Core.Prayer.PrayerOccurrence?)o).FirstOrDefault();
+        if (p != null) list.Add(L.T("صلاة %@", Core.Prayer.PrayerNames.LocalizedName(p.Value.Prayer)));
+        foreach (var e in S.Calendar.Events(_p.Start, _p.End).Where(e => !e.AllDay && e.Title.Length > 0)) if (!list.Contains(e.Title)) list.Add(e.Title);
+        foreach (var x in new[] { L.T("استراحة"), L.T("طعام") }) if (!list.Contains(x)) list.Add(x);
+        return list.Take(4).ToList();
+    }
+
+    private void Render()
+    {
+        var field = Ui.Field(_title, L.T("مثلًا: صلاة، اجتماع، استراحة"), s => _title = s);
+        var chips = Ui.H(6);
+        foreach (var s in Suggestions()) { var v = s; chips.Children.Add(Ui.Btn(v, () => { _title = v; Render(); }, small: true)); }
+        Control TimeRow(string label, Func<DateTime> get, Action<DateTime> set, bool now)
+        {
+            var tp = new TimePicker { SelectedTime = get().TimeOfDay, ClockIdentifier = "24HourClock" };
+            tp.SelectedTimeChanged += (_, _) => { if (tp.SelectedTime is TimeSpan ts) set(get().Date + ts); };
+            return Ui.FormRow(label, Ui.H(6, tp,
+                Ui.Btn(L.T("−5د"), () => { set(get().AddMinutes(-5)); Render(); }, small: true),
+                Ui.Btn(L.T("+5د"), () => { set(get().AddMinutes(5)); Render(); }, small: true),
+                now ? Ui.Btn(L.T("الآن"), () => { set(DateTime.Now); Render(); }, small: true) : null));
+        }
+        Content = Ui.V(14,
+            Ui.Heading(L.T("ماذا فعلت أثناء غيابك؟"), 20),
+            Ui.Sec(L.T("كنت بعيدًا %@. سجّل ذلك ليظهر في يومك.", Format.Duration((_p.End - _p.Start).TotalSeconds)), 13, wrap: true),
+            Ui.V(6, Ui.T(L.T("النشاط")), field, chips),
+            TimeRow(L.T("البداية"), () => _start, d => _start = d, false),
+            TimeRow(L.T("النهاية"), () => _end, d => _end = d, true),
+            Ui.Bar(new Control[] { Ui.Btn(L.T("تجاهل"), () => MainWindow.Current.ClosePopup()) },
+                   new Control[] { Ui.Btn(L.T("إضافة"), () =>
+                   {
+                       S.Tracker.AddManual(_title.Trim().Length == 0 ? L.T("بعيد عن الجهاز") : _title.Trim(), _start, _end);
+                       MainWindow.Current.ClosePopup();
+                   }, prominent: true) }));
+    }
+}

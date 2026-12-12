@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Waqti · sketch 5 · Check clock</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#202328"/><stop offset="1" stop-color="#0d0e10"/></linearGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/><stop offset="0.35" stop-color="#ffffff" stop-opacity="0.05"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.03"/></linearGradient>
+<radialGradient id="sheen" cx="0.5" cy="0" r="0.8"><stop offset="0" stop-color="#ffffff" stop-opacity="0.08"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+<linearGradient id="amb" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#5AC8FA"/><stop offset="0.55" stop-color="#0A84FF"/><stop offset="1" stop-color="#0062E0"/></linearGradient>
+<linearGradient id="iv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e4ded2"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#0A84FF" stop-opacity="0.42"/><stop offset="1" stop-color="#0A84FF" stop-opacity="0"/></radialGradient>
+
+</defs>
+<rect x="100" y="116" width="824" height="824" rx="185" fill="#000" opacity="0.20"/>
+<rect x="100" y="106" width="824" height="824" rx="185" fill="#000" opacity="0.16"/>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#sheen)"/>
+<rect x="101.5" y="101.5" width="821" height="821" rx="183.5" fill="none" stroke="url(#rim)" stroke-width="3"/>
+<circle cx="512" cy="512" r="270" fill="none" stroke="#FFFFFF" stroke-width="44"/>
+<path d="M400,520 L490,610 L660,380" fill="none" stroke="url(#amb)" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/></svg>

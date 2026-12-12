@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>Waqti</string>
+  <key>LSHasLocalizedDisplayName</key><true/>
+  <key>CFBundleDisplayName</key><string>Waqti</string>
+  <key>CFBundleIdentifier</key><string>app.waqt.mac</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundleExecutable</key><string>Waqt</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>0.1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleDevelopmentRegion</key><string>ar</string>
+  <key>CFBundleLocalizations</key><array><string>ar</string><string>en</string><string>fr</string><string>es</string></array>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>يكتب وقتي مواقيت الصلاة في تقويمك، ويقرأ أحداثك ليشغّل الحظر في وقتها.</string>
+  <key>NSCalendarsUsageDescription</key><string>يكتب وقتي مواقيت الصلاة في تقويمك، ويقرأ أحداثك ليشغّل الحظر في وقتها.</string>
+  <key>NSAppleEventsUsageDescription</key><string>يقرأ وقتي رابط الصفحة المفتوحة في المتصفح ليسجّل وقتك في كل موقع، ولا يغيّر أي شيء في المتصفح.</string>
+</dict>
+</plist>

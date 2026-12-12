@@ -1,0 +1,5 @@
+"CFBundleName" = "Waqti";
+"CFBundleDisplayName" = "Waqti";
+"NSCalendarsFullAccessUsageDescription" = "Waqti escribe los horarios de oración en tu calendario y lee tus eventos para activar el bloqueo a su hora.";
+"NSCalendarsUsageDescription" = "Waqti escribe los horarios de oración en tu calendario y lee tus eventos para activar el bloqueo a su hora.";
+"NSAppleEventsUsageDescription" = "Waqti lee la dirección de la página abierta en tu navegador para registrar tu tiempo en cada sitio. No cambia nada en el navegador.";

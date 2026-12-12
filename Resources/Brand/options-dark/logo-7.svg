@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Waqti · 7 · Prayer sun-arc</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1f24"/><stop offset="1" stop-color="#0f1113"/></linearGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity="0.20"/><stop offset="0.3" stop-color="#ffffff" stop-opacity="0.04"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.02"/></linearGradient>
+<radialGradient id="sheen" cx="0.5" cy="0" r="0.75"><stop offset="0" stop-color="#ffffff" stop-opacity="0.07"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+<linearGradient id="mint" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#b8f5d0"/><stop offset="1" stop-color="#2fbf71"/></linearGradient>
+<linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd36a"/><stop offset="1" stop-color="#ffb020"/></linearGradient>
+<radialGradient id="glowSun"><stop offset="0" stop-color="#ffb020" stop-opacity="0.45"/><stop offset="1" stop-color="#ffb020" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowMint"><stop offset="0" stop-color="#2fbf71" stop-opacity="0.30"/><stop offset="1" stop-color="#2fbf71" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowSky"><stop offset="0" stop-color="#4aa3ff" stop-opacity="0.30"/><stop offset="1" stop-color="#4aa3ff" stop-opacity="0"/></radialGradient>
+
+</defs>
+<rect x="100" y="116" width="824" height="824" rx="185" fill="#000" opacity="0.20"/>
+<rect x="100" y="106" width="824" height="824" rx="185" fill="#000" opacity="0.16"/>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#sheen)"/>
+<rect x="101.5" y="101.5" width="821" height="821" rx="183.5" fill="none" stroke="url(#rim)" stroke-width="3"/>
+<path d="M220,632 A292,292 0 0 1 804,632" fill="none" stroke="#F4F1EA" stroke-opacity="0.22" stroke-width="10" stroke-dasharray="1 30" stroke-linecap="round"/>
+<circle cx="714.8" cy="422.0" r="150" fill="url(#glowSun)"/>
+<line x1="512" y1="632" x2="671.8" y2="466.6" stroke="#F4F1EA" stroke-width="30" stroke-linecap="round"/>
+<circle cx="228.7" cy="561.4" r="34" fill="url(#mint)"/><circle cx="357.3" cy="384.4" r="34" fill="url(#mint)"/><circle cx="542.5" cy="341.6" r="34" fill="url(#mint)"/><circle cx="797.6" cy="571.3" r="28" fill="none" stroke="#F4F1EA" stroke-opacity="0.8" stroke-width="11"/>
+<circle cx="714.8" cy="422.0" r="54" fill="url(#sun)"/>
+<rect x="182" y="617" width="660" height="30" rx="15" fill="#F4F1EA"/>
+<circle cx="512" cy="632" r="34" fill="#F4F1EA"/>
+<g opacity="0.9"><rect x="292" y="716" width="170" height="34" rx="17" fill="#2fbf71"/><rect x="478" y="716" width="80" height="34" rx="17" fill="#4aa3ff"/><rect x="574" y="716" width="158" height="34" rx="17" fill="#2a3039"/></g>
+</svg>

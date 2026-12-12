@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024"><title>Waqt · 6 · Daylight arch</title>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDF6E8"/><stop offset="1" stop-color="#F4E2C2"/></linearGradient>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2F8CFF"/><stop offset="1" stop-color="#8ECBFF"/></linearGradient>
+<linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD25E"/><stop offset="1" stop-color="#FFAA1F"/></linearGradient></defs>
+<rect x="100" y="116" width="824" height="824" rx="185" fill="#000" opacity="0.08"/>
+<rect x="100" y="106" width="824" height="824" rx="185" fill="#000" opacity="0.08"/>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+<rect x="101" y="101" width="822" height="822" rx="184" fill="none" stroke="#000" stroke-opacity="0.07" stroke-width="2"/>
+<path d="M332,820 V470 C332,350 430,280 512,214 C594,280 692,350 692,470 V820 Z" fill="url(#sky)" stroke="#1B1F24" stroke-width="30" stroke-linejoin="round"/>
+<circle cx="512" cy="440" r="72" fill="url(#sun)"/>
+<rect x="382" y="690" width="260" height="34" rx="17" fill="#FFFFFF"/>
+<g fill="#1B1F24"><circle cx="406" cy="707" r="9"/><circle cx="459" cy="707" r="9"/><circle cx="565" cy="707" r="9"/><circle cx="618" cy="707" r="9"/></g>
+<circle cx="512" cy="707" r="20" fill="#FFB020" stroke="#1B1F24" stroke-width="8"/>
+</svg>

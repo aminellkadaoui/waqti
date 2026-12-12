@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024"><title>Waqt · 2 · Waw sweep</title>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#58A9FF"/><stop offset="1" stop-color="#2A7BEF"/></linearGradient></defs>
+<rect x="100" y="116" width="824" height="824" rx="185" fill="#000" opacity="0.08"/>
+<rect x="100" y="106" width="824" height="824" rx="185" fill="#000" opacity="0.08"/>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+<rect x="101" y="101" width="822" height="822" rx="184" fill="none" stroke="#000" stroke-opacity="0.07" stroke-width="2"/>
+<g transform="translate(-8 -22)">
+<circle cx="600" cy="410" r="112" fill="none" stroke="#FFFFFF" stroke-width="72"/>
+<path d="M748,410 C748,650 600,790 292,806 C560,760 676,630 676,410 Z" fill="#FFFFFF"/>
+<path d="M600,410 V362 M600,410 L636,432" fill="none" stroke="#FFB020" stroke-width="26" stroke-linecap="round"/>
+<circle cx="600" cy="410" r="19" fill="#FFB020"/>
+</g></svg>

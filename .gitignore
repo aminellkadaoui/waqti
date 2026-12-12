@@ -1,0 +1,28 @@
+# Build outputs
+.build/
+build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+windows/**/bin/
+windows/**/obj/
+windows/**/publish/
+/build/*.app
+Waqti-*.zip
+Waqti-*.dmg
+
+# OS / editor
+.DS_Store
+.vs/
+*.user
+
+# Personal / local data (never publish)
+docs/research/
+prayer-files/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+.env
+.env.*

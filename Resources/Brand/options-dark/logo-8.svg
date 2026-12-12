@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Waqti · 8 · Ya hourglass</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1f24"/><stop offset="1" stop-color="#0f1113"/></linearGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity="0.20"/><stop offset="0.3" stop-color="#ffffff" stop-opacity="0.04"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.02"/></linearGradient>
+<radialGradient id="sheen" cx="0.5" cy="0" r="0.75"><stop offset="0" stop-color="#ffffff" stop-opacity="0.07"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+<linearGradient id="mint" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#b8f5d0"/><stop offset="1" stop-color="#2fbf71"/></linearGradient>
+<linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd36a"/><stop offset="1" stop-color="#ffb020"/></linearGradient>
+<radialGradient id="glowSun"><stop offset="0" stop-color="#ffb020" stop-opacity="0.45"/><stop offset="1" stop-color="#ffb020" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowMint"><stop offset="0" stop-color="#2fbf71" stop-opacity="0.30"/><stop offset="1" stop-color="#2fbf71" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowSky"><stop offset="0" stop-color="#4aa3ff" stop-opacity="0.30"/><stop offset="1" stop-color="#4aa3ff" stop-opacity="0"/></radialGradient>
+
+</defs>
+<rect x="100" y="116" width="824" height="824" rx="185" fill="#000" opacity="0.20"/>
+<rect x="100" y="106" width="824" height="824" rx="185" fill="#000" opacity="0.16"/>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#sheen)"/>
+<rect x="101.5" y="101.5" width="821" height="821" rx="183.5" fill="none" stroke="url(#rim)" stroke-width="3"/>
+<circle cx="512" cy="664" r="200" fill="url(#glowSun)"/>
+<path d="M392,276 C392,404 486,452 486,512 C486,572 392,620 392,748 M632,276 C632,404 538,452 538,512 C538,572 632,620 632,748" fill="none" stroke="#F4F1EA" stroke-width="22" stroke-linecap="round"/>
+<path d="M414,372 Q512,392 610,372 C598,420 530,462 512,500 C494,462 426,420 414,372 Z" fill="url(#sun)"/>
+<line x1="512" y1="500" x2="512" y2="610" stroke="#ffb020" stroke-width="9" stroke-linecap="round" stroke-dasharray="14 18"/>
+<g fill="url(#sun)"><path d="M462,636 L502,676 L462,716 L422,676 Z"/><path d="M562,636 L602,676 L562,716 L522,676 Z"/></g>
+<rect x="338" y="236" width="348" height="40" rx="20" fill="#F4F1EA"/>
+<rect x="338" y="748" width="348" height="40" rx="20" fill="#F4F1EA"/>
+</svg>

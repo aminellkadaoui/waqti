@@ -1,0 +1,275 @@
+import AppKit
+import EventKit
+import Foundation
+import Observation
+import UserNotifications
+
+/// Keeps the block lists, decides every 2 seconds which ones are on, closes blocked apps,
+/// and writes the list of blocked websites for the system service (BlockerService) to apply.
+@Observable
+final class BlockEngine {
+    var blocks: [BlockList] = [] { didSet { save() } }
+    /// Blocks on right now (enabled, in schedule, not in a break or prayer pause), plus a running focus session's block.
+    private(set) var active: [BlockList] = []
+    /// Set by FocusStore while a focus session that blocks distractions is running.
+    var sessionBlock: BlockList?
+    private(set) var pausedForPrayer: [UUID: Date] = [:]
+    /// Times a blocked app or site was opened today.
+    private(set) var attemptsToday = 0
+    /// Ends of the on-demand "freeze the Mac" mode.
+    var freezeUntil: Date? { didSet { UserDefaults.standard.set(freezeUntil, forKey: "freezeUntil"); FreezeOverlay.shared.update(until: freezeUntil, title: String(localized: "الجهاز مجمّد")) } }
+    var prayerFreezeMinutes = UserDefaults.standard.integer(forKey: "prayerFreezeMinutes") { didSet { UserDefaults.standard.set(prayerFreezeMinutes, forKey: "prayerFreezeMinutes") } }
+
+    private let folder: URL
+    private var timer: Timer?
+    private weak var prayers: PrayerStore?
+    private weak var calendar: CalendarSync?
+    private weak var tracker: ActivityTracker?
+    private var liveCalendarEvents: [(calendarID: String, start: Date, end: Date)] = []
+    private var calendarFetchedAt = Date.distantPast
+    private var attemptsDay = Calendar.current.startOfDay(for: .now)
+
+    init(folder: URL = PrayerStore.defaultFolder) {
+        self.folder = folder
+        if let d = try? Data(contentsOf: folder.appendingPathComponent("blocks.json")),
+           let b = try? JSONDecoder().decode([BlockList].self, from: d) { blocks = b }
+        freezeUntil = UserDefaults.standard.object(forKey: "freezeUntil") as? Date
+        attemptsToday = UserDefaults.standard.integer(forKey: "attempts-\(Self.dayKey(.now))")
+    }
+
+    static var stateURL: URL { PrayerStore.defaultFolder.appendingPathComponent("blocker-state.json") }
+    static func dayKey(_ d: Date) -> String { let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; return f.string(from: d) }
+
+    private func save() {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? JSONEncoder().encode(blocks).write(to: folder.appendingPathComponent("blocks.json"), options: .atomic)
+    }
+
+    func start(prayers: PrayerStore, calendar: CalendarSync, tracker: ActivityTracker) {
+        guard timer == nil else { return }
+        self.prayers = prayers; self.calendar = calendar; self.tracker = tracker
+        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.tick() }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) { [weak self] n in
+            if let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication { self?.enforce(app) }
+        }
+        NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: nil, queue: .main) { [weak self] _ in self?.calendarFetchedAt = .distantPast }
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { _, _ in }
+        tick()
+    }
+
+    // MARK: Decide
+
+    func isOn(_ b: BlockList, at now: Date = Date()) -> Bool {
+        guard b.enabled, inSchedule(b, at: now) else { return false }
+        if inBreak(b, at: now) { return false }
+        if b.prayerPauseMinutes > 0, let p = prayers?.occurrences().last(where: { $0.date <= now }),
+           now < p.date.addingTimeInterval(TimeInterval(b.prayerPauseMinutes * 60)) { return false }
+        return true
+    }
+
+    func inSchedule(_ b: BlockList, at now: Date) -> Bool {
+        switch b.schedule.mode {
+        case .always: return true
+        case .weekly:
+            let c = Calendar.current
+            let w = c.component(.weekday, from: now), m = c.component(.hour, from: now) * 60 + c.component(.minute, from: now)
+            return b.schedule.slots.contains { $0.contains(weekday: w, minute: m) }
+        case .calendar:
+            return liveCalendarEvents.contains { b.schedule.calendarIDs.contains($0.calendarID) && $0.start <= now && now < $0.end }
+        }
+    }
+
+    /// Start of the current scheduled stretch, for Pomodoro counting.
+    private func periodStart(_ b: BlockList, at now: Date) -> Date {
+        let c = Calendar.current
+        switch b.schedule.mode {
+        case .always: return c.startOfDay(for: now)
+        case .weekly:
+            let w = c.component(.weekday, from: now), m = c.component(.hour, from: now) * 60 + c.component(.minute, from: now)
+            let s = b.schedule.slots.first { $0.contains(weekday: w, minute: m) }?.start ?? 0
+            return c.startOfDay(for: now).addingTimeInterval(TimeInterval(s * 60))
+        case .calendar:
+            return liveCalendarEvents.filter { b.schedule.calendarIDs.contains($0.calendarID) && $0.start <= now && now < $0.end }.map(\.start).min() ?? now
+        }
+    }
+
+    func inBreak(_ b: BlockList, at now: Date) -> Bool {
+        switch b.breakRule.kind {
+        case .none: return false
+        case .pomodoro:
+            let cycle = Double(b.breakRule.workMinutes + b.breakRule.restMinutes) * 60
+            guard cycle > 0 else { return false }
+            let t = now.timeIntervalSince(periodStart(b, at: now)).truncatingRemainder(dividingBy: cycle)
+            return t >= Double(b.breakRule.workMinutes) * 60
+        case .allowance:
+            guard let db = tracker?.db,
+                  let evs = try? db.events(from: Calendar.current.startOfDay(for: now), to: now) else { return false }
+            let used = evs.filter { e in
+                b.apps.contains { $0.bundleID == e.bundleID } || (e.domain.map { d in b.sites.contains { siteMatches($0, domain: d, url: e.url) } } ?? false)
+            }.reduce(0) { $0 + $1.duration }
+            return used < Double(b.breakRule.allowanceMinutes) * 60
+        }
+    }
+
+    /// When the current Pomodoro work or rest stretch ends (for the menu bar).
+    func nextChange(_ b: BlockList, at now: Date = Date()) -> Date? {
+        guard b.breakRule.kind == .pomodoro else { return nil }
+        let work = Double(b.breakRule.workMinutes) * 60, cycle = work + Double(b.breakRule.restMinutes) * 60
+        let start = periodStart(b, at: now)
+        let t = now.timeIntervalSince(start).truncatingRemainder(dividingBy: cycle)
+        return now.addingTimeInterval(t < work ? work - t : cycle - t)
+    }
+
+    // MARK: Tick
+
+    private func tick() {
+        let now = Date()
+        if now.timeIntervalSince(calendarFetchedAt) > 60 { refreshCalendar(now) }
+        if !Calendar.current.isDate(attemptsDay, inSameDayAs: now) { attemptsDay = Calendar.current.startOfDay(for: now); attemptsToday = 0 }
+        applyScheduledOffs(now)
+        active = blocks.filter { isOn($0, at: now) } + (sessionBlock.map { [$0] } ?? [])
+        for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular { enforce(app) }
+        writeState(now)
+        if let f = freezeUntil, now >= f { freezeUntil = nil }
+        prayerFreeze(now)
+        prayerAlerts(now)
+    }
+
+    private func refreshCalendar(_ now: Date) {
+        calendarFetchedAt = now
+        guard let cal = calendar, cal.authorized else { liveCalendarEvents = []; return }
+        let ids = Set(blocks.flatMap(\.schedule.calendarIDs))
+        let cals = cal.store.calendars(for: .event).filter { ids.contains($0.calendarIdentifier) }
+        guard !cals.isEmpty else { liveCalendarEvents = []; return }
+        let pred = cal.store.predicateForEvents(withStart: now.addingTimeInterval(-86_400), end: now.addingTimeInterval(86_400), calendars: cals)
+        liveCalendarEvents = cal.store.events(matching: pred).filter { !$0.isAllDay }.map { ($0.calendar.calendarIdentifier, $0.startDate, $0.endDate) }
+    }
+
+    private func enforce(_ app: NSRunningApplication) {
+        guard let id = app.bundleIdentifier, id != Bundle.main.bundleIdentifier,
+              let block = active.first(where: { b in b.apps.contains { $0.bundleID == id } }) else { return }
+        app.terminate()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { if !app.isTerminated { app.forceTerminate() } }
+        countAttempt()
+        notify(String(localized: "\(app.localizedName ?? id) محظور"), String(localized: "بواسطة «\(block.name)». ركّز، وعُد إليه لاحقًا."))
+    }
+
+    func countAttempt() {
+        attemptsToday += 1
+        UserDefaults.standard.set(attemptsToday, forKey: "attempts-\(Self.dayKey(.now))")
+    }
+
+    private func notify(_ title: String, _ body: String) {
+        Notifier.show(title, body, kind: .blocked)
+    }
+
+    /// Websites to block now, for the system service. Locked blocks are "sticky": the service keeps
+    /// them blocked until the lock's end even if this file is edited or deleted.
+    private var lastStateData: Data?
+    private func writeState(_ now: Date) {
+        var entries: [BlockerState.Entry] = []
+        for b in active {
+            let sticky: Date? = b.lock.kind == .timer ? b.lock.until : nil
+            for s in b.sites { entries.append(.init(site: s, until: sticky)) }
+        }
+        let state = BlockerState(updated: now, entries: entries.sorted { $0.site < $1.site })
+        let enc = JSONEncoder(); enc.outputFormatting = .sortedKeys; enc.dateEncodingStrategy = .secondsSince1970
+        guard let data = try? enc.encode(BlockerState(updated: .distantPast, entries: state.entries)), data != lastStateData else { return }
+        lastStateData = data
+        try? enc.encode(state).write(to: Self.stateURL, options: .atomic)
+    }
+
+    // MARK: Prayer alerts (getting ready, then the adhan)
+
+    static var prepMinutes: Int {
+        get { UserDefaults.standard.object(forKey: "prayerPrepMinutes") as? Int ?? 5 }
+        set { UserDefaults.standard.set(newValue, forKey: "prayerPrepMinutes") }
+    }
+    private var alerted = Set<String>()
+    private func prayerAlerts(_ now: Date) {
+        guard let occs = prayers?.occurrences().filter({ $0.date.timeIntervalSince(now) > -3 * 3600 && $0.date.timeIntervalSince(now) < 3600 }) else { return }
+        for o in occs {
+            let prep = o.date.addingTimeInterval(TimeInterval(-Self.prepMinutes * 60))
+            if Self.prepMinutes > 0, now >= prep, now < o.date, alerted.insert("prep-" + o.id).inserted {
+                Notifier.show(String(localized: "استعد لصلاة \(o.prayer.localizedName)"),
+                              String(localized: "الأذان بعد \(Self.prepMinutes) دقائق: وقت الوضوء والاستعداد."), kind: .prayerPrep)
+            }
+            if now >= o.date, now < o.date.addingTimeInterval(120), alerted.insert("adhan-" + o.id).inserted {
+                Notifier.show(String(localized: "حان وقت صلاة \(o.prayer.localizedName)"), clockFormatter.string(from: o.date), kind: .adhan)
+            }
+            // Keep reminding during the prayer's window, also after the app was restarted.
+            if o.prayer.isPrayer, now >= o.date { PrayerNag.shared.start(o) }
+        }
+    }
+
+    // MARK: Prayer freeze
+
+    private var frozenPrayer: Date?
+    private func prayerFreeze(_ now: Date) {
+        guard prayerFreezeMinutes > 0, let p = prayers?.occurrences().last(where: { $0.date <= now }) else { return }
+        let end = p.date.addingTimeInterval(TimeInterval(prayerFreezeMinutes * 60))
+        if now < end, frozenPrayer != p.date, freezeUntil == nil {
+            frozenPrayer = p.date
+            FreezeOverlay.shared.update(until: end, title: String(localized: "حان وقت صلاة \(p.prayer.localizedName)"))
+        }
+    }
+
+    // MARK: Editing with locks
+
+    func lockState(_ b: BlockList) -> LockCheck { b.enabled ? LockCheck.check(b.lock) : .free }
+
+    /// Quick focus: one block «تركيز سريع» with everything from the other blocks, locked with a timer.
+    func startQuickFocus(minutes: Int) {
+        let until = Date().addingTimeInterval(TimeInterval(minutes * 60))
+        var b = blocks.first(where: BlockList.isQuickFocus) ?? BlockList.new(BlockList.quickFocusName)
+        b.name = BlockList.quickFocusName
+        let others = blocks.filter { !BlockList.isQuickFocus($0) }
+        var sites = Set(others.flatMap(\.sites))
+        if sites.isEmpty { sites = Set(SiteCategories.all[0].1 + SiteCategories.all[1].1) }
+        b.sites = sites.sorted()
+        b.apps = Array(Dictionary(others.flatMap(\.apps).map { ($0.bundleID, $0) }, uniquingKeysWith: { a, _ in a }).values)
+        b.schedule = BlockSchedule(); b.breakRule = BreakRule()
+        b.lock = BlockLock(); b.lock.kind = .timer; b.lock.until = until; b.lock.lockedAt = Date()
+        b.enabled = true
+        if let i = blocks.firstIndex(where: { $0.id == b.id }) { blocks[i] = b } else { blocks.append(b) }
+        scheduleOff(b.id, at: until)
+    }
+
+    /// Switches a block off at a time (used by quick focus). Kept in the block itself so it survives restarts.
+    func scheduleOff(_ id: UUID, at date: Date) {
+        UserDefaults.standard.set(date, forKey: "offAt-\(id.uuidString)")
+    }
+
+    private func applyScheduledOffs(_ now: Date) {
+        for i in blocks.indices {
+            let key = "offAt-\(blocks[i].id.uuidString)"
+            if let d = UserDefaults.standard.object(forKey: key) as? Date, now >= d {
+                blocks[i].enabled = false
+                blocks[i].lock = BlockLock()
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+        }
+    }
+
+    func requestDelayUnlock(_ id: UUID) {
+        guard let i = blocks.firstIndex(where: { $0.id == id }) else { return }
+        blocks[i].lock.unlockRequestedAt = Date()
+    }
+}
+
+/// File shared between the app (writes) and the root service (reads).
+struct BlockerState: Codable, Equatable {
+    struct Entry: Codable, Equatable { var site: String; var until: Date? }
+    var updated: Date
+    var entries: [Entry]
+}
+
+/// youtube.com blocks youtube.com and its subdomains; youtube.com/shorts only that path (needs the page URL).
+func siteMatches(_ rule: String, domain: String, url: String?) -> Bool {
+    let parts = rule.split(separator: "/", maxSplits: 1).map(String.init)
+    let host = parts[0]
+    guard domain == host || domain.hasSuffix("." + host) else { return false }
+    guard parts.count == 2 else { return true }
+    guard let url, let u = URL(string: url) else { return false }
+    return u.path.lowercased().hasPrefix("/" + parts[1])
+}

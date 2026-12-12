@@ -1,0 +1,82 @@
+# Guidance for AI coding agents (Claude Code, Codex, Cursor…)
+
+`CLAUDE.md` and `AGENTS.md` have the same content. If you change one, copy it to the other.
+
+## What this project is
+
+Waqti («وقتي») is a free, open-source (MIT), **local-only** app: tasks (Notion-like database), the user's real calendar (two-way through the system calendar), automatic time tracking, focus sessions with an end-of-session review, website/app blocking, and official Moroccan prayer times (Ministry of Habous, via a yabiladi city link). Interface languages: Arabic (default, source), English, French, Spanish.
+
+## Hard rules
+
+- **Never add a server, an account, telemetry/analytics, ads, or AI/LLM calls inside the app.** The only allowed network use is fetching the yabiladi prayer page the user chose and site favicons from the sites themselves. Anything else needs an issue and the owner's approval first.
+- **Keep the UX identical across platforms** (macOS, Windows, iPhone): same sections, same wording, same order, same behaviour. A change on one platform is incomplete until the other platforms have it or an issue tracks it.
+- **Arabic is the source language.** Wording is simple Modern Standard Arabic (not dialect), short and clear. Product terms that users know in English (Pomodoro, Reels, Notion, CSV…) stay in English.
+- **Right-to-left first.** Every screen must work in RTL (Arabic) and LTR (en/fr/es). Use leading/trailing, never left/right.
+- **Visual style:** dark macOS-like look, blue accent `#0A84FF`, system fonts, simple and clean. No glow, no gradients on UI chrome, no new colours without a reason.
+- Do not change data file names or formats without a migration that reads the old format (users have real data). Document changes in `docs/ARCHITECTURE.md`.
+- Do not add third-party dependencies without asking. The macOS app uses only Apple frameworks (SwiftUI, AppKit, EventKit, system SQLite).
+- Small, focused changes. Don't reformat files you didn't otherwise change.
+
+## Project map
+
+| Path | What |
+|---|---|
+| `Package.swift` | Swift package: executable `Waqt` (macOS 14+, Swift 6 tools, v5 language mode) + `WaqtTests` |
+| `Sources/Waqt/App/` | `Entry.swift` (one binary: app, or `--blocker-daemon` root service), `WaqtApp.swift` (stores, scenes) |
+| `Sources/Waqt/Tasks/` | Task database: models, list/table/board views, detail page, Notion CSV import |
+| `Sources/Waqt/Calendar/` | `CalendarSync.swift`: EventKit access, writes prayer events |
+| `Sources/Waqt/Tracking/` | `ActivityTracker` (frontmost app, window title via Accessibility, browser URL via AppleScript, idle), `ActivityDB` (SQLite), projects, stats, favicons |
+| `Sources/Waqt/Focus/` | Focus sessions, rules for "is this on task", site parts (`SiteFeatures`), event work, work presets |
+| `Sources/Waqt/Blocking/` | Block lists, schedules, breaks, locks (`BlockModels`), `BlockEngine`, root `BlockerService` (/etc/hosts), `FreezeOverlay` |
+| `Sources/Waqt/Prayer/` | Prayer models, CSV file import, yabiladi import + auto refresh, prayer log |
+| `Sources/Waqt/Views/` | All screens (sidebar sections in `MainView.swift`), onboarding, permissions, menu bar |
+| `Sources/Waqt/Shared/` | `AppLanguage` (language choice, RTL), notifications, typography, popups |
+| `Tests/WaqtTests/` | XCTest: blocking, focus, prayer file, stats |
+| `Resources/` | `Info.plist`, app icon, `Brand/` (icon/logo SVGs), `Localization/<lang>.lproj`, notification icons |
+| `scripts/build-app.sh` | Builds and ad-hoc signs `build/Waqti.app` |
+| `scripts/localization/` | `translations.py` (all strings), `generate.py`, `check.py` |
+| `docs/` | `ARCHITECTURE.md`, `prayer-file-format.md` |
+| `site/` | Landing page for GitHub Pages (single `index.html`, ar/en) |
+| `windows/` | Windows app (C# / Avalonia, in progress). See `windows/README.md` |
+| `ios/` | iPhone companion (test build). See `ios/README.md` |
+
+Ignored/local only: `.build/`, `build/`, `docs/research/`, `prayer-files/`.
+
+## Build and test (macOS)
+
+```bash
+swift build                        # debug build (also needed by check.py)
+swift test                         # all unit tests
+./scripts/build-app.sh release     # build/Waqti.app, ad-hoc signed
+open build/Waqti.app
+```
+
+Strings only resolve to translations inside the `.app` bundle; `swift run` shows the Arabic source.
+`Waqt --import file.csv` imports a prayer CSV from the command line.
+
+Windows and iPhone: follow `windows/README.md` and `ios/README.md`.
+
+## Localization workflow
+
+1. Write UI text in Arabic in Swift: SwiftUI literals (`Text("…")`, `Button("…")`) or `String(localized: "…")` for strings built in code. Never hard-code English or concatenate translated fragments; use interpolation so the key gets `%@` / `%lld`.
+2. Add a row to `scripts/localization/translations.py`: `(arabic_key, en, fr, es)`. Use positional placeholders (`%1$@`, `%2$lld`) when the order changes.
+3. `python3 scripts/localization/generate.py` writes `Resources/Localization/*.lproj/Localizable.strings` (generated, do not edit by hand).
+4. `swift build && python3 scripts/localization/check.py` must report **0 untranslated**.
+5. A new language also needs its code in `generate.py`, `AppLanguage.supported`, `scripts/build-app.sh` and `CFBundleLocalizations` in `Resources/Info.plist`.
+
+## Data (macOS)
+
+Everything is in `~/Library/Application Support/Waqt/` (see `docs/ARCHITECTURE.md` for details):
+`tasks.json`, `blocks.json`, `blocker-state.json`, `sessions.json`, `event-work.json`, `work-presets.json`, `prayer-months.json`, `prayer-settings.json`, `prayer-log.json`, `activity.sqlite`, `favicons/`. Small settings are in `UserDefaults`. The root blocker keeps `sticky.json` in `/Library/Application Support/Waqt/`.
+
+JSON files are written with `JSONEncoder` from `Codable` structs. When adding a field, make it optional or give it a default so older files still decode.
+
+## Before opening a PR
+
+- [ ] `swift build` has no new warnings, `swift test` passes.
+- [ ] `python3 scripts/localization/check.py` reports 0 untranslated.
+- [ ] Checked the change in Arabic (RTL) and one LTR language in the built `.app`.
+- [ ] No network, telemetry or AI added; no new dependency.
+- [ ] Data format changes are backward compatible and documented.
+- [ ] Other platforms updated, or an issue opened for them.
+- [ ] Never commit personal data (real `prayer-files/`, exports, screenshots with private calendars).

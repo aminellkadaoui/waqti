@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Waqti · 6 · Daylight arch</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1f24"/><stop offset="1" stop-color="#0f1113"/></linearGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity="0.20"/><stop offset="0.3" stop-color="#ffffff" stop-opacity="0.04"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.02"/></linearGradient>
+<radialGradient id="sheen" cx="0.5" cy="0" r="0.75"><stop offset="0" stop-color="#ffffff" stop-opacity="0.07"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+<linearGradient id="mint" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#b8f5d0"/><stop offset="1" stop-color="#2fbf71"/></linearGradient>
+<linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd36a"/><stop offset="1" stop-color="#ffb020"/></linearGradient>
+<radialGradient id="glowSun"><stop offset="0" stop-color="#ffb020" stop-opacity="0.45"/><stop offset="1" stop-color="#ffb020" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowMint"><stop offset="0" stop-color="#2fbf71" stop-opacity="0.30"/><stop offset="1" stop-color="#2fbf71" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowSky"><stop offset="0" stop-color="#4aa3ff" stop-opacity="0.30"/><stop offset="1" stop-color="#4aa3ff" stop-opacity="0"/></radialGradient>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e4f8c"/><stop offset="1" stop-color="#4aa3ff"/></linearGradient>
+</defs>
+<rect x="100" y="116" width="824" height="824" rx="185" fill="#000" opacity="0.20"/>
+<rect x="100" y="106" width="824" height="824" rx="185" fill="#000" opacity="0.16"/>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#sheen)"/>
+<rect x="101.5" y="101.5" width="821" height="821" rx="183.5" fill="none" stroke="url(#rim)" stroke-width="3"/>
+<circle cx="512" cy="520" r="330" fill="url(#glowSky)"/>
+<path d="M332,820 V470 C332,350 430,280 512,214 C594,280 692,350 692,470 V820 Z" fill="url(#sky)" stroke="#F4F1EA" stroke-width="28" stroke-linejoin="round"/>
+<circle cx="512" cy="452" r="150" fill="url(#glowSun)"/>
+<circle cx="512" cy="452" r="72" fill="url(#sun)"/>
+<rect x="370" y="690" width="284" height="34" rx="17" fill="#0f1113" fill-opacity="0.45"/>
+<circle cx="402" cy="707" r="12" fill="#F4F1EA"/><circle cx="457" cy="707" r="12" fill="#F4F1EA"/><circle cx="567" cy="707" r="12" fill="#F4F1EA"/><circle cx="622" cy="707" r="12" fill="#F4F1EA"/>
+<circle cx="512" cy="707" r="22" fill="url(#sun)" stroke="#F4F1EA" stroke-width="8"/>
+</svg>

@@ -1,0 +1,203 @@
+import AppKit
+import SwiftUI
+
+/// Menu bar text: next prayer countdown ("العصر 0:42"). Tracked time and focus state join in later phases.
+struct MenuBarLabel: View {
+    @Environment(PrayerStore.self) private var prayers
+    @Environment(ActivityTracker.self) private var tracker
+    @Environment(BlockEngine.self) private var engine
+    @Environment(CalendarSync.self) private var calendar
+    @Environment(FocusStore.self) private var focus
+    @Environment(EventWorkStore.self) private var eventWork
+    @Environment(TaskStore.self) private var taskStore
+    @Environment(PlanSlipStore.self) private var planSlips
+    @Environment(PrayerLogStore.self) private var prayerLog
+    @Environment(SyncFolder.self) private var sync
+    @Environment(\.openWindow) private var openWindow
+    @State private var now = Date()
+    private static var openedAtLaunch = false
+    // A TimelineView inside a MenuBarExtra label re-renders without end and freezes launch, so tick with a timer.
+    private let tick = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let img = MenuBarLabel.glyph { Image(nsImage: img) }
+            Text(title).monospacedDigit()
+        }
+            .onReceive(tick) { now = $0 }
+            .task {
+                // The menu bar label always exists at launch: open the main window from it once.
+                guard !Self.openedAtLaunch else { return }
+                Self.openedAtLaunch = true
+                tracker.start()
+                engine.start(prayers: prayers, calendar: calendar, tracker: tracker)
+                focus.tasks = taskStore; focus.prayers = prayers; focus.planSlips = planSlips
+                PrayerNag.shared.log = prayerLog; PrayerNag.shared.tracker = tracker
+                focus.attach(engine, calendar: calendar, eventWork: eventWork, tracker: tracker)
+                sync.start(tasks: taskStore, focus: focus, tracker: tracker)
+                YabiladiImport.autoRefresh(prayers)
+                Timer.scheduledTimer(withTimeInterval: 3 * 3600, repeats: true) { _ in YabiladiImport.autoRefresh(prayers) }
+                openWindow(id: "main")
+                NSApp.activate(ignoringOtherApps: true)
+            }
+    }
+
+    static let glyph: NSImage? = {
+        guard let url = Bundle.main.url(forResource: "menubar", withExtension: "png"), let img = NSImage(contentsOf: url) else { return nil }
+        img.isTemplate = true
+        img.size = NSSize(width: 18, height: 18)
+        return img
+    }()
+
+    private var title: String {
+        if let s = focus.running { return "◉ " + String(s.title.prefix(28)) }
+        guard let next = prayers.next(after: now) else { return "" }
+        return "\(next.prayer.localizedName) \(countdown(from: now, to: next.date))"
+    }
+}
+
+struct MenuBarView: View {
+    @Environment(FocusStore.self) private var focus
+    @Environment(PrayerStore.self) private var prayers
+    @Environment(ActivityTracker.self) private var tracker
+    @Environment(BlockEngine.self) private var engine
+    @Environment(\.openWindow) private var openWindow
+    @State private var todayTotal: TimeInterval = 0
+    @State private var focusMinutes = 25
+
+    var body: some View {
+        @Bindable var tracker = tracker
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("على الجهاز اليوم: \(durationText(todayTotal))").font(Typo.heading(18))
+                Spacer()
+                Toggle("", isOn: $tracker.isTracking).toggleStyle(.switch).labelsHidden().controlSize(.mini)
+                    .help(tracker.isTracking ? "التتبع يعمل" : "التتبع متوقف")
+            }
+            let today = todays()
+            if today.isEmpty {
+                Text("لا توجد مواقيت لهذا اليوم. استورد ملف الشهر من شاشة الصلاة.").foregroundStyle(.secondary)
+            } else {
+                Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
+                    ForEach(today) { occ in
+                        let isNext = occ.id == prayers.next()?.id
+                        GridRow {
+                            Text(occ.prayer.localizedName)
+                            Text(clockFormatter.string(from: occ.date)).monospacedDigit()
+                        }
+                        .fontWeight(isNext ? .bold : .regular)
+                        .foregroundStyle(occ.date < .now ? .secondary : .primary)
+                    }
+                }
+            }
+            Divider()
+            if engine.active.isEmpty {
+                Text("لا يوجد حظر يعمل الآن.").foregroundStyle(.secondary)
+            } else {
+                ForEach(engine.active) { b in
+                    HStack {
+                        Circle().fill(.green).frame(width: 7, height: 7)
+                        Text("«\(b.name)» يعمل")
+                        Spacer()
+                        if let c = engine.nextChange(b) { Text("استراحة \(clockFormatter.string(from: c))").foregroundStyle(.secondary).font(.caption) }
+                    }
+                }
+            }
+            if let s = focus.running {
+                SessionLiveCard(session: s) { openMain() }
+            } else {
+                Button { focus.showStart = true; openMain() } label: { Label("ابدأ جلسة تركيز…", systemImage: "scope") }
+            }
+            HStack {
+                Picker("", selection: $focusMinutes) { ForEach([15, 25, 45, 60, 90], id: \.self) { Text("\($0) د").tag($0) } }
+                    .labelsHidden().frame(width: 80)
+                Button("حظر سريع") { startFocus() }
+                    .help("يشغّل حظر «تركيز سريع» على كل المواقع والتطبيقات المحظورة لديك، لمدة محددة ومقفلًا بمؤقت")
+            }
+            Divider()
+            HStack {
+                Button("فتح وقتي") {
+                    openWindow(id: "main")
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+                Spacer()
+                Button("إنهاء وقتي") { AppDelegate.reallyQuit = true; NSApp.terminate(nil) }
+            }
+        }
+        .padding(16)
+        .frame(width: 280)
+        .onAppear {
+            let day = Calendar.current.startOfDay(for: .now)
+            todayTotal = ActivitySummary.total((try? tracker.db?.events(from: day, to: .now)) ?? [])
+        }
+    }
+
+    private func openMain() { openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
+
+    private func startFocus() { engine.startQuickFocus(minutes: focusMinutes) }
+
+    private func todays() -> [PrayerStore.Occurrence] {
+        let cal = Calendar.current
+        return prayers.occurrences(includeSunrise: true).filter { cal.isDateInToday($0.date) }
+    }
+}
+
+/// The running session in the menu-bar panel: time passed and left, focus vs distraction, and controls.
+struct SessionLiveCard: View {
+    let session: FocusSession
+    let openMain: () -> Void
+    @Environment(FocusStore.self) private var focus
+    @Environment(ActivityTracker.self) private var tracker
+    @State private var report = SessionReport()
+    @State private var now = Date()
+    private let tick = Timer.publish(every: 10, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        let total = session.plannedEnd.timeIntervalSince(session.start)
+        let passed = min(total, now.timeIntervalSince(session.start))
+        VStack(alignment: .leading, spacing: 8) {
+            Label(session.title, systemImage: "scope").font(.headline).foregroundStyle(.green)
+            ProgressView(value: passed, total: max(total, 1)).tint(.green)
+            HStack {
+                Text("مضى \(durationText(passed))")
+                Spacer()
+                Text("بقي \(durationText(max(0, total - passed)))")
+            }
+            .font(.caption).foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                bar(String(localized: "تركيز"), report.onTask, .green)
+                bar(String(localized: "تشتت"), report.offTask, .red)
+                bar(String(localized: "بعيد"), max(0, passed - report.onTask - report.offTask), .gray)
+            }
+            Toggle("احجب المشتتات", isOn: Binding(get: { focus.running?.blockDistractions ?? false },
+                                                 set: { v in focus.update(session.id) { $0.blockDistractions = v } }))
+            Toggle("تنبيهات التشتت", isOn: Binding(get: { focus.distractionWarnings }, set: { focus.distractionWarnings = $0 }))
+            HStack {
+                Button("+10 د") { focus.update(session.id) { $0.plannedEnd = $0.plannedEnd.addingTimeInterval(600) } }
+                Spacer()
+                Button("إنهاء ومراجعة") { focus.finish(session.id); openMain() }
+            }
+        }
+        .toggleStyle(.switch).controlSize(.small)
+        .padding(10)
+        .background(.green.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+        .onAppear(perform: refresh)
+        .onReceive(tick) { _ in refresh() }
+    }
+
+    private func bar(_ title: String, _ t: TimeInterval, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption2).foregroundStyle(.secondary)
+            Text(durationText(t)).font(.callout.weight(.semibold)).monospacedDigit().foregroundStyle(color)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func refresh() {
+        now = Date()
+        let evs = (try? tracker.db?.events(from: session.start, to: now)) ?? []
+        report = FocusRules.report(FocusSession(title: session.title, start: session.start, plannedEnd: now,
+                                                workApps: session.workApps, workSites: session.workSites,
+                                                keywords: session.keywords, excludedSites: session.excludedSites), events: evs)
+    }
+}

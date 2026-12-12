@@ -1,0 +1,39 @@
+name: "رأيك · Feedback"
+description: "انطباعك عن وقتي، ما أعجبك وما ينقصه · Your impressions: what you like and what is missing"
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        رأيك يحدد ما نبنيه بعد ذلك.
+        Your feedback decides what comes next.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: "المنصة · Platform"
+      options:
+        - macOS
+        - Windows
+        - iPhone
+  - type: dropdown
+    id: usage
+    attributes:
+      label: "منذ متى تستعمل وقتي؟ · How long have you used Waqti?"
+      options:
+        - "أقل من أسبوع · Less than a week"
+        - "من أسبوع إلى شهر · One week to a month"
+        - "أكثر من شهر · More than a month"
+  - type: textarea
+    id: like
+    attributes:
+      label: "ما الذي أعجبك؟ · What do you like?"
+  - type: textarea
+    id: missing
+    attributes:
+      label: "ما الذي ينقصه أو يزعجك؟ · What is missing or annoying?"
+    validations:
+      required: true
+  - type: textarea
+    id: replaced
+    attributes:
+      label: "ما التطبيقات التي عوّضها وقتي أو لم يعوّضها بعد؟ · Which apps did Waqti replace, or not yet?"

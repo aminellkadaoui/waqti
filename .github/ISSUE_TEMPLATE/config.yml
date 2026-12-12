@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "ثغرة أمنية · Security vulnerability"
+    url: https://github.com/aminellkadaoui/waqti/security/advisories/new
+    about: "أبلغ عنها بشكل خاص، لا في بلاغ عام · Report privately, not in a public issue"
+  - name: "الموقع · Website"
+    url: https://aminellkadaoui.github.io/waqti/
+    about: "التنزيل وأول تشغيل · Download and first launch"

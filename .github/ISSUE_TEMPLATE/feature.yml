@@ -1,0 +1,58 @@
+name: "اقتراح ميزة · Feature request"
+description: "فكرة لتحسين وقتي · An idea to improve Waqti"
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        وقتي يعمل على جهازك فقط: لا خادم، ولا حساب، ولا ذكاء اصطناعي داخل التطبيق. الاقتراحات التي تحتاج إلى ذلك لن تُقبل.
+        Waqti is local only: no server, no account, no AI inside the app. Ideas that need those will not be accepted.
+        ابحث أولًا في البلاغات الموجودة وصوّت عليها بـ 👍. · Search existing issues first and upvote with 👍.
+  - type: dropdown
+    id: area
+    attributes:
+      label: "الجزء · Area"
+      options:
+        - "المهام · Tasks"
+        - "التقويم · Calendar"
+        - "تتبّع الوقت · Time tracking"
+        - "جلسات التركيز · Focus sessions"
+        - "الحظر · Blocking"
+        - "الصلاة · Prayer"
+        - "الإحصائيات والتقارير · Stats and reports"
+        - "لغة جديدة · New language"
+        - "غير ذلك · Other"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: "ما المشكلة التي تواجهها؟ · What problem are you facing?"
+      placeholder: "عندما … أريد … حتى … · When … I want … so that …"
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: "ما الحل الذي تقترحه؟ · What do you suggest?"
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: "بدائل جربتها · Alternatives you tried"
+      description: "مثلًا تطبيق آخر يفعل ذلك. · For example another app that does it."
+  - type: checkboxes
+    id: platforms
+    attributes:
+      label: "المنصات · Platforms"
+      options:
+        - label: macOS
+        - label: Windows
+        - label: iPhone
+  - type: checkboxes
+    id: help
+    attributes:
+      label: "المساهمة · Contributing"
+      options:
+        - label: "أستطيع المساعدة في تنفيذها · I can help build it"

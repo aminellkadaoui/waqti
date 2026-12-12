@@ -1,0 +1,112 @@
+import Foundation
+import Observation
+
+/// Per-prayer calendar options (what the event looks like).
+struct PrayerEventOptions: Codable, Hashable {
+    var enabled: Bool
+    var durationMinutes: Int
+    var alertMinutesBefore: Int?   // nil = no alert
+}
+
+struct PrayerSettings: Codable, Hashable {
+    var options: [String: PrayerEventOptions] = Dictionary(uniqueKeysWithValues: Prayer.allCases.map {
+        ($0.rawValue, PrayerEventOptions(enabled: $0.isPrayer, durationMinutes: $0 == .sunrise ? 5 : 20, alertMinutesBefore: $0.isPrayer ? 5 : nil))
+    })
+    var calendarID: String? = nil
+    var markBusy: Bool = true
+
+    func options(for p: Prayer) -> PrayerEventOptions {
+        options[p.rawValue] ?? PrayerEventOptions(enabled: p.isPrayer, durationMinutes: 20, alertMinutesBefore: 5)
+    }
+}
+
+/// Keeps imported months and prayer settings in ~/Library/Application Support/Waqt. Local only, no server.
+@Observable
+final class PrayerStore {
+    var months: [PrayerMonth] = []
+    var settings = PrayerSettings() { didSet { save() } }
+    var lastError: String?
+
+    private let folder: URL
+
+    init(folder: URL = PrayerStore.defaultFolder) {
+        self.folder = folder
+        load()
+    }
+
+    static var defaultFolder: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Waqt", isDirectory: true)
+    }
+
+    private var monthsURL: URL { folder.appendingPathComponent("prayer-months.json") }
+    private var settingsURL: URL { folder.appendingPathComponent("prayer-settings.json") }
+
+    func load() {
+        let dec = JSONDecoder()
+        if let d = try? Data(contentsOf: monthsURL), let m = try? dec.decode([PrayerMonth].self, from: d) { months = m }
+        if let d = try? Data(contentsOf: settingsURL), let s = try? dec.decode(PrayerSettings.self, from: d) { settings = s }
+    }
+
+    func save() {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let enc = JSONEncoder(); enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try? enc.encode(months).write(to: monthsURL, options: .atomic)
+        try? enc.encode(settings).write(to: settingsURL, options: .atomic)
+    }
+
+    /// Adds a month; days already known are replaced by the new file (the newest sheet wins).
+    @discardableResult
+    func importFile(_ url: URL) throws -> PrayerMonth {
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        let text = try String(contentsOf: url, encoding: .utf8)
+        let month = try PrayerFile.parse(text)
+        add(month)
+        return month
+    }
+
+    func add(_ month: PrayerMonth) {
+        let newIDs = Set(month.days.map(\.id))
+        for i in months.indices { months[i].days.removeAll { newIDs.contains($0.id) } }
+        months.removeAll { $0.days.isEmpty }
+        months.append(month)
+        months.sort { ($0.days.first?.id ?? "") < ($1.days.first?.id ?? "") }
+        save()
+    }
+
+    func remove(_ month: PrayerMonth) {
+        months.removeAll { $0.id == month.id }
+        save()
+    }
+
+    // MARK: Lookups
+
+    struct Occurrence: Identifiable, Hashable {
+        var prayer: Prayer
+        var date: Date
+        var city: String
+        var id: String { "\(prayer.rawValue)@\(date.timeIntervalSince1970)" }
+    }
+
+    /// All prayer instants from the imported sheets, sorted.
+    func occurrences(includeSunrise: Bool = false) -> [Occurrence] {
+        months.flatMap { m in
+            m.days.flatMap { d in
+                Prayer.allCases.filter { includeSunrise || $0.isPrayer }.compactMap { p in
+                    m.date(of: p, on: d).map { Occurrence(prayer: p, date: $0, city: m.city) }
+                }
+            }
+        }.sorted { $0.date < $1.date }
+    }
+
+    func next(after now: Date = Date()) -> Occurrence? {
+        occurrences().first { $0.date > now }
+    }
+
+    /// Days left before the imported times run out (to remind the user to import next month).
+    func daysCovered(from now: Date = Date()) -> Int {
+        guard let last = occurrences().last?.date else { return 0 }
+        return max(0, Calendar.current.dateComponents([.day], from: now, to: last).day ?? 0)
+    }
+}

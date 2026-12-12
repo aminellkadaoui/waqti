@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024"><title>Waqt · 1 · Sundial shadow</title>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFDF8"/><stop offset="1" stop-color="#F6EEDF"/></linearGradient>
+<linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFC948"/><stop offset="1" stop-color="#FFA319"/></linearGradient></defs>
+<rect x="100" y="116" width="824" height="824" rx="185" fill="#000" opacity="0.08"/>
+<rect x="100" y="106" width="824" height="824" rx="185" fill="#000" opacity="0.08"/>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+<rect x="101" y="101" width="822" height="822" rx="184" fill="none" stroke="#000" stroke-opacity="0.07" stroke-width="2"/>
+<path d="M192,650 A320,320 0 0 1 832,650 Z" fill="url(#sun)"/>
+<g stroke="#1B1F24" stroke-opacity="0.35" stroke-width="12" stroke-linecap="round">
+<line x1="512" y1="402" x2="512" y2="366" transform="rotate(-75 512 650)"/>
+<line x1="512" y1="402" x2="512" y2="366" transform="rotate(-60 512 650)"/>
+<line x1="512" y1="402" x2="512" y2="366" transform="rotate(-45 512 650)"/>
+<line x1="512" y1="402" x2="512" y2="366" transform="rotate(-30 512 650)"/>
+<line x1="512" y1="402" x2="512" y2="366" transform="rotate(-15 512 650)"/>
+<line x1="512" y1="402" x2="512" y2="366" transform="rotate(15 512 650)"/>
+<line x1="512" y1="402" x2="512" y2="366" transform="rotate(30 512 650)"/>
+<line x1="512" y1="402" x2="512" y2="366" transform="rotate(45 512 650)"/>
+<line x1="512" y1="402" x2="512" y2="366" transform="rotate(60 512 650)"/>
+<line x1="512" y1="402" x2="512" y2="366" transform="rotate(75 512 650)"/>
+</g>
+<path d="M462,650 L490,372 Q512,352 534,372 L562,650 Z" fill="#1B1F24" fill-opacity="0.88" transform="rotate(-52 512 650)"/>
+<polygon points="490,650 534,650 512,430" fill="#FFFFFF" stroke="#1B1F24" stroke-width="12" stroke-linejoin="round"/>
+<rect x="172" y="650" width="680" height="44" rx="22" fill="#1B1F24"/>
+</svg>

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Waqti app icon</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#171B22"/>
+      <stop offset="1" stop-color="#080A0E"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0.2" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#9CD3FF"/>
+      <stop offset="1" stop-color="#0A84FF"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="114" width="824" height="824" rx="185" fill="#000" opacity="0.18"/>
+  <rect x="100" y="106" width="824" height="824" rx="185" fill="#000" opacity="0.14"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <rect x="101.5" y="101.5" width="821" height="821" rx="183.5" fill="none" stroke="url(#rim)" stroke-width="3"/>
+  <g transform="translate(512 512) scale(0.86) translate(-512 -512)">
+    <!-- clock face -->
+    <circle cx="512" cy="512" r="296" fill="none" stroke="url(#blue)" stroke-width="64"/>
+    <!-- minaret as the hour hand -->
+    <path d="M476 300 H548 V488 H476 Z M452 326 H572 A20 20 0 0 1 572 366 H452 A20 20 0 0 1 452 326 Z M470 304 L512 222 L554 304 Z" fill="url(#blue)"/>
+    <!-- minute hand -->
+    <polyline points="512,512 662,584" fill="none" stroke="#F4F1EA" stroke-width="50" stroke-linecap="round"/>
+    <circle cx="512" cy="512" r="46" fill="#F4F1EA"/>
+  </g>
+</svg>

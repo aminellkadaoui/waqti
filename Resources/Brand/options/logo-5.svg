@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024"><title>Waqt · 5 · Focus lock</title>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#43D088"/><stop offset="1" stop-color="#22A860"/></linearGradient></defs>
+<rect x="100" y="116" width="824" height="824" rx="185" fill="#000" opacity="0.08"/>
+<rect x="100" y="106" width="824" height="824" rx="185" fill="#000" opacity="0.08"/>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+<rect x="101" y="101" width="822" height="822" rx="184" fill="none" stroke="#000" stroke-opacity="0.07" stroke-width="2"/>
+<g transform="translate(0 -8)">
+<path d="M402,470 V390 A110,110 0 0 1 622,390 V470" fill="none" stroke="#FFFFFF" stroke-width="64"/>
+<rect x="302" y="440" width="420" height="350" rx="96" fill="#FFFFFF"/>
+<circle cx="512" cy="615" r="104" fill="none" stroke="#22A860" stroke-width="28"/>
+<path d="M512,615 V548 M512,615 L566,646" fill="none" stroke="#1B1F24" stroke-width="26" stroke-linecap="round"/>
+<circle cx="512" cy="615" r="18" fill="#1B1F24"/>
+</g></svg>

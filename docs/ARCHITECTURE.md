@@ -1,0 +1,98 @@
+# Architecture
+
+Waqti is a local-only desktop app. This document describes the macOS app (the reference implementation). The Windows app (`windows/`, C# / Avalonia) and the iPhone companion (`ios/`) follow the same features and wording; see their own READMEs for their internals.
+
+## Principles
+
+- **Local only.** No server, no account, no telemetry, no AI inside the app. Network use is limited to the yabiladi prayer page the user chose and favicons fetched from the sites themselves.
+- **One binary, plain files.** A single Swift executable; data is JSON files plus one SQLite database in a folder the user can back up or delete.
+- **Arabic first.** Arabic strings are the localization keys; layouts are right-to-left by default.
+- **Apple frameworks only.** SwiftUI, AppKit, EventKit, Charts, system SQLite. No third-party packages.
+
+## Process model
+
+```
+Waqt (user process)                        Waqt --blocker-daemon (root, launchd)
+ ├─ SwiftUI window + menu bar extra          └─ every 2 s: read blocker-state.json
+ ├─ ActivityTracker  (timer, 2 s)                 → write blocked sites between markers in /etc/hosts
+ ├─ BlockEngine      (timer, 2 s)                 → keep timed entries in sticky.json
+ ├─ FocusStore       (timer, 5 s)                 → turn off browsers' Secure DNS
+ └─ prayer auto-refresh (every 3 h)
+```
+
+`Sources/Waqt/App/Entry.swift` decides the role from the arguments: `--blocker-daemon` runs the root service, `--blocker-clean` removes Waqt's lines from `/etc/hosts`, anything else starts `WaqtApp`. `Waqt --import file.csv` imports a prayer sheet at launch.
+
+The daemon is installed by `BlockerService` (asks for the Mac password once through the system dialog) as `/Library/LaunchDaemons/app.waqt.blocker.plist`, with its binary copied to `/Library/Application Support/Waqt/waqt-blocker`. App blocking does not need it: `BlockEngine` terminates blocked apps from the user process.
+
+## Modules (`Sources/Waqt/`)
+
+| Folder | Responsibility | Main types |
+|---|---|---|
+| `App/` | Entry point, stores wiring, scenes | `Entry`, `WaqtApp` |
+| `Tasks/` | Notion-style task database, views, CSV import | `TaskItem`, `TaskStatus`, `TaskViewConfig`, `TaskStore` |
+| `Calendar/` | EventKit access; writes prayer events to the chosen calendar | `CalendarSync` |
+| `Tracking/` | Activity sampling, storage, projects, stats, favicons | `ActivityTracker`, `ActivityDB`, `BrowserURL`, `FaviconCache` |
+| `Focus/` | Focus sessions, on-task rules, site parts, work per calendar event, presets | `FocusSession`, `FocusRules`, `SiteFeatures`, `EventWork`, `WorkPreset` |
+| `Blocking/` | Block lists, schedules, breaks, locks, enforcement, root service, freeze | `BlockList`, `BlockSchedule`, `BreakRule`, `BlockLock`, `BlockEngine`, `BlockerService`, `FreezeOverlay` |
+| `Prayer/` | Prayer months, CSV and yabiladi import, settings, prayer log | `PrayerStore`, `PrayerFile`, `YabiladiImport`, `PrayerLogStore` |
+| `Views/` | Screens; sidebar sections are defined in `MainView.swift` | `MainView`, `CalendarView`, `ActivitiesView`, `BlocksView`, `PrayerView`… |
+| `Shared/` | Language and direction, notifications, typography, popups | `AppLanguage`, `Notifier` |
+
+Stores are `@Observable` classes created in `WaqtApp` and passed through the SwiftUI environment. Each store loads its file on init and saves on change (`didSet`).
+
+## How the features connect
+
+- **Tracking → everything.** `ActivityTracker` samples every 2 s: frontmost app, window title (Accessibility), and for supported browsers (Safari, Chrome, Brave, Arc and other Chromium browsers) the current URL through AppleScript, if enabled. Identical consecutive samples are merged into one `events` row. No input for 5 minutes (configurable) counts as away; the “What did you do?” sheet lets the user label that time.
+- **Focus.** `FocusRules.isOnTask` decides for each tracked event whether it is the session's work: a work app (and, if keywords are set, a keyword in the window title or URL) or a work site not in an excluded part (`SiteFeatures`, e.g. `instagram.com/reels`). The session report is computed from the tracked events; the user adds a rating, a distraction level and a note. `EventWork` attaches the same definition to a calendar event (one event or every event with the same title), which then behaves like a focus session.
+- **Blocking.** A block has sites, exceptions and apps; a schedule (`always`, `weekly` slots, or `calendar` = while an event is running in chosen calendars); a break rule (`none`, `pomodoro`, `allowance`); an optional prayer pause; and a lock (`none`, `timer`, `randomText`, `range`, `delay`, `restart`). `BlockEngine` computes the active blocks every 2 s, terminates blocked apps, and writes the blocked sites to `blocker-state.json` for the daemon. `FreezeOverlay` covers every screen with a countdown (manual freeze, or after each adhan if enabled).
+- **Prayer.** Months come from a CSV file ([format](prayer-file-format.md)) or a yabiladi city page (`YabiladiImport`, refreshed automatically when the imported days run low or the month changes). `CalendarSync` writes one event per prayer, starting the preparation time (default 5 min) before the adhan; events are tagged with a `waqt://prayer/<day>/<prayer>` URL marker so they can be updated or removed. `BlockEngine` sends the “get ready” and adhan notifications. `PrayerLogStore` infers whether the user left the computer within the grace window after the adhan; the user can confirm or correct.
+
+## Data files
+
+All in `~/Library/Application Support/Waqt/` unless noted.
+
+| File | Content | Format |
+|---|---|---|
+| `tasks.json` | Tasks and saved views | JSON (`Codable`) |
+| `blocks.json` | Block lists with schedule, break rule, lock | JSON |
+| `blocker-state.json` | Sites the daemon must block now (`updated`, `entries[{site, until}]`) | JSON, dates as seconds since 1970 |
+| `sessions.json` | Focus sessions with their reviews | JSON |
+| `event-work.json` | Work definitions per calendar event or title | JSON |
+| `work-presets.json` | Saved “what counts as work” sets | JSON |
+| `prayer-months.json` | Imported prayer days per city | JSON |
+| `prayer-settings.json` | Per-prayer options (duration, calendar alert, show as busy) | JSON |
+| `prayer-log.json` | Manual prayed / missed corrections, keyed by occurrence id | JSON |
+| `activity.sqlite` | Table `events(id, start, end, bundle, app, title, url)`, times as Unix seconds, WAL mode | SQLite |
+| `favicons/<domain>.png` | Cached site icons | PNG |
+| `/Library/Application Support/Waqt/sticky.json` | Timed blocks kept by the root daemon so they survive the app quitting | JSON |
+
+Small preferences (language, idle threshold, preparation minutes, yabiladi link, grace minutes…) are in `UserDefaults`.
+
+**Compatibility rule:** new fields must be optional or have defaults so older files decode. Renaming or removing a field needs a migration.
+
+**iPhone sync** (`Shared/SyncFolder.swift`, contract in `ios/SYNC.md`): the user picks a folder (suggested `iCloud Drive/Waqti`, path in `UserDefaults` `sync.folderPath`). On launch, every 2 minutes, 10 s after a local change and on quit, the Mac reads the folder's `tasks.json` / `sessions.json`, does a three-way merge with its own data (base fingerprints in `UserDefaults` `sync.baseTasks` / `sync.baseSessions`, deletions in `tasksDeletedIDs` / `sessionsDeletedIDs`), saves locally and writes the folder copy only if it differs. It also writes `summary.json` and copies `prayer-months.json` / `prayer-log.json`. `TaskItem` and `FocusSession` have an optional `updatedAt`. Files still in iCloud (placeholders) are downloaded first, never overwritten unread.
+
+## Localization
+
+- Keys are the Arabic source strings, generated by SwiftUI literals and `String(localized:)`.
+- `scripts/localization/translations.py` holds every row `(ar, en, fr, es)`; `generate.py` writes `Resources/Localization/<lang>.lproj/Localizable.strings`; `check.py` compares against the keys of the last debug `swift build` and lists missing ones in `untranslated-keys.txt`.
+- `AppLanguage` stores the user's choice in the app's `AppleLanguages` and relaunches; layout direction follows the active language.
+- Translations resolve only from the `.app` bundle (`scripts/build-app.sh` copies the `.lproj` folders).
+
+## Build and signing
+
+`scripts/build-app.sh [release|debug]` runs `swift build`, assembles `build/Waqti.app` (binary, `Info.plist`, icons, localizations) and signs it ad hoc with a fixed designated requirement (`identifier "app.waqt.mac"`), so macOS keeps Calendar, Accessibility and Automation permissions across rebuilds. The app is not notarized.
+
+## Permissions (macOS)
+
+| Permission | Why |
+|---|---|
+| Calendars (full access) | Read events for the calendar view, calendar-driven blocking and event work; write prayer events and user edits |
+| Accessibility | Read window titles of the frontmost app |
+| Automation (per browser) | Read the current tab's URL for site tracking and focus rules |
+| Notifications | Prayer, blocking and focus alerts |
+| Administrator password (once) | Install the website-blocking daemon |
+
+## Tests
+
+`Tests/WaqtTests/`: `BlockingTests`, `FocusTests`, `PrayerFileTests`, `StatsTests`. Run with `swift test`. Logic that decides something (schedules, locks, on-task rules, parsing) should be pure and covered by tests.

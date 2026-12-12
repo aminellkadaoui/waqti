@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Waqti · sketch 4 · Sundial</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#202328"/><stop offset="1" stop-color="#0d0e10"/></linearGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/><stop offset="0.35" stop-color="#ffffff" stop-opacity="0.05"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.03"/></linearGradient>
+<radialGradient id="sheen" cx="0.5" cy="0" r="0.8"><stop offset="0" stop-color="#ffffff" stop-opacity="0.08"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+<linearGradient id="amb" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#FFD98C"/><stop offset="0.55" stop-color="#F5A524"/><stop offset="1" stop-color="#E07B12"/></linearGradient>
+<linearGradient id="iv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e4ded2"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#F5A524" stop-opacity="0.42"/><stop offset="1" stop-color="#F5A524" stop-opacity="0"/></radialGradient>
+
+</defs>
+<rect x="100" y="116" width="824" height="824" rx="185" fill="#000" opacity="0.20"/>
+<rect x="100" y="106" width="824" height="824" rx="185" fill="#000" opacity="0.16"/>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#sheen)"/>
+<rect x="101.5" y="101.5" width="821" height="821" rx="183.5" fill="none" stroke="url(#rim)" stroke-width="3"/>
+<path d="M232,640 A280,280 0 0 1 792,640" fill="none" stroke="#F4F1EA" stroke-opacity="0.35" stroke-width="14" stroke-dasharray="2 46" stroke-linecap="round"/>
+<circle cx="300" cy="420" r="46" fill="url(#amb)"/><polygon points="490,640 534,640 512,420" fill="#F4F1EA"/>
+<polygon points="512,628 760,520 520,652" fill="#F5A524" opacity="0.85"/><rect x="200" y="640" width="624" height="34" rx="17" fill="#F4F1EA"/></svg>

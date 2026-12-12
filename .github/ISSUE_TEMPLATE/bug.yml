@@ -1,0 +1,76 @@
+name: "خطأ · Bug report"
+description: "شيء لا يعمل كما يجب · Something does not work as expected"
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        شكرًا على البلاغ. اكتب بالعربية أو الإنجليزية أو الفرنسية أو الإسبانية.
+        Thanks for reporting. Write in Arabic, English, French or Spanish.
+        **لا ترفق بيانات خاصة** (أحداث تقويمك، أسماء المواقع، ملفاتك). · **Do not attach private data** (calendar events, sites you visit, your files).
+  - type: dropdown
+    id: platform
+    attributes:
+      label: "المنصة · Platform"
+      options:
+        - macOS
+        - Windows
+        - iPhone
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "إصدار وقتي وإصدار النظام · Waqti version and OS version"
+      placeholder: "Waqti 1.0 · macOS 15.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: "الجزء · Area"
+      options:
+        - "المهام · Tasks"
+        - "التقويم · Calendar"
+        - "تتبّع الوقت · Time tracking"
+        - "جلسات التركيز · Focus sessions"
+        - "الحظر · Blocking"
+        - "الصلاة · Prayer"
+        - "الإحصائيات والتقارير · Stats and reports"
+        - "اللغة والترجمة · Language and translation"
+        - "التثبيت والتشغيل · Install and launch"
+        - "غير ذلك · Other"
+    validations:
+      required: true
+  - type: dropdown
+    id: language
+    attributes:
+      label: "لغة الواجهة · Interface language"
+      options: ["العربية", "English", "Français", "Español"]
+  - type: textarea
+    id: what
+    attributes:
+      label: "ماذا حدث؟ · What happened?"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: "ماذا كنت تتوقع؟ · What did you expect?"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "خطوات إعادة المشكلة · Steps to reproduce"
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: "لقطات شاشة أو سجلات · Screenshots or logs"
+      description: "اختياري. أخفِ أي معلومة خاصة. · Optional. Hide anything private."

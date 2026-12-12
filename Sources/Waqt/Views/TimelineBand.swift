@@ -1,0 +1,211 @@
+import SwiftUI
+
+/// Horizontal day timeline (Timing's top band): an hour ruler, a lane of app usage coloured
+/// per app, a lane of calendar events, and prayer lines across all lanes.
+/// Drag to select a range (the list below filters to it); hover shows what was open.
+/// Time runs left → right like a clock ruler, also in the Arabic interface.
+struct TimelineBand: View {
+    struct Block: Identifiable {
+        var id = UUID()
+        var start: Date
+        var end: Date
+        var color: Color
+        var label: String
+        var detail: String
+        var ref: String? = nil
+    }
+
+    let day: Date
+    let events: [ActivityEvent]
+    let calendarEvents: [Block]
+    let prayers: [(String, Date)]
+    @Binding var selection: ClosedRange<Date>?
+    /// What was clicked on the timeline: an activity or a calendar event.
+    @Binding var picked: Picked?
+    /// Right-click on a calendar event: edit it and choose the apps/sites used in it.
+    var onEditEvent: ((String) -> Void)? = nil
+    /// Activity that was off-task during a focus session or a planned event: drawn red.
+    var isDistraction: (ActivityEvent) -> Bool = { _ in false }
+
+    enum Picked: Equatable {
+        case activity(ActivityEvent)
+        case event(title: String, detail: String, start: Date, end: Date)
+    }
+
+    @State private var dragStart: Date?
+    @State private var hover: (x: CGFloat, date: Date)?
+
+    private let labelWidth: CGFloat = 64
+
+    /// Overlapping calendar events get their own rows, so each one can be seen and clicked.
+    var calendarRows: [UUID: Int] {
+        var rowsEnd: [Date] = [], out: [UUID: Int] = [:]
+        for b in calendarEvents.sorted(by: { $0.start < $1.start }) {
+            if let i = rowsEnd.firstIndex(where: { $0 <= b.start }) { rowsEnd[i] = b.end; out[b.id] = i }
+            else { rowsEnd.append(b.end); out[b.id] = rowsEnd.count - 1 }
+        }
+        return out
+    }
+    var calendarRowCount: Int { max(1, (calendarRows.values.max() ?? 0) + 1) }
+    /// Height the band needs.
+    static func height(rows: Int) -> CGFloat { 22 + 26 + 8 + CGFloat(rows) * 29 + 40 }
+    private var bottomY: CGFloat { 22 + 26 + 8 + CGFloat(calendarRowCount) * 29 - 3 }
+    private let lanes = [String(localized: "الجهاز"), String(localized: "التقويم")]
+
+    /// Visible hours: zoomed to the day's activity like Timing's "zoom to hours worked", at least 06–22.
+    private var range: (start: Date, end: Date) {
+        let cal = Calendar.current
+        let all = events.map(\.start) + events.map(\.end) + calendarEvents.map(\.start) + calendarEvents.map(\.end) + prayers.map(\.1)
+        let firstHour = min(6, all.filter { $0 >= day }.min().map { cal.component(.hour, from: $0) } ?? 6)
+        let lastHour = max(22, all.max().map { cal.component(.hour, from: $0) + 1 } ?? 22)
+        return (cal.date(byAdding: .hour, value: firstHour, to: day)!, cal.date(byAdding: .hour, value: min(24, lastHour), to: day)!)
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let width = geo.size.width - labelWidth
+            let r = range
+            let span = r.end.timeIntervalSince(r.start)
+            let x: (Date) -> CGFloat = { labelWidth + CGFloat($0.timeIntervalSince(r.start) / span) * width }
+            let date: (CGFloat) -> Date = { r.start.addingTimeInterval(Double(min(max($0 - labelWidth, 0), width) / width) * span) }
+            let laneH: CGFloat = 26, top: CGFloat = 22
+
+            ZStack(alignment: .topLeading) {
+                // Hour ruler
+                ForEach(hours(r), id: \.self) { h in
+                    let hx = x(h)
+                    Path { p in p.move(to: CGPoint(x: hx, y: 16)); p.addLine(to: CGPoint(x: hx, y: geo.size.height)) }
+                        .stroke(.quaternary, lineWidth: 1)
+                    Text(clockFormatter.string(from: h)).font(.system(size: 10)).foregroundStyle(.secondary)
+                        .position(x: hx, y: 7)
+                }
+                // Lane labels
+                ForEach(Array(lanes.enumerated()), id: \.offset) { i, name in
+                    Text(name).font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+                        .frame(width: labelWidth - 8, alignment: .leading)
+                        .position(x: (labelWidth - 8) / 2, y: top + CGFloat(i) * (laneH + 8) + laneH / 2)
+                }
+                // App usage lane
+                ForEach(events) { e in
+                    let w = max(1, x(e.end) - x(e.start))
+                    Rectangle().fill(isDistraction(e) ? Color.red : appColor(e.bundleID))
+                        .frame(width: w, height: laneH)
+                        .offset(x: x(e.start), y: top)
+                }
+                // Calendar lane
+                ForEach(calendarEvents) { b in
+                    let w = max(2, x(b.end) - x(b.start))
+                    let row = CGFloat(calendarRows[b.id] ?? 0)
+                    RoundedRectangle(cornerRadius: 4).fill(b.color.opacity(0.85))
+                        .overlay(alignment: .leading) {
+                            Text(b.label).font(.system(size: 10, weight: .medium)).foregroundStyle(.white)
+                                .lineLimit(1).padding(.horizontal, 4)
+                        }
+                        .frame(width: w, height: laneH)
+                        .offset(x: x(b.start), y: top + laneH + 8 + row * (laneH + 3))
+                        .contextMenu {
+                            if let r = b.ref, let edit = onEditEvent {
+                                Button("ما الذي تستخدمه في هذا الحدث؟…") { edit(r) }
+                                Button("تعديل الحدث…") { edit(r) }
+                            }
+                        }
+                }
+                // Prayer lines
+                ForEach(prayers, id: \.1) { name, d in
+                    let px = x(d)
+                    Path { p in p.move(to: CGPoint(x: px, y: top - 4)); p.addLine(to: CGPoint(x: px, y: bottomY + 14)) }
+                        .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                    Text(name).font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.accentColor)
+                        .position(x: px, y: bottomY + 24)
+                }
+                // Now: a red line like Calendar, showing where the day has reached.
+                if Calendar.current.isDateInToday(day) {
+                    TimelineView(.periodic(from: .now, by: 30)) { ctx in
+                        let nx = x(ctx.date)
+                        ZStack(alignment: .topLeading) {
+                            Path { p in p.move(to: CGPoint(x: nx, y: 14)); p.addLine(to: CGPoint(x: nx, y: geo.size.height)) }
+                                .stroke(Color.red, lineWidth: 1.5)
+                            Circle().fill(Color.red).frame(width: 8, height: 8).offset(x: nx - 4, y: 10)
+                        }
+                    }
+                    .allowsHitTesting(false)
+                }
+                // Selection
+                if let sel = selection {
+                    Rectangle().fill(Color.accentColor.opacity(0.18))
+                        .overlay(Rectangle().stroke(Color.accentColor, lineWidth: 1))
+                        .frame(width: max(2, x(sel.upperBound) - x(sel.lowerBound)), height: geo.size.height - 16)
+                        .offset(x: x(sel.lowerBound), y: 16)
+                }
+                // Hover
+                if let h = hover {
+                    Path { p in p.move(to: CGPoint(x: h.x, y: 16)); p.addLine(to: CGPoint(x: h.x, y: geo.size.height)) }
+                        .stroke(.primary.opacity(0.5), lineWidth: 1)
+                    hoverBubble(at: h.date)
+                        .fixedSize()
+                        .position(x: min(max(h.x, labelWidth + 90), geo.size.width - 90), y: geo.size.height - 18)
+                }
+            }
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 3)
+                    .onChanged { g in
+                        let a = dragStart ?? date(g.startLocation.x)
+                        dragStart = a
+                        let b = date(g.location.x)
+                        selection = min(a, b)...max(a, b)
+                    }
+                    .onEnded { _ in dragStart = nil }
+            )
+            .onTapGesture(coordinateSpace: .local) { p in
+                let d = date(p.x)
+                let laneTop = top, calTop = top + laneH + 8
+                if p.y >= laneTop, p.y < laneTop + laneH, let e = events.first(where: { $0.start <= d && $0.end >= d }) {
+                    // Merge the neighbouring pieces of the same app+page into one block.
+                    let same = events.filter { $0.bundleID == e.bundleID && ($0.domain ?? $0.title) == (e.domain ?? e.title) }
+                    var s = e.start, en = e.end
+                    for x in same.sorted(by: { $0.start < $1.start }) {
+                        if x.end >= s.addingTimeInterval(-30) && x.start <= en.addingTimeInterval(30) { s = min(s, x.start); en = max(en, x.end) }
+                    }
+                    var m = e; m.start = s; m.end = en
+                    picked = .activity(m); selection = s...en
+                } else if p.y >= calTop, p.y < calTop + CGFloat(calendarRowCount) * (laneH + 3),
+                          let b = calendarEvents.first(where: { $0.start <= d && $0.end >= d && (calendarRows[$0.id] ?? 0) == Int((p.y - calTop) / (laneH + 3)) }) {
+                    picked = .event(title: b.label, detail: b.detail, start: b.start, end: b.end); selection = b.start...b.end
+                } else {
+                    picked = nil; selection = nil
+                }
+            }
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let p) where p.x >= labelWidth: hover = (p.x, date(p.x))
+                default: hover = nil
+                }
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .help("اضغط على أي جزء لترى تفاصيله، أو اسحب لتحديد فترة وتصفية القائمة.")
+    }
+
+    private func hours(_ r: (start: Date, end: Date)) -> [Date] {
+        let cal = Calendar.current
+        let step = r.end.timeIntervalSince(r.start) > 14 * 3600 ? 2 : 1
+        var out: [Date] = [], d = r.start
+        while d <= r.end { out.append(d); d = cal.date(byAdding: .hour, value: step, to: d)! }
+        return out
+    }
+
+    private func hoverBubble(at d: Date) -> some View {
+        let e = events.first { $0.start <= d && $0.end >= d }
+        return VStack(alignment: .leading, spacing: 1) {
+            Text(clockFormatter.string(from: d)).font(.system(size: 12, weight: .bold)).monospacedDigit()
+            if let e {
+                Text(e.appName).font(.system(size: 11, weight: .semibold))
+                Text(e.domain ?? e.title).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).frame(maxWidth: 220, alignment: .leading)
+            }
+        }
+        .padding(.horizontal, 8).padding(.vertical, 5)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+        .environment(\.layoutDirection, AppLanguage.direction)
+    }
+}

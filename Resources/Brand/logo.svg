@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="192 192 640 640" width="640" height="640">
+  <title>Waqt mark: crescent with a clock hand</title>
+  <defs>
+    <linearGradient id="mint" x1="0.2" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#b8f5d0"/>
+      <stop offset="1" stop-color="#2fbf71"/>
+    </linearGradient>
+  </defs>
+  <path d="M515.55 212.02 A300 300 0 1 0 809.68 549.20 A236 236 0 1 1 515.55 212.02 Z" fill="url(#mint)"/>
+  <polyline points="606,268 606,430 690,382" fill="none" stroke="#2fbf71" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Waqti v2 · 03</title>
+<rect x="100" y="112" width="824" height="824" rx="185" fill="#000" opacity="0.10"/>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="#FFFFFF"/>
+<rect x="101" y="101" width="822" height="822" rx="184" fill="none" stroke="#000" stroke-opacity="0.08" stroke-width="2"/>
+<path d="M316,300 H708 A80,80 0 0 1 788,380 V700 A80,80 0 0 1 708,780 H316 A80,80 0 0 1 236,700 V380 A80,80 0 0 1 316,300 Z" fill="none" stroke="#0A84FF" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/><path d="M236,300 H788 A0,0 0 0 1 788,300 V420 A0,0 0 0 1 788,420 H236 A0,0 0 0 1 236,420 V300 A0,0 0 0 1 236,300 Z" fill="#0A84FF"/><path d="M316,300 H708 A80,80 0 0 1 788,380 V380 A80,80 0 0 1 708,460 H316 A80,80 0 0 1 236,380 V380 A80,80 0 0 1 316,300 Z" fill="#0A84FF"/><path d="M372,230 H372 A22,22 0 0 1 394,252 V338 A22,22 0 0 1 372,360 H372 A22,22 0 0 1 350,338 V252 A22,22 0 0 1 372,230 Z" fill="#0A84FF"/><path d="M652,230 H652 A22,22 0 0 1 674,252 V338 A22,22 0 0 1 652,360 H652 A22,22 0 0 1 630,338 V252 A22,22 0 0 1 652,230 Z" fill="#0A84FF"/><path d="M392.0,700 C392.0,557.4 473.6,539.0 512,470 C550.4,539.0 632.0,557.4 632.0,700 ZM380,700 H644 A0,0 0 0 1 644,700 V700.1 A0,0 0 0 1 644,700.1 H380 A0,0 0 0 1 380,700.1 V700 A0,0 0 0 1 380,700 Z" fill="#0A84FF"/>
+</svg>
