@@ -6,7 +6,7 @@ using System.Linq;
 namespace Waqti.Core;
 
 /// <summary>What the Mac app keeps in UserDefaults, kept here in settings.json.</summary>
-public sealed class Settings
+public sealed partial class Settings
 {
     public string Language { get; set; } = "system";
     public bool Onboarded { get; set; }

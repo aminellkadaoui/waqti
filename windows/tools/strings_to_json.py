@@ -19,6 +19,11 @@ LANGS = ["ar", "en", "fr", "es"]
 
 sys.path.insert(0, HERE)
 from windows_strings import EXTRA, OVERRIDE  # noqa: E402
+import glob, importlib  # noqa: E402
+
+# More Windows-only rows can live in windows_strings_<area>.py files (each defines EXTRA).
+for _p in sorted(glob.glob(os.path.join(HERE, "windows_strings_*.py"))):
+    EXTRA = EXTRA + importlib.import_module(os.path.basename(_p)[:-3]).EXTRA
 
 MAC = re.compile(r"\bMac\b")
 LINE = re.compile(r'^\s*"((?:[^"\\]|\\.)*)"\s*=\s*"((?:[^"\\]|\\.)*)"\s*;\s*$')
