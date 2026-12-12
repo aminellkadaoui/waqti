@@ -1756,8 +1756,10 @@ document.querySelectorAll('a[href$="/releases/latest"]').forEach(function(a){a.h
     fetch('https://api.github.com/repos/aminellkadaoui/waqti/releases?per_page=100',{headers:{'Accept':'application/vnd.github+json'}})
     .then(function(r){return r.ok?r.json():Promise.reject();})
     .then(function(rel){
-      var mac=0,win=0;
+      // Count only public downloads after launch day: subtract our own test downloads made before (12 Dec 2026).
+      var BASE_MAC=23,BASE_WIN=14,mac=0,win=0;
       rel.forEach(function(r){(r.assets||[]).forEach(function(a){if(/mac/i.test(a.name))mac+=a.download_count;else if(/win/i.test(a.name))win+=a.download_count;});});
+      mac=Math.max(0,mac-BASE_MAC); win=Math.max(0,win-BASE_WIN);
       var t=mac+win;
       ['dlTotal','dlTotalEn'].forEach(function(id){document.getElementById(id).textContent=fmt(t);});
       ['dlMac','dlMacEn'].forEach(function(id){document.getElementById(id).textContent=fmt(mac);});
