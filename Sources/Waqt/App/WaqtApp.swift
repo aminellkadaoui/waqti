@@ -19,6 +19,7 @@ struct WaqtApp: App {
     @State private var sync = SyncFolder()
 
     init() {
+        BrandFonts.register()
         let store = PrayerStore()
         // `Waqt --import file.csv` imports a monthly sheet from the command line (handy for scripts and testing).
         let args = CommandLine.arguments
@@ -59,11 +60,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Launched at login (or with --background): don't open the window or take focus.
     static var quietLaunch = false
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        if Self.snapshotRun { NSApp.setActivationPolicy(.prohibited) }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Built with SwiftPM (no Xcode project), so make it a regular app with a Dock icon and focus.
         let ev = NSAppleEventManager.shared().currentAppleEvent
         Self.quietLaunch = CommandLine.arguments.contains("--background")
             || (ev?.eventID == kAEOpenApplication && ev?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem)
+        if Self.snapshotRun { hideForSnapshot(); return }
         NSApp.setActivationPolicy(Self.quietLaunch ? .accessory : .regular)
         Notifier.refresh()
         if !Self.quietLaunch { NSApp.activate(ignoringOtherApps: true) }
@@ -80,6 +86,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { n in
             if let w = n.object as? NSWindow, w.styleMask.contains(.titled), NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
+        }
+    }
+
+    /// `--snapshot file.png` (see MainView): render the window off screen, never take focus, then quit.
+    static let snapshotRun = CommandLine.arguments.contains("--snapshot")
+
+    private func hideForSnapshot() {
+        NSApp.setActivationPolicy(.prohibited)
+        let hide = {
+            for w in NSApp.windows where w.styleMask.contains(.titled) {
+                w.alphaValue = 0; w.ignoresMouseEvents = true
+                w.setFrameOrigin(NSPoint(x: -30000, y: -30000))
+            }
+        }
+        hide()
+        var n = 0
+        Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { t in
+            hide(); n += 1
+            if n > 600 { t.invalidate() }
         }
     }
 

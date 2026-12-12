@@ -12,13 +12,34 @@ struct PrayerCheck: Identifiable, Equatable {
     var occurrence: PrayerStore.Occurrence
     var status: Status
     var manual: Bool?          // true = prayed, false = missed (set by the user)
+    var late = false           // the user said «prayed late» (manual == true)
     var leftAt: Date?
 
     var prayed: Bool? {
         if let m = manual { return m }
         switch status { case .onTime, .late: return true; case .stayed: return false; default: return nil }
     }
+
+    /// The user's own mark, if any.
+    var mark: PrayerMark? { manual.map { $0 ? (late ? .late : .onTime) : .missed } }
+
+    /// What a past prayer shows: the user's mark first, then what the tracker saw.
+    /// Once the on-time window is over with nothing seen (no break, no hand-added prayer), it is «missed».
+    var shown: PrayerMark? {
+        if let m = mark { return m }
+        switch status {
+        case .onTime: return .onTime
+        case .late: return .late
+        case .stayed, .deviceOff: return .missed
+        case .upcoming, .inWindow: return nil
+        }
+    }
+
+    var isOnTime: Bool { shown == .onTime }
 }
+
+/// How a prayer went: on time, late, or not prayed.
+enum PrayerMark: String, CaseIterable { case onTime, late, missed }
 
 @Observable
 final class PrayerLogStore {
@@ -26,27 +47,54 @@ final class PrayerLogStore {
     var graceMinutes = UserDefaults.standard.object(forKey: "prayerGrace") as? Int ?? 60 { didSet { UserDefaults.standard.set(graceMinutes, forKey: "prayerGrace") } }
     /// A gap this long without activity counts as leaving the computer.
     var minAwayMinutes = 4
+    /// prayer-log.json keeps its old format (occurrence id → prayed), shared with the iPhone and Windows apps.
     private(set) var manual: [String: Bool] = [:]
+    /// Ids the user marked «prayed late» (each also `true` in `manual`), in prayer-late.json.
+    private(set) var late: Set<String> = []
     private let url: URL
+    private let lateURL: URL
 
     init(folder: URL = PrayerStore.defaultFolder) {
         url = folder.appendingPathComponent("prayer-log.json")
+        lateURL = folder.appendingPathComponent("prayer-late.json")
         if let d = try? Data(contentsOf: url), let m = try? JSONDecoder().decode([String: Bool].self, from: d) { manual = m }
+        if let d = try? Data(contentsOf: lateURL), let l = try? JSONDecoder().decode([String].self, from: d) {
+            late = Set(l.filter { manual[$0] == true })
+        }
     }
 
     func set(_ occ: PrayerStore.Occurrence, prayed: Bool?) {
-        manual[occ.id] = prayed
-        try? JSONEncoder().encode(manual).write(to: url, options: .atomic)
+        set(occ.id, mark: prayed.map { $0 ? .onTime : .missed })
     }
+
+    func set(_ occ: PrayerStore.Occurrence, mark: PrayerMark?) { set(occ.id, mark: mark) }
+
+    func set(_ id: String, mark: PrayerMark?) {
+        manual[id] = mark.map { $0 != .missed }
+        let wasLate = late.contains(id)
+        if mark == .late { late.insert(id) } else { late.remove(id) }
+        try? JSONEncoder().encode(manual).write(to: url, options: .atomic)
+        if wasLate != late.contains(id) { try? JSONEncoder().encode(late.sorted()).write(to: lateURL, options: .atomic) }
+    }
+
+    /// The user's own mark for an occurrence id.
+    func mark(for id: String) -> PrayerMark? { manual[id].map { $0 ? (late.contains(id) ? .late : .onTime) : .missed } }
 
     func check(_ occ: PrayerStore.Occurrence, events: [ActivityEvent], now: Date = Date()) -> PrayerCheck {
         let grace = TimeInterval(graceMinutes * 60)
         let windowEnd = occ.date.addingTimeInterval(grace)
-        var c = PrayerCheck(occurrence: occ, status: .upcoming, manual: manual[occ.id])
+        var c = PrayerCheck(occurrence: occ, status: .upcoming, manual: manual[occ.id], late: late.contains(occ.id))
         if occ.date > now { return c }
         // Activity from a little before the adhan to the end of a wider window.
         let evs = events.filter { $0.end > occ.date.addingTimeInterval(-600) && $0.start < windowEnd.addingTimeInterval(grace) }
             .sorted { $0.start < $1.start }
+        // A prayer/wudu entry he added by hand after the adhan counts like a detected break.
+        if let p = evs.first(where: { $0.end > occ.date && TimelineBand.kind(of: $0, distraction: false) == .prayer }) {
+            let delay = max(0, p.start.timeIntervalSince(occ.date))
+            c.leftAt = max(p.start, occ.date)
+            c.status = p.start <= windowEnd ? .onTime(delay: delay, away: p.end.timeIntervalSince(c.leftAt!)) : .late(delay: delay)
+            return c
+        }
         guard !evs.isEmpty else { c.status = now < windowEnd ? .inWindow : .deviceOff; return c }
         // First gap (≥ minAway) that starts after the adhan.
         var cursor = max(occ.date, evs.first!.start)
@@ -206,7 +254,7 @@ struct PrayerLogView: View {
         let occ = prayers.occurrences().filter { $0.date >= wStart && $0.date <= .now }
         week = Prayer.allCases.filter(\.isPrayer).map { p in
             let cs = occ.filter { $0.prayer == p }.map { log.check($0, events: wEvs) }
-            let done = cs.filter { c in if c.manual == true { return true }; if case .onTime = c.status, c.manual == nil { return true }; return false }
+            let done = cs.filter(\.isOnTime)
             let delays = cs.compactMap { c -> TimeInterval? in if case .onTime(let d, _) = c.status { return d }; return nil }
             let total = cs.filter { $0.prayed != nil }.count
             return (p.localizedName, done.count, total, delays.isEmpty ? 0 : delays.reduce(0, +) / Double(delays.count))

@@ -223,11 +223,15 @@ struct PrayerTodayOverview: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
             HStack(alignment: .top, spacing: 14) {
-                nextCard(now: ctx.date).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                VStack(spacing: 12) {
+                    nextCard(now: ctx.date)
+                    ReminderCard()
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 todayList(now: ctx.date).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
-        .frame(height: 280)
+        .frame(height: 360)
         .onAppear(perform: reload)
         .onChange(of: tracker.revision) { if tracker.revision % 30 == 0 { reload() } }
     }
@@ -268,13 +272,11 @@ struct PrayerTodayOverview: View {
     private func row(_ o: PrayerStore.Occurrence, isNext: Bool, now: Date) -> some View {
         let sunrise = !o.prayer.isPrayer
         let c = checks[o.id]
-        let prayed = c?.prayed
-        let onTime: Bool = { if c?.manual == true { return true }; if case .onTime = c?.status, c?.manual == nil { return true }; return false }()
+        let shown = o.date <= now ? c?.shown : nil
         return HStack(spacing: 10) {
             Group {
                 if sunrise { Color.clear }
-                else if prayed == true { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
-                else if prayed == false { Image(systemName: "xmark.circle.fill").foregroundStyle(.red) }
+                else if o.date <= now { statusMenu(o, c) }
                 else { Image(systemName: "circle").foregroundStyle(.tertiary) }
             }
             .frame(width: 18)
@@ -283,15 +285,55 @@ struct PrayerTodayOverview: View {
             Spacer()
             if isNext {
                 Text("بعد \(countdownSeconds(from: now, to: o.date))").font(.callout.weight(.medium)).monospacedDigit().foregroundStyle(.orange)
-            } else if !sunrise, prayed == true, onTime {
-                Text("في وقتها").font(.callout).foregroundStyle(.green)
-            } else if !sunrise, o.date <= now, prayed == nil {
-                Button("صلّيت") { log.set(o, prayed: true); reload() }.buttonStyle(.borderless)
+            } else if !sunrise, let shown {
+                Text(Self.label(shown)).font(.callout).foregroundStyle(CalendarView.color(shown))
             }
         }
         .foregroundStyle(sunrise ? .secondary : .primary)
         .padding(.horizontal, 10).frame(height: 34)
         .background(isNext ? Color.orange.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    /// The status circle of a past prayer: click to say how it went (the tracker's guess until then).
+    private func statusMenu(_ o: PrayerStore.Occurrence, _ c: PrayerCheck?) -> some View {
+        let shown = c?.shown
+        return Menu {
+            Button { mark(o, .onTime) } label: { Label("صلّيتها في وقتها", systemImage: "checkmark.circle.fill") }
+            Button { mark(o, .late) } label: { Label("صلّيتها متأخرًا", systemImage: "clock.badge.checkmark") }
+            Button { mark(o, .missed) } label: { Label("لم أصلِّها", systemImage: "xmark.circle.fill") }
+            if c?.manual != nil {
+                Divider()
+                Button("الرجوع إلى التسجيل التلقائي") { mark(o, nil) }
+            }
+        } label: {
+            Image(nsImage: Self.statusImage(shown))
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .help("كيف صلّيتها؟")
+    }
+
+    private func mark(_ o: PrayerStore.Occurrence, _ m: PrayerMark?) {
+        log.set(o, mark: m)
+        reload()
+    }
+
+    static func label(_ m: PrayerMark) -> LocalizedStringKey {
+        switch m { case .onTime: "في وقتها"; case .late: "متأخّرة"; case .missed: "لم تُصلَّ" }
+    }
+
+    /// Coloured symbol as a non-template image (menu labels draw template images in one colour).
+    static func statusImage(_ m: PrayerMark?) -> NSImage {
+        let (name, color): (String, NSColor) = switch m {
+        case .onTime: ("checkmark.circle.fill", .systemGreen)
+        case .late: ("clock.fill", .systemOrange)
+        case .missed: ("xmark.circle.fill", .systemRed)
+        case nil: ("circle", .tertiaryLabelColor)
+        }
+        let colors: [NSColor] = m == nil ? [color] : [.white, color]   // white mark on a coloured disc
+        let config = NSImage.SymbolConfiguration(pointSize: 14, weight: .regular).applying(.init(paletteColors: colors))
+        let img = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(config) ?? NSImage()
+        img.isTemplate = false
+        return img
     }
 
     private func reload() {

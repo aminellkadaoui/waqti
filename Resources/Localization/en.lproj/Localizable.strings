@@ -782,6 +782,15 @@
 "كل المهام الفرعية أُنجزت · أنجز المهمة الرئيسية؟" = "All sub-tasks are done · Complete the parent task?";
 "إنجاز" = "Complete";
 "بند" = "Item";
+"تم النسخ" = "Copied";
+"انقر للنسخ" = "Click to copy";
+"صلّيتها في وقتها" = "Prayed on time";
+"صلّيتها متأخرًا" = "Prayed late";
+"لم أصلِّها" = "Didn’t pray it";
+"الرجوع إلى التسجيل التلقائي" = "Back to automatic tracking";
+"كيف صلّيتها؟" = "How did it go?";
+"لم تُصلَّ" = "Not prayed";
+"متأخّرة" = "Late";
 "تقويم جديد…" = "New calendar…";
 "تقويم جديد" = "New calendar";
 "الاسم" = "Name";

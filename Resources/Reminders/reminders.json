@@ -1,0 +1,506 @@
+[
+ {
+  "id": "q2_45",
+  "kind": "quran",
+  "ar": "وَاسْتَعِينُوا بِالصَّبْرِ وَالصَّلَاةِ ۚ وَإِنَّهَا لَكَبِيرَةٌ إِلَّا عَلَى الْخَاشِعِينَ",
+  "refAr": "[البقرة: 45]",
+  "en": "And seek help through patience and prayer, and indeed, it is difficult except for the humbly submissive [to Allah]",
+  "refEn": "Qur'an 2:45 (Al-Baqarah), Saheeh International",
+  "source": [
+   "https://api.alquran.cloud/v1/ayah/2:45/editions/quran-simple,en.sahih"
+  ]
+ },
+ {
+  "id": "q2_152",
+  "kind": "quran",
+  "ar": "فَاذْكُرُونِي أَذْكُرْكُمْ وَاشْكُرُوا لِي وَلَا تَكْفُرُونِ",
+  "refAr": "[البقرة: 152]",
+  "en": "So remember Me; I will remember you. And be grateful to Me and do not deny Me.",
+  "refEn": "Qur'an 2:152 (Al-Baqarah), Saheeh International",
+  "source": [
+   "https://api.alquran.cloud/v1/ayah/2:152/editions/quran-simple,en.sahih"
+  ]
+ },
+ {
+  "id": "q2_153",
+  "kind": "quran",
+  "ar": "يَا أَيُّهَا الَّذِينَ آمَنُوا اسْتَعِينُوا بِالصَّبْرِ وَالصَّلَاةِ ۚ إِنَّ اللَّهَ مَعَ الصَّابِرِينَ",
+  "refAr": "[البقرة: 153]",
+  "en": "O you who have believed, seek help through patience and prayer. Indeed, Allah is with the patient.",
+  "refEn": "Qur'an 2:153 (Al-Baqarah), Saheeh International",
+  "source": [
+   "https://api.alquran.cloud/v1/ayah/2:153/editions/quran-simple,en.sahih"
+  ]
+ },
+ {
+  "id": "q2_238",
+  "kind": "quran",
+  "ar": "حَافِظُوا عَلَى الصَّلَوَاتِ وَالصَّلَاةِ الْوُسْطَىٰ وَقُومُوا لِلَّهِ قَانِتِينَ",
+  "refAr": "[البقرة: 238]",
+  "en": "Maintain with care the [obligatory] prayers and [in particular] the middle prayer and stand before Allah, devoutly obedient.",
+  "refEn": "Qur'an 2:238 (Al-Baqarah), Saheeh International",
+  "source": [
+   "https://api.alquran.cloud/v1/ayah/2:238/editions/quran-simple,en.sahih"
+  ]
+ },
+ {
+  "id": "q13_28",
+  "kind": "quran",
+  "ar": "الَّذِينَ آمَنُوا وَتَطْمَئِنُّ قُلُوبُهُمْ بِذِكْرِ اللَّهِ ۗ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ",
+  "refAr": "[الرعد: 28]",
+  "en": "Those who have believed and whose hearts are assured by the remembrance of Allah. Unquestionably, by the remembrance of Allah hearts are assured.\"",
+  "refEn": "Qur'an 13:28 (Ar-Ra'd), Saheeh International",
+  "source": [
+   "https://api.alquran.cloud/v1/ayah/13:28/editions/quran-simple,en.sahih"
+  ]
+ },
+ {
+  "id": "q20_14",
+  "kind": "quran",
+  "ar": "إِنَّنِي أَنَا اللَّهُ لَا إِلَٰهَ إِلَّا أَنَا فَاعْبُدْنِي وَأَقِمِ الصَّلَاةَ لِذِكْرِي",
+  "refAr": "[طه: 14]",
+  "en": "Indeed, I am Allah. There is no deity except Me, so worship Me and establish prayer for My remembrance.",
+  "refEn": "Qur'an 20:14 (Taha), Saheeh International",
+  "source": [
+   "https://api.alquran.cloud/v1/ayah/20:14/editions/quran-simple,en.sahih"
+  ]
+ },
+ {
+  "id": "q23_1_2",
+  "kind": "quran",
+  "ar": "قَدْ أَفْلَحَ الْمُؤْمِنُونَ الَّذِينَ هُمْ فِي صَلَاتِهِمْ خَاشِعُونَ",
+  "refAr": "[المؤمنون: 1–2]",
+  "en": "Certainly will the believers have succeeded: They who are during their prayer humbly submissive",
+  "refEn": "Qur'an 23:1–2 (Al-Mu'minun), Saheeh International",
+  "source": [
+   "https://api.alquran.cloud/v1/ayah/23:1/editions/quran-simple,en.sahih",
+   "https://api.alquran.cloud/v1/ayah/23:2/editions/quran-simple,en.sahih"
+  ]
+ },
+ {
+  "id": "q103_1_3",
+  "kind": "quran",
+  "ar": "وَالْعَصْرِ إِنَّ الْإِنْسَانَ لَفِي خُسْرٍ إِلَّا الَّذِينَ آمَنُوا وَعَمِلُوا الصَّالِحَاتِ وَتَوَاصَوْا بِالْحَقِّ وَتَوَاصَوْا بِالصَّبْرِ",
+  "refAr": "[العصر: 1–3]",
+  "en": "By time, Indeed, mankind is in loss, Except for those who have believed and done righteous deeds and advised each other to truth and advised each other to patience.",
+  "refEn": "Qur'an 103:1–3 (Al-'Asr), Saheeh International",
+  "source": [
+   "https://api.alquran.cloud/v1/ayah/103:1/editions/quran-simple,en.sahih",
+   "https://api.alquran.cloud/v1/ayah/103:2/editions/quran-simple,en.sahih",
+   "https://api.alquran.cloud/v1/ayah/103:3/editions/quran-simple,en.sahih"
+  ]
+ },
+ {
+  "id": "q94_5_6",
+  "kind": "quran",
+  "ar": "فَإِنَّ مَعَ الْعُسْرِ يُسْرًا إِنَّ مَعَ الْعُسْرِ يُسْرًا",
+  "refAr": "[الشرح: 5–6]",
+  "en": "For indeed, with hardship [will be] ease. Indeed, with hardship [will be] ease.",
+  "refEn": "Qur'an 94:5–6 (Ash-Sharh), Saheeh International",
+  "source": [
+   "https://api.alquran.cloud/v1/ayah/94:5/editions/quran-simple,en.sahih",
+   "https://api.alquran.cloud/v1/ayah/94:6/editions/quran-simple,en.sahih"
+  ]
+ },
+ {
+  "id": "q94_7_8",
+  "kind": "quran",
+  "ar": "فَإِذَا فَرَغْتَ فَانْصَبْ وَإِلَىٰ رَبِّكَ فَارْغَبْ",
+  "refAr": "[الشرح: 7–8]",
+  "en": "So when you have finished [your duties], then stand up [for worship]. And to your Lord direct [your] longing.",
+  "refEn": "Qur'an 94:7–8 (Ash-Sharh), Saheeh International",
+  "source": [
+   "https://api.alquran.cloud/v1/ayah/94:7/editions/quran-simple,en.sahih",
+   "https://api.alquran.cloud/v1/ayah/94:8/editions/quran-simple,en.sahih"
+  ]
+ },
+ {
+  "id": "q33_41_42",
+  "kind": "quran",
+  "ar": "يَا أَيُّهَا الَّذِينَ آمَنُوا اذْكُرُوا اللَّهَ ذِكْرًا كَثِيرًا وَسَبِّحُوهُ بُكْرَةً وَأَصِيلًا",
+  "refAr": "[الأحزاب: 41–42]",
+  "en": "O you who have believed, remember Allah with much remembrance And exalt Him morning and afternoon.",
+  "refEn": "Qur'an 33:41–42 (Al-Ahzab), Saheeh International",
+  "source": [
+   "https://api.alquran.cloud/v1/ayah/33:41/editions/quran-simple,en.sahih",
+   "https://api.alquran.cloud/v1/ayah/33:42/editions/quran-simple,en.sahih"
+  ]
+ },
+ {
+  "id": "q17_78",
+  "kind": "quran",
+  "ar": "أَقِمِ الصَّلَاةَ لِدُلُوكِ الشَّمْسِ إِلَىٰ غَسَقِ اللَّيْلِ وَقُرْآنَ الْفَجْرِ ۖ إِنَّ قُرْآنَ الْفَجْرِ كَانَ مَشْهُودًا",
+  "refAr": "[الإسراء: 78]",
+  "en": "Establish prayer at the decline of the sun [from its meridian] until the darkness of the night and [also] the Qur'an of dawn. Indeed, the recitation of dawn is ever witnessed.",
+  "refEn": "Qur'an 17:78 (Al-Isra), Saheeh International",
+  "source": [
+   "https://api.alquran.cloud/v1/ayah/17:78/editions/quran-simple,en.sahih"
+  ]
+ },
+ {
+  "id": "q11_114",
+  "kind": "quran",
+  "ar": "وَأَقِمِ الصَّلَاةَ طَرَفَيِ النَّهَارِ وَزُلَفًا مِنَ اللَّيْلِ ۚ إِنَّ الْحَسَنَاتِ يُذْهِبْنَ السَّيِّئَاتِ ۚ ذَٰلِكَ ذِكْرَىٰ لِلذَّاكِرِينَ",
+  "refAr": "[هود: 114]",
+  "en": "And establish prayer at the two ends of the day and at the approach of the night. Indeed, good deeds do away with misdeeds. That is a reminder for those who remember.",
+  "refEn": "Qur'an 11:114 (Hud), Saheeh International",
+  "source": [
+   "https://api.alquran.cloud/v1/ayah/11:114/editions/quran-simple,en.sahih"
+  ]
+ },
+ {
+  "id": "q50_39",
+  "kind": "quran",
+  "ar": "فَاصْبِرْ عَلَىٰ مَا يَقُولُونَ وَسَبِّحْ بِحَمْدِ رَبِّكَ قَبْلَ طُلُوعِ الشَّمْسِ وَقَبْلَ الْغُرُوبِ",
+  "refAr": "[ق: 39]",
+  "en": "So be patient, [O Muhammad], over what they say and exalt [Allah] with praise of your Lord before the rising of the sun and before its setting,",
+  "refEn": "Qur'an 50:39 (Qaf), Saheeh International",
+  "source": [
+   "https://api.alquran.cloud/v1/ayah/50:39/editions/quran-simple,en.sahih"
+  ]
+ },
+ {
+  "id": "q3_200",
+  "kind": "quran",
+  "ar": "يَا أَيُّهَا الَّذِينَ آمَنُوا اصْبِرُوا وَصَابِرُوا وَرَابِطُوا وَاتَّقُوا اللَّهَ لَعَلَّكُمْ تُفْلِحُونَ",
+  "refAr": "[آل عمران: 200]",
+  "en": "O you who have believed, persevere and endure and remain stationed and fear Allah that you may be successful.",
+  "refEn": "Qur'an 3:200 (Ali 'Imran), Saheeh International",
+  "source": [
+   "https://api.alquran.cloud/v1/ayah/3:200/editions/quran-simple,en.sahih"
+  ]
+ },
+ {
+  "id": "q29_69",
+  "kind": "quran",
+  "ar": "وَالَّذِينَ جَاهَدُوا فِينَا لَنَهْدِيَنَّهُمْ سُبُلَنَا ۚ وَإِنَّ اللَّهَ لَمَعَ الْمُحْسِنِينَ",
+  "refAr": "[العنكبوت: 69]",
+  "en": "And those who strive for Us - We will surely guide them to Our ways. And indeed, Allah is with the doers of good.",
+  "refEn": "Qur'an 29:69 (Al-'Ankabut), Saheeh International",
+  "source": [
+   "https://api.alquran.cloud/v1/ayah/29:69/editions/quran-simple,en.sahih"
+  ]
+ },
+ {
+  "id": "q99_7",
+  "kind": "quran",
+  "ar": "فَمَنْ يَعْمَلْ مِثْقَالَ ذَرَّةٍ خَيْرًا يَرَهُ",
+  "refAr": "[الزلزلة: 7]",
+  "en": "So whoever does an atom's weight of good will see it,",
+  "refEn": "Qur'an 99:7 (Az-Zalzalah), Saheeh International",
+  "source": [
+   "https://api.alquran.cloud/v1/ayah/99:7/editions/quran-simple,en.sahih"
+  ]
+ },
+ {
+  "id": "q20_25_26",
+  "kind": "quran",
+  "ar": "قَالَ رَبِّ اشْرَحْ لِي صَدْرِي وَيَسِّرْ لِي أَمْرِي",
+  "refAr": "[طه: 25–26]",
+  "en": "[Moses] said, \"My Lord, expand for me my breast [with assurance] And ease for me my task",
+  "refEn": "Qur'an 20:25–26 (Taha), Saheeh International",
+  "source": [
+   "https://api.alquran.cloud/v1/ayah/20:25/editions/quran-simple,en.sahih",
+   "https://api.alquran.cloud/v1/ayah/20:26/editions/quran-simple,en.sahih"
+  ]
+ },
+ {
+  "id": "q62_10",
+  "kind": "quran",
+  "ar": "فَإِذَا قُضِيَتِ الصَّلَاةُ فَانْتَشِرُوا فِي الْأَرْضِ وَابْتَغُوا مِنْ فَضْلِ اللَّهِ وَاذْكُرُوا اللَّهَ كَثِيرًا لَعَلَّكُمْ تُفْلِحُونَ",
+  "refAr": "[الجمعة: 10]",
+  "en": "And when the prayer has been concluded, disperse within the land and seek from the bounty of Allah, and remember Allah often that you may succeed.",
+  "refEn": "Qur'an 62:10 (Al-Jumu'ah), Saheeh International",
+  "source": [
+   "https://api.alquran.cloud/v1/ayah/62:10/editions/quran-simple,en.sahih"
+  ]
+ },
+ {
+  "id": "q87_14_15",
+  "kind": "quran",
+  "ar": "قَدْ أَفْلَحَ مَنْ تَزَكَّىٰ وَذَكَرَ اسْمَ رَبِّهِ فَصَلَّىٰ",
+  "refAr": "[الأعلى: 14–15]",
+  "en": "He has certainly succeeded who purifies himself And mentions the name of his Lord and prays.",
+  "refEn": "Qur'an 87:14–15 (Al-A'la), Saheeh International",
+  "source": [
+   "https://api.alquran.cloud/v1/ayah/87:14/editions/quran-simple,en.sahih",
+   "https://api.alquran.cloud/v1/ayah/87:15/editions/quran-simple,en.sahih"
+  ]
+ },
+ {
+  "id": "q51_56",
+  "kind": "quran",
+  "ar": "وَمَا خَلَقْتُ الْجِنَّ وَالْإِنْسَ إِلَّا لِيَعْبُدُونِ",
+  "refAr": "[الذاريات: 56]",
+  "en": "And I did not create the jinn and mankind except to worship Me.",
+  "refEn": "Qur'an 51:56 (Adh-Dhariyat), Saheeh International",
+  "source": [
+   "https://api.alquran.cloud/v1/ayah/51:56/editions/quran-simple,en.sahih"
+  ]
+ },
+ {
+  "id": "q3_139",
+  "kind": "quran",
+  "ar": "وَلَا تَهِنُوا وَلَا تَحْزَنُوا وَأَنْتُمُ الْأَعْلَوْنَ إِنْ كُنْتُمْ مُؤْمِنِينَ",
+  "refAr": "[آل عمران: 139]",
+  "en": "So do not weaken and do not grieve, and you will be superior if you are [true] believers.",
+  "refEn": "Qur'an 3:139 (Ali 'Imran), Saheeh International",
+  "source": [
+   "https://api.alquran.cloud/v1/ayah/3:139/editions/quran-simple,en.sahih"
+  ]
+ },
+ {
+  "id": "q76_25",
+  "kind": "quran",
+  "ar": "وَاذْكُرِ اسْمَ رَبِّكَ بُكْرَةً وَأَصِيلًا",
+  "refAr": "[الإنسان: 25]",
+  "en": "And mention the name of your Lord [in prayer] morning and evening",
+  "refEn": "Qur'an 76:25 (Al-Insan), Saheeh International",
+  "source": [
+   "https://api.alquran.cloud/v1/ayah/76:25/editions/quran-simple,en.sahih"
+  ]
+ },
+ {
+  "id": "q29_45",
+  "kind": "quran",
+  "ar": "اتْلُ مَا أُوحِيَ إِلَيْكَ مِنَ الْكِتَابِ وَأَقِمِ الصَّلَاةَ ۖ إِنَّ الصَّلَاةَ تَنْهَىٰ عَنِ الْفَحْشَاءِ وَالْمُنْكَرِ ۗ وَلَذِكْرُ اللَّهِ أَكْبَرُ ۗ وَاللَّهُ يَعْلَمُ مَا تَصْنَعُونَ",
+  "refAr": "[العنكبوت: 45]",
+  "en": "Recite, [O Muhammad], what has been revealed to you of the Book and establish prayer. Indeed, prayer prohibits immorality and wrongdoing, and the remembrance of Allah is greater. And Allah knows that which you do.",
+  "refEn": "Qur'an 29:45 (Al-'Ankabut), Saheeh International",
+  "source": [
+   "https://api.alquran.cloud/v1/ayah/29:45/editions/quran-simple,en.sahih"
+  ]
+ },
+ {
+  "id": "b527",
+  "kind": "hadith",
+  "ar": "سَأَلْتُ النَّبِيَّ صلى الله عليه وسلم أَىُّ الْعَمَلِ أَحَبُّ إِلَى اللَّهِ قَالَ «الصَّلاَةُ عَلَى وَقْتِهَا»",
+  "refAr": "رواه البخاري (527)",
+  "en": "I asked the Prophet (ﷺ) \"Which deed is the dearest to Allah?\" He replied, \"To offer the prayers at their early stated fixed times.\"",
+  "refEn": "Sahih al-Bukhari 527 (sunnah.com English)",
+  "source": [
+   "https://sunnah.com/bukhari:527"
+  ]
+ },
+ {
+  "id": "b6412",
+  "kind": "hadith",
+  "ar": "نِعْمَتَانِ مَغْبُونٌ فِيهِمَا كَثِيرٌ مِنَ النَّاسِ، الصِّحَّةُ وَالْفَرَاغُ",
+  "refAr": "رواه البخاري (6412)",
+  "en": "There are two blessings that many people are deceived into losing: health and free time.",
+  "refEn": "Sahih al-Bukhari 6412 (sunnah.com English)",
+  "source": [
+   "https://sunnah.com/bukhari:6412"
+  ]
+ },
+ {
+  "id": "b6416",
+  "kind": "hadith",
+  "ar": "كُنْ فِي الدُّنْيَا كَأَنَّكَ غَرِيبٌ، أَوْ عَابِرُ سَبِيلٍ",
+  "refAr": "رواه البخاري (6416)",
+  "en": "Be in this world as if you were a stranger or a traveler.",
+  "refEn": "Sahih al-Bukhari 6416 (sunnah.com English)",
+  "source": [
+   "https://sunnah.com/bukhari:6416"
+  ]
+ },
+ {
+  "id": "b6464",
+  "kind": "hadith",
+  "ar": "سَدِّدُوا وَقَارِبُوا، وَاعْلَمُوا أَنْ لَنْ يُدْخِلَ أَحَدَكُمْ عَمَلُهُ الْجَنَّةَ، وَأَنَّ أَحَبَّ الأَعْمَالِ أَدْوَمُهَا إِلَى اللَّهِ، وَإِنْ قَلَّ",
+  "refAr": "رواه البخاري (6464)",
+  "en": "Do good deeds properly, sincerely and moderately and know that your deeds will not make you enter Paradise, and that the most beloved deed to Allah is the most regular and constant even if it were little.",
+  "refEn": "Sahih al-Bukhari 6464 (sunnah.com English)",
+  "source": [
+   "https://sunnah.com/bukhari:6464"
+  ]
+ },
+ {
+  "id": "b1",
+  "kind": "hadith",
+  "ar": "إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى",
+  "refAr": "رواه البخاري (1)",
+  "en": "The reward of deeds depends upon the intentions and every person will get the reward according to what he has intended.",
+  "refEn": "Sahih al-Bukhari 1 (sunnah.com English)",
+  "source": [
+   "https://sunnah.com/bukhari:1"
+  ]
+ },
+ {
+  "id": "b6406",
+  "kind": "hadith",
+  "ar": "كَلِمَتَانِ خَفِيفَتَانِ عَلَى اللِّسَانِ، ثَقِيلَتَانِ فِي الْمِيزَانِ، حَبِيبَتَانِ إِلَى الرَّحْمَنِ، سُبْحَانَ اللَّهِ الْعَظِيمِ، سُبْحَانَ اللَّهِ وَبِحَمْدِهِ",
+  "refAr": "رواه البخاري (6406)",
+  "en": "There are two expressions which are very easy for the tongue to say, but they are very heavy in the balance and are very dear to The Beneficent (Allah), and they are, 'Subhan Allah Al- `Azim and 'Subhan Allah wa bihamdihi.'",
+  "refEn": "Sahih al-Bukhari 6406 (sunnah.com English)",
+  "source": [
+   "https://sunnah.com/bukhari:6406"
+  ]
+ },
+ {
+  "id": "b6407",
+  "kind": "hadith",
+  "ar": "مَثَلُ الَّذِي يَذْكُرُ رَبَّهُ وَالَّذِي لاَ يَذْكُرُ مَثَلُ الْحَىِّ وَالْمَيِّتِ",
+  "refAr": "رواه البخاري (6407)",
+  "en": "The example of the one who celebrates the Praises of his Lord (Allah) in comparison to the one who does not celebrate the Praises of his Lord, is that of a living creature compared to a dead one.",
+  "refEn": "Sahih al-Bukhari 6407 (sunnah.com English)",
+  "source": [
+   "https://sunnah.com/bukhari:6407"
+  ]
+ },
+ {
+  "id": "b574",
+  "kind": "hadith",
+  "ar": "مَنْ صَلَّى الْبَرْدَيْنِ دَخَلَ الْجَنَّةَ",
+  "refAr": "رواه البخاري (574) ومسلم (635)",
+  "en": "Whoever prays the two cool prayers (`Asr and Fajr) will go to Paradise.",
+  "refEn": "Sahih al-Bukhari 574, Sahih Muslim 635 (sunnah.com English)",
+  "source": [
+   "https://sunnah.com/bukhari:574",
+   "https://sunnah.com/muslim:635"
+  ]
+ },
+ {
+  "id": "b528",
+  "kind": "hadith",
+  "ar": "«أَرَأَيْتُمْ لَوْ أَنَّ نَهَرًا بِبَابِ أَحَدِكُمْ، يَغْتَسِلُ فِيهِ كُلَّ يَوْمٍ خَمْسًا، مَا تَقُولُ ذَلِكَ يُبْقِي مِنْ دَرَنِهِ» قَالُوا لاَ يُبْقِي مِنْ دَرَنِهِ شَيْئًا. قَالَ «فَذَلِكَ مِثْلُ الصَّلَوَاتِ الْخَمْسِ، يَمْحُو اللَّهُ بِهَا الْخَطَايَا»",
+  "refAr": "رواه البخاري (528)",
+  "en": "If there was a river at the door of anyone of you and he took a bath in it five times a day would you notice any dirt on him?\" They said, \"Not a trace of dirt would be left.\" The Prophet (ﷺ) added, \"That is the example of the five prayers with which Allah blots out (annuls) evil deeds.",
+  "refEn": "Sahih al-Bukhari 528 (sunnah.com English)",
+  "source": [
+   "https://sunnah.com/bukhari:528"
+  ]
+ },
+ {
+  "id": "b69",
+  "kind": "hadith",
+  "ar": "يَسِّرُوا وَلاَ تُعَسِّرُوا، وَبَشِّرُوا وَلاَ تُنَفِّرُوا",
+  "refAr": "رواه البخاري (69)",
+  "en": "Facilitate things to people (concerning religious matters), and do not make it hard for them and give them good tidings and do not make them run away (from Islam).",
+  "refEn": "Sahih al-Bukhari 69 (sunnah.com English)",
+  "source": [
+   "https://sunnah.com/bukhari:69"
+  ]
+ },
+ {
+  "id": "b39",
+  "kind": "hadith",
+  "ar": "إِنَّ الدِّينَ يُسْرٌ، وَلَنْ يُشَادَّ الدِّينَ أَحَدٌ إِلاَّ غَلَبَهُ، فَسَدِّدُوا وَقَارِبُوا وَأَبْشِرُوا، وَاسْتَعِينُوا بِالْغَدْوَةِ وَالرَّوْحَةِ وَشَىْءٍ مِنَ الدُّلْجَةِ",
+  "refAr": "رواه البخاري (39)",
+  "en": "Religion is very easy and whoever overburdens himself in his religion will not be able to continue in that way. So you should not be extremists, but try to be near to perfection and receive the good tidings that you will be rewarded; and gain strength by worshipping in the mornings, the afternoons, and during the last hours of the nights.",
+  "refEn": "Sahih al-Bukhari 39 (sunnah.com English)",
+  "source": [
+   "https://sunnah.com/bukhari:39"
+  ]
+ },
+ {
+  "id": "b7405",
+  "kind": "hadith",
+  "ar": "يَقُولُ اللَّهُ تَعَالَى أَنَا عِنْدَ ظَنِّ عَبْدِي بِي، وَأَنَا مَعَهُ إِذَا ذَكَرَنِي",
+  "refAr": "رواه البخاري (7405)",
+  "en": "Allah says: 'I am just as My slave thinks I am, (i.e. I am able to do for him what he thinks I can do for him) and I am with him if He remembers Me.",
+  "refEn": "Sahih al-Bukhari 7405 (sunnah.com English)",
+  "source": [
+   "https://sunnah.com/bukhari:7405"
+  ]
+ },
+ {
+  "id": "b631",
+  "kind": "hadith",
+  "ar": "وَصَلُّوا كَمَا رَأَيْتُمُونِي أُصَلِّي",
+  "refAr": "رواه البخاري (631)",
+  "en": "Pray as you have seen me praying",
+  "refEn": "Sahih al-Bukhari 631 (sunnah.com English)",
+  "source": [
+   "https://sunnah.com/bukhari:631"
+  ]
+ },
+ {
+  "id": "m2664",
+  "kind": "hadith",
+  "ar": "الْمُؤْمِنُ الْقَوِيُّ خَيْرٌ وَأَحَبُّ إِلَى اللَّهِ مِنَ الْمُؤْمِنِ الضَّعِيفِ وَفِي كُلٍّ خَيْرٌ احْرِصْ عَلَى مَا يَنْفَعُكَ وَاسْتَعِنْ بِاللَّهِ وَلاَ تَعْجِزْ",
+  "refAr": "رواه مسلم (2664)",
+  "en": "A strong believer is better and is more lovable to Allah than a weak believer, and there is good in everyone, (but) cherish that which gives you benefit (in the Hereafter) and seek help from Allah and do not lose heart",
+  "refEn": "Sahih Muslim 2664 (sunnah.com English)",
+  "source": [
+   "https://sunnah.com/muslim:2664"
+  ]
+ },
+ {
+  "id": "m223",
+  "kind": "hadith",
+  "ar": "الطُّهُورُ شَطْرُ الإِيمَانِ وَالْحَمْدُ لِلَّهِ تَمْلأُ الْمِيزَانَ",
+  "refAr": "رواه مسلم (223)",
+  "en": "Cleanliness is half of faith and al-Hamdu Lillah (all praise and gratitude is for Allah alone) fills the scale",
+  "refEn": "Sahih Muslim 223 (sunnah.com English)",
+  "source": [
+   "https://sunnah.com/muslim:223"
+  ]
+ },
+ {
+  "id": "m2999",
+  "kind": "hadith",
+  "ar": "عَجَبًا لأَمْرِ الْمُؤْمِنِ إِنَّ أَمْرَهُ كُلَّهُ خَيْرٌ وَلَيْسَ ذَاكَ لأَحَدٍ إِلاَّ لِلْمُؤْمِنِ إِنْ أَصَابَتْهُ سَرَّاءُ شَكَرَ فَكَانَ خَيْرًا لَهُ وَإِنْ أَصَابَتْهُ ضَرَّاءُ صَبَرَ فَكَانَ خَيْرًا لَهُ",
+  "refAr": "رواه مسلم (2999)",
+  "en": "Strange are the ways of a believer for there is good in every affair of his and this is not the case with anyone else except in the case of a believer for if he has an occasion to feel delight, he thanks (God), thus there is a good for him in it, and if he gets into trouble and shows resignation (and endures it patiently), there is a good for him in it.",
+  "refEn": "Sahih Muslim 2999 (sunnah.com English)",
+  "source": [
+   "https://sunnah.com/muslim:2999"
+  ]
+ },
+ {
+  "id": "m482",
+  "kind": "hadith",
+  "ar": "أَقْرَبُ مَا يَكُونُ الْعَبْدُ مِنْ رَبِّهِ وَهُوَ سَاجِدٌ فَأَكْثِرُوا الدُّعَاءَ",
+  "refAr": "رواه مسلم (482)",
+  "en": "The nearest a servant comes to his Lord is when he is prostrating himself, so make supplication (in this state).",
+  "refEn": "Sahih Muslim 482 (sunnah.com English)",
+  "source": [
+   "https://sunnah.com/muslim:482"
+  ]
+ },
+ {
+  "id": "m1955",
+  "kind": "hadith",
+  "ar": "إِنَّ اللَّهَ كَتَبَ الإِحْسَانَ عَلَى كُلِّ شَىْءٍ",
+  "refAr": "رواه مسلم (1955)",
+  "en": "Verily Allah has enjoined goodness to everything",
+  "refEn": "Sahih Muslim 1955 (sunnah.com English)",
+  "source": [
+   "https://sunnah.com/muslim:1955"
+  ]
+ },
+ {
+  "id": "m671",
+  "kind": "hadith",
+  "ar": "أَحَبُّ الْبِلاَدِ إِلَى اللَّهِ مَسَاجِدُهَا",
+  "refAr": "رواه مسلم (671)",
+  "en": "The parts of land dearest to Allah are its mosques",
+  "refEn": "Sahih Muslim 671 (sunnah.com English)",
+  "source": [
+   "https://sunnah.com/muslim:671"
+  ]
+ },
+ {
+  "id": "m2699",
+  "kind": "hadith",
+  "ar": "وَمَنْ سَلَكَ طَرِيقًا يَلْتَمِسُ فِيهِ عِلْمًا سَهَّلَ اللَّهُ لَهُ بِهِ طَرِيقًا إِلَى الْجَنَّةِ",
+  "refAr": "رواه مسلم (2699)",
+  "en": "he who treads the path in search of knowledge, Allah would make that path easy, leading to Paradise for him",
+  "refEn": "Sahih Muslim 2699 (sunnah.com English)",
+  "source": [
+   "https://sunnah.com/muslim:2699"
+  ]
+ },
+ {
+  "id": "m233",
+  "kind": "hadith",
+  "ar": "الصَّلاَةُ الْخَمْسُ وَالْجُمُعَةُ إِلَى الْجُمُعَةِ كَفَّارَةٌ لِمَا بَيْنَهُنَّ مَا لَمْ تُغْشَ الْكَبَائِرُ",
+  "refAr": "رواه مسلم (233)",
+  "en": "Five prayers and from one Friday prayer to (the next) Friday prayer is an expiation (of the sins committed in between their intervals) if major sins are not committed.",
+  "refEn": "Sahih Muslim 233 (sunnah.com English)",
+  "source": [
+   "https://sunnah.com/muslim:233a"
+  ]
+ }
+]

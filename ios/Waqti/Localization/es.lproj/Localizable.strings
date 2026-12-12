@@ -782,6 +782,15 @@
 "كل المهام الفرعية أُنجزت · أنجز المهمة الرئيسية؟" = "Todas las subtareas están hechas · ¿Completar la tarea principal?";
 "إنجاز" = "Completar";
 "بند" = "Elemento";
+"تم النسخ" = "Copiado";
+"انقر للنسخ" = "Haz clic para copiar";
+"صلّيتها في وقتها" = "Rezada a tiempo";
+"صلّيتها متأخرًا" = "Rezada tarde";
+"لم أصلِّها" = "No la recé";
+"الرجوع إلى التسجيل التلقائي" = "Volver al registro automático";
+"كيف صلّيتها؟" = "¿Cómo fue?";
+"لم تُصلَّ" = "No rezada";
+"متأخّرة" = "Tarde";
 "تقويم جديد…" = "Nuevo calendario…";
 "تقويم جديد" = "Nuevo calendario";
 "الاسم" = "Nombre";

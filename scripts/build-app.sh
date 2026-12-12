@@ -12,6 +12,8 @@ cp "$BIN" "$APP/Contents/MacOS/Waqt"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp Resources/NotificationIcons/*.svg "$APP/Contents/Resources/"
+# Thmanyah fonts for the Prayer screen reminder (registered at launch) and its verses/hadiths.
+cp Resources/Fonts/*.otf Resources/Reminders/reminders.json "$APP/Contents/Resources/"
 cp Resources/Brand/menubar.png Resources/Brand/menubar@2x.png "$APP/Contents/Resources/"
 # Interface languages (Arabic source + translations). Strings are looked up in Bundle.main, i.e. here.
 for L in ar en fr es; do cp -R "Resources/Localization/$L.lproj" "$APP/Contents/Resources/"; done

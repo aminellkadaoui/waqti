@@ -197,19 +197,18 @@ struct CalendarView: View {
         }
     }
 
-    /// Green = prayed on time, red = missed, orange = still upcoming / inside its window.
+    /// Green = prayed on time, orange = late (or still upcoming / inside its window), red = not prayed.
     private func prayerColor(_ o: PrayerStore.Occurrence) -> Color {
         guard o.prayer.isPrayer else { return .orange }
-        if let m = prayerLog.manual[o.id] { return m ? .green : .red }
+        if let m = prayerLog.mark(for: o.id) { return Self.color(m) }
         let now = Date(), end = o.date.addingTimeInterval(TimeInterval(prayerLog.graceMinutes * 60))
         guard o.date <= now else { return .orange }
         let evs = (try? tracker.db?.events(from: o.date.addingTimeInterval(-600), to: min(now, end.addingTimeInterval(3600)))) ?? []
-        switch prayerLog.check(o, events: evs, now: now).status {
-        case .onTime: return .green
-        case .late, .stayed: return .red
-        case .deviceOff: return now > end ? .gray : .orange
-        default: return .orange
-        }
+        return prayerLog.check(o, events: evs, now: now).shown.map(Self.color) ?? .orange
+    }
+
+    static func color(_ m: PrayerMark) -> Color {
+        switch m { case .onTime: .green; case .late: .orange; case .missed: .red }
     }
 
     private var prayerMarks: [(weekday: Int, name: String, minute: Int)] {

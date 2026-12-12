@@ -62,6 +62,7 @@ All in `~/Library/Application Support/Waqt/` unless noted.
 | `prayer-months.json` | Imported prayer days per city | JSON |
 | `prayer-settings.json` | Per-prayer options (duration, calendar alert, show as busy) | JSON |
 | `prayer-log.json` | Manual prayed / missed corrections, keyed by occurrence id | JSON |
+| `prayer-late.json` | Occurrence ids the user marked «prayed late» (each is also `true` in `prayer-log.json`, which keeps its id → Bool format for the iPhone and Windows apps). Missing file = no late marks | JSON array of strings |
 | `activity.sqlite` | Table `events(id, start, end, bundle, app, title, url)`, times as Unix seconds, WAL mode | SQLite |
 | `favicons/<domain>.png` | Cached site icons | PNG |
 | `/Library/Application Support/Waqt/sticky.json` | Timed blocks kept by the root daemon so they survive the app quitting | JSON |
