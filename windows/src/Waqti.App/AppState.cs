@@ -42,7 +42,20 @@ public sealed class AppState
     /// <summary>Open the "start a focus session" popup (from the tray or a task).</summary>
     public event Action<string, Guid?>? StartSessionRequested;
     public event Action? LanguageChanged;
+    /// <summary>The blocking service is installed and running. False also when it stopped or is outdated, so the
+    /// Blocks screen shows its «install» banner again (re-prompt to reinstall).</summary>
     public bool ServiceInstalled { get; private set; }
+    public ServiceHealth ServiceHealth => Service.Health;
+    /// <summary>The freeze in force (manual or at the adhan), or null.</summary>
+    public BlockerState.FreezeEntry? Freeze => Engine.Freeze is { Until: DateTime u } f && u > TrustedClock.Now ? f : null;
+
+    private readonly ClockGuard _clock = new();
+    private DateTime _killsSeen = DateTime.Now;
+    private DateTime _serviceWarned = DateTime.MinValue;
+    private DateTime? _prayerFreezeEnd;
+    private string _prayerFreezeTitle = "";
+    private DateTime _freezeStarted;
+    private readonly Dictionary<string, DateTime> _noticed = new(StringComparer.OrdinalIgnoreCase);
 
     private DispatcherTimer? _timer;
     private int _ticks;
@@ -58,6 +71,7 @@ public sealed class AppState
         PrayerLog = new PrayerLogStore();
         Tracker = new ActivityTracker(Settings);
         Engine = new BlockEngine(Settings);
+        LockCheck.BootSession = BlockerDaemon.BootId;
         Tasks = new TaskStore();
         Focus = new FocusStore();
         Calendar = new CalendarStore(Settings);
@@ -86,10 +100,13 @@ public sealed class AppState
         Tick();
         _ = AutoRefreshPrayers();
         _ = Calendar.RefreshAsync().ContinueWith(_ => Dispatcher.UIThread.Post(() => Pulse?.Invoke()));
-        if (Settings.FreezeUntil is DateTime f && f > DateTime.Now) FreezeOverlay.Show(f, L.T("الجهاز مجمّد"));
     }
 
-    public void RefreshServiceState() => ServiceInstalled = Service.Installed;
+    public void RefreshServiceState()
+    {
+        Service.Refresh();
+        ServiceInstalled = Service.Installed;
+    }
 
     public void SetLanguage(string choice)
     {
@@ -104,30 +121,39 @@ public sealed class AppState
     private void Tick()
     {
         _ticks++;
-        var now = DateTime.Now;
+        // Locks and schedules use the trusted clock: a clock change measured by the service (or by the app itself
+        // while it runs) is taken out.
+        _clock.Observe(DateTime.UtcNow, Environment.TickCount64);
+        TrustedClock.Skew = ServiceInstalled && Service.Heartbeat is { } hb ? TimeSpan.FromSeconds(hb.SkewSeconds) : _clock.Skew;
+        var now = TrustedClock.Now;
         // Focus session: review at the end, block distractions while it runs.
         Engine.SessionBlock = Focus.Tick(Engine);
+        if (Settings.FreezeUntil is DateTime fu && now >= fu) { Settings.FreezeUntil = null; Settings.Save(); }
+        PrayerFreeze(now);
+        Engine.Freeze = CurrentFreeze(now);
         Engine.Tick(now);
-        // Close blocked programs (off the UI thread: listing processes takes a moment).
+        KeepFreezeOnScreen(now);
+        // Close blocked programs (off the UI thread: listing processes takes a moment). The service closes them too,
+        // also when Waqti is closed; here they are closed gently first, with a notice.
         var apps = Engine.Active.SelectMany(b => b.Apps.Select(a => a.BundleId)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (apps.Count > 0)
             Task.Run(() =>
             {
                 foreach (var exe in AppEnforcer.Enforce(apps))
-                    Dispatcher.UIThread.Post(() =>
-                    {
-                        var block = Engine.BlockFor(exe);
-                        Engine.CountAttempt();
-                        Notifier.Show(L.T("%@ محظور", exe), L.T("بواسطة «%@». ركّز، وعُد إليه لاحقًا.", block?.Name ?? ""), NotifyKind.Blocked);
-                    });
+                    Dispatcher.UIThread.Post(() => NoticeBlocked(exe));
             });
-        if (Settings.FreezeUntil is DateTime fu && now >= fu) { Settings.FreezeUntil = null; Settings.Save(); }
-        PrayerFreeze(now);
+        if (TitleEnforcer.Check(Engine) is var (blockName, keyword))
+        {
+            Engine.CountAttempt();
+            Notifier.Show(L.T("صفحة محظورة"), L.T("فيها الكلمة «%@» المحظورة في «%@».", keyword, blockName), NotifyKind.Blocked);
+        }
+        NoticeServiceKills();
+        WarnIfServiceStopped();
         PrayerAlerts(now);
         Nag.Tick();
         if (_ticks % 450 == 0) { _ = Calendar.RefreshAsync(); }          // every 15 minutes
         if (_ticks % 5400 == 0) { _ = AutoRefreshPrayers(); }            // every 3 hours
-        if (_ticks % 15 == 0) Task.Run(RefreshServiceState);
+        if (_ticks % 5 == 0) Task.Run(RefreshServiceState);
         Pulse?.Invoke();
     }
 
@@ -157,15 +183,72 @@ public sealed class AppState
         if (now < end && _frozenPrayer != p.Value.Date && Settings.FreezeUntil == null)
         {
             _frozenPrayer = p.Value.Date;
-            FreezeOverlay.Show(end, L.T("حان وقت صلاة %@", p.Value.Prayer.LocalizedName()));
+            _prayerFreezeEnd = end;
+            _prayerFreezeTitle = L.T("حان وقت صلاة %@", p.Value.Prayer.LocalizedName());
+            _freezeStarted = DateTime.UtcNow;
         }
     }
 
+    private BlockerState.FreezeEntry? CurrentFreeze(DateTime now)
+    {
+        var allowed = Engine.FreezePlan.AllowedApps.Select(a => a.BundleId).Where(a => a.Length > 0).ToList();
+        DateTime? manual = Settings.FreezeUntil is DateTime f && f > now ? f : null;
+        var scheduled = Engine.FreezePlan.ScheduledEnd(now);
+        var end = new[] { manual, scheduled }.Where(d => d != null).Max();
+        if (end is DateTime e)
+            return new BlockerState.FreezeEntry { Until = e, Title = L.T("الجهاز مجمّد"), Allowed = allowed };
+        if (_prayerFreezeEnd is DateTime p && p > now)
+            return new BlockerState.FreezeEntry { Until = p, Title = _prayerFreezeTitle, Allowed = allowed };
+        return null;
+    }
+
+    /// <summary>With the service working, the service shows the cover (it survives quitting or killing Waqti). Without
+    /// it, or if the service hasn't shown it within a few seconds, the app shows its own.</summary>
+    private void KeepFreezeOnScreen(DateTime now)
+    {
+        if (Engine.Freeze is not { Until: DateTime until } f || FreezeOverlay.IsShowing) return;
+        bool serviceShows = ServiceInstalled && (Service.Heartbeat?.FreezeUntil != null || (DateTime.UtcNow - _freezeStarted).TotalSeconds < 8);
+        if (!serviceShows) FreezeOverlay.Show(until - now, f.Title, f.Allowed, null);
+    }
+
+    /// <summary>«تجميد الجهاز» for some minutes (the allowed programs stay usable).</summary>
     public void FreezeFor(int minutes)
     {
-        Settings.FreezeUntil = DateTime.Now.AddMinutes(minutes);
+        Settings.FreezeUntil = TrustedClock.Now.AddMinutes(minutes);
         Settings.Save();
-        FreezeOverlay.Show(Settings.FreezeUntil.Value, L.T("الجهاز مجمّد"));
+        _freezeStarted = DateTime.UtcNow;
+        Engine.Freeze = CurrentFreeze(TrustedClock.Now);
+        Engine.Tick(TrustedClock.Now);
+        KeepFreezeOnScreen(TrustedClock.Now);
+    }
+
+    /// <summary>A blocked program was closed: count it and show a calm notice (once per program per 10 seconds,
+    /// whether the app or the service closed it).</summary>
+    private void NoticeBlocked(string exe)
+    {
+        var id = AppRules.Id(exe);
+        if (_noticed.TryGetValue(id, out var at) && (DateTime.UtcNow - at).TotalSeconds < 10) return;
+        _noticed[id] = DateTime.UtcNow;
+        var block = Engine.BlockFor(exe);
+        Engine.CountAttempt();
+        Notifier.Show(L.T("%@ محظور", id), L.T("بواسطة «%@». ركّز، وعُد إليه لاحقًا.", block?.Name ?? ""), NotifyKind.Blocked);
+    }
+
+    private void NoticeServiceKills()
+    {
+        if (Service.Heartbeat?.Kills is not { Count: > 0 } kills) return;
+        foreach (var k in kills.Where(k => k.At > _killsSeen)) NoticeBlocked(k.Exe);
+        _killsSeen = kills.Max(k => k.At ?? DateTime.MinValue) is var m && m > _killsSeen ? m : _killsSeen;
+    }
+
+    /// <summary>Self-heal: while something is locked and the service is not working (task deleted, stopped, outdated),
+    /// say so every 10 minutes; the Blocks screen shows its install banner again.</summary>
+    private void WarnIfServiceStopped()
+    {
+        if (!OperatingSystem.IsWindows() || Service.Health == ServiceHealth.Working || !Engine.AnyLockActive) return;
+        if ((DateTime.UtcNow - _serviceWarned).TotalMinutes < 10) return;
+        _serviceWarned = DateTime.UtcNow;
+        Notifier.Show(Service.HealthLabel, L.T("أعد تثبيت خدمة الحظر من شاشة «الحظر» ليبقى القفل فعّالًا حتى لو أُغلق وقتي."), NotifyKind.Blocked);
     }
 
     /// <summary>Keeps the times up to date without any button: if a city link is saved and the imported times end

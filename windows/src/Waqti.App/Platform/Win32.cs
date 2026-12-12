@@ -79,6 +79,24 @@ internal static class Win32
         finally { CloseHandle(h); }
     }
 
+    [DllImport("user32.dll")] private static extern bool PostMessageW(IntPtr hWnd, uint msg, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] private static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+
+    /// <summary>Asks a window to close (like its ✕ button).</summary>
+    public static void CloseWindow(IntPtr hwnd) => PostMessageW(hwnd, 0x0010 /* WM_CLOSE */, IntPtr.Zero, IntPtr.Zero);
+
+    /// <summary>Closes the current browser tab with Ctrl+W, only if that window is still in front.</summary>
+    public static void CloseTab(IntPtr hwnd)
+    {
+        if (GetForegroundWindow() != hwnd) return;
+        const byte VK_CONTROL = 0x11, VK_W = 0x57;
+        const uint KEYUP = 0x0002;
+        keybd_event(VK_CONTROL, 0, 0, UIntPtr.Zero);
+        keybd_event(VK_W, 0, 0, UIntPtr.Zero);
+        keybd_event(VK_W, 0, KEYUP, UIntPtr.Zero);
+        keybd_event(VK_CONTROL, 0, KEYUP, UIntPtr.Zero);
+    }
+
     /// <summary>Seconds since the last keyboard or mouse input (any app).</summary>
     public static double IdleSeconds()
     {

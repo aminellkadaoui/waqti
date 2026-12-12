@@ -7,7 +7,8 @@ using Waqti.App.Platform;
 
 namespace Waqti.App;
 
-/// <summary>One program, several roles: the app, or (elevated / as SYSTEM) the website-blocking service.</summary>
+/// <summary>One program, several roles: the app, (elevated / as SYSTEM) the blocking service and its installer, or the
+/// PC freeze cover that the service starts in the user's session.</summary>
 public static class Program
 {
     private static Mutex? _single;
@@ -25,6 +26,12 @@ public static class Program
         if (args.Contains("--blocker-clean")) return BlockerDaemon.Clean(args);
         if (args.Contains("--blocker-install")) return BlockerService.InstallElevated(args);
         if (args.Contains("--blocker-uninstall")) return BlockerService.UninstallElevated(args);
+        if (args.Contains("--freeze-overlay"))
+        {
+            // The PC freeze cover, started by the blocking service in the signed-in user's session.
+            FreezeApp.Args = args;
+            return AppBuilder.Configure<FreezeApp>().UsePlatformDetect().LogToTrace().StartWithClassicDesktopLifetime(args);
+        }
 
         // A second copy only asks the first one to show its window.
         if (OperatingSystem.IsWindows())

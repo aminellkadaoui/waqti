@@ -58,7 +58,7 @@ All in `~/Library/Application Support/Waqt/` unless noted.
 |---|---|---|
 | `tasks.json` | Tasks and saved views. Sub-tasks: optional `parentID` (the parent task's id) and `order` (position among its siblings); older files without them still decode, and a missing parent or a loop makes the task top-level | JSON (`Codable`) |
 | `blocks.json` | Block lists with schedule, break rule, lock | JSON |
-| `blocker-state.json` | Sites the daemon must block now (`updated`, `entries[{site, until}]`) | JSON, dates as seconds since 1970 |
+| `blocker-state.json` | Sites the daemon must block now (`updated`, `entries[{site, until}]`). The Windows app adds optional keys the Mac ignores: `entries[].untilReboot` / `entries[].locked`, `apps[{exe, until, untilReboot, locked}]`, `internet{allow, until, untilReboot, locked}`, `freeze{until, title, allowed}` (see `windows/src/Waqti.Core/Blocking/Enforcement.cs`) | JSON, dates as seconds since 1970 |
 | `sessions.json` | Focus sessions with their reviews; optional `pauses` (`[{start, end?, prayerID?}]`): prayer pauses, excluded from focus/distraction/away (`FocusSession.activeEvents`/`activeTime`, `PrayerPause` in `Focus/FocusModels.swift`). Older files without it still decode | JSON |
 | `event-work.json` | Work definitions per calendar event or title | JSON |
 | `activity-labels.json` | Labels set by hand while reviewing a period: `[{id, start, end, target (bundle ID, domain or null = everything), label: distraction/work, createdAt, note?}]`. `ActivityLabels.lookup` (event midpoint inside the range, target matches, newest wins) comes first in `FocusRules.isOnTask`, the Activities screen and the reports. Unknown or damaged entries are skipped one by one | JSON |

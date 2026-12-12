@@ -58,6 +58,16 @@ EXTRA = [
      "Closing the window keeps Waqti running next to the clock, so reminders, tracking and blocking go on. To quit: Waqti’s icon › Quit.",
      "Fermer la fenêtre laisse Waqti actif près de l’horloge : rappels, suivi et blocages continuent. Pour quitter : icône de Waqti › Quitter.",
      "Al cerrar la ventana, Waqti sigue activo junto al reloj: los avisos, el seguimiento y los bloqueos continúan. Para salir: icono de Waqti › Salir."),
+    # Blocking service (Platform/Blocker.cs, AppState.cs, BlockEngine.cs)
+    ("«%@» مقفل. اكتب النص العشوائي أولًا.", "“%@” is locked. Type the random text first.", "« %@ » est verrouillé. Tapez d’abord le texte aléatoire.", "«%@» está bloqueado. Escribe primero el texto aleatorio."),
+    ("لا يمكن إزالة خدمة الحظر ما دام هناك قفل فعّال أو تجميد.", "The blocking service can’t be removed while a lock or a freeze is on.", "Le service de blocage ne peut pas être retiré tant qu’un verrou ou un gel est actif.", "El servicio de bloqueo no se puede quitar mientras haya un bloqueo o una congelación activa."),
+    ("خدمة الحظر تعمل", "The blocking service is running", "Le service de blocage fonctionne", "El servicio de bloqueo está funcionando"),
+    ("خدمة الحظر متوقفة", "The blocking service has stopped", "Le service de blocage est arrêté", "El servicio de bloqueo se ha detenido"),
+    ("خدمة الحظر تحتاج إلى تحديث", "The blocking service needs an update", "Le service de blocage doit être mis à jour", "El servicio de bloqueo necesita una actualización"),
+    ("خدمة الحظر غير مثبتة", "The blocking service is not installed", "Le service de blocage n’est pas installé", "El servicio de bloqueo no está instalado"),
+    ("صفحة محظورة", "Blocked page", "Page bloquée", "Página bloqueada"),
+    ("فيها الكلمة «%@» المحظورة في «%@».", "It contains “%1$@”, a word blocked by “%2$@”.", "Elle contient « %1$@ », un mot bloqué par « %2$@ ».", "Contiene «%1$@», una palabra bloqueada por «%2$@»."),
+    ("أعد تثبيت خدمة الحظر من شاشة «الحظر» ليبقى القفل فعّالًا حتى لو أُغلق وقتي.", "Reinstall the blocking service from the Blocks screen so the lock holds even when Waqti is closed.", "Réinstallez le service de blocage depuis l’écran Blocages pour que le verrou tienne même si Waqti est fermé.", "Reinstala el servicio de bloqueo desde la pantalla Bloqueos para que el bloqueo se mantenga aunque Waqti esté cerrado."),
 ]
 
 # Keys of the Mac app whose wording must differ on Windows: {arabic key: (en, fr, es)}.
