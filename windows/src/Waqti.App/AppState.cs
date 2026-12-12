@@ -260,25 +260,7 @@ public sealed class AppState
         Notifier.Show(Service.HealthLabel, L.T("أعد تثبيت خدمة الحظر من شاشة «الحظر» ليبقى القفل فعّالًا حتى لو أُغلق وقتي."), NotifyKind.Blocked);
     }
 
-    /// <summary>Keeps the times up to date without any button: if a city link is saved and the imported times end
-    /// within a week (or the month changed), fetch the page again, at most once a day.</summary>
-    public async Task AutoRefreshPrayers()
-    {
-        var link = Settings.YabiladiLink;
-        if (string.IsNullOrWhiteSpace(link) || !YabiladiImport.IsSupported(link)) return;
-        var today = DateTime.Today;
-        if (Settings.YabiladiLastFetch?.Date == today && Prayers.DaysCovered() > 0) return;
-        if (!(Prayers.DaysCovered() < 7 || Prayers.Next() == null || today.Day <= 2)) return;
-        try
-        {
-            var m = await YabiladiImport.FetchAsync(link);
-            Dispatcher.UIThread.Post(() =>
-            {
-                Prayers.Add(m);
-                Settings.YabiladiLastFetch = today;
-                Settings.Save();
-            });
-        }
-        catch { }
-    }
+    /// <summary>Keeps the times up to date without any button (at launch and every 3 hours): fetches the saved source
+    /// (yabiladi, MUIS, JAKIM or Aladhan) when PrayerAutoRefresh says so, at most once a day. `force` = «تحديث الآن».</summary>
+    public Task AutoRefreshPrayers(bool force = false) => PrayerRefresh.RunAsync(this, force);
 }

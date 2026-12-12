@@ -857,6 +857,7 @@
 "خدمة الحظر: غير مثبّتة": "Blocking service: not installed",
 "خدمة الحظر: مثبّتة": "Blocking service: installed",
 "خدمة حظر المواقع": "Website blocking service",
+"خذ صورة للجدول (Win+Shift+S) أو انسخ رابطه، لتعطيه للذكاء الاصطناعي في الخطوة التالية.": "Take a screenshot of the table (Win+Shift+S) or copy its link, to give it to the AI in the next step.",
 "خذ صورة للجدول (⌘⇧4) أو انسخ رابطه، لتعطيه للذكاء الاصطناعي في الخطوة التالية.": "Take a picture of the table (⌘⇧4) or copy its link, to give it to the AI in the next step.",
 "خروج": "Quit",
 "خطأ عند الحرف %lld": "Mistake at character %lld",

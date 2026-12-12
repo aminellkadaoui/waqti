@@ -41,7 +41,7 @@ public sealed record AuditFacts
         try { extension = WaqtToolbox.ExtensionConnected?.Invoke() ?? false; } catch { }
         return new AuditFacts
         {
-            PrayerSourceSet = !string.IsNullOrWhiteSpace(t.Settings.YabiladiLink) || t.Prayers.Months.Count > 0,
+            PrayerSourceSet = t.Settings.CurrentPrayerSource != null || t.Prayers.Months.Count > 0,
             PrayerDaysLeft = t.Prayers.DaysCovered(now),
             CalendarAdded = t.Settings.CalendarFeeds.Count > 0,
             BlockingServiceInstalled = service,
@@ -78,7 +78,7 @@ public static class FeatureAudit
             I("tracking", f.TrackingOn, "تسجيل النشاط", "Activity tracking",
                 "الإعدادات › التتبع › فعّل «تسجيل النشاط».", "Settings › Tracking › turn on «Track activity»."),
             I("prayer_source", f.PrayerSourceSet && f.PrayerDaysLeft > 0, "مواقيت الصلاة", "Prayer times",
-                "الصلاة: الصق رابط مدينتك أو ارفع ملف الشهر (CSV).", "Prayer: paste your city's link or upload the month's file (CSV)."),
+                "الصلاة › «إعداد المواقيت»: اختر بلدك ومدينتك أو ارفع ملف الشهر.", "Prayer › «Set up times»: pick your country and city, or upload the month's file."),
             I("calendar", f.CalendarAdded, "التقويم", "Calendar",
                 "التقويم › «إضافة تقويم برابط iCal»: تظهر أحداثك ويصبح كل تقويم مشروعًا.", "Calendar › «Add a calendar by iCal link»: your events show and each calendar becomes a project."),
             I("blocking_service", f.BlockingServiceInstalled, "خدمة حظر المواقع", "Website-blocking service",

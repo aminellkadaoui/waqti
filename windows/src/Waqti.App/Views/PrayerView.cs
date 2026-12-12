@@ -9,6 +9,8 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
+using Waqti.App.Platform;
 using Waqti.Core;
 using Waqti.Core.Prayer;
 using Waqti.Core.Tracking;
@@ -20,9 +22,11 @@ public sealed class PrayerView : Screen
     private int _tab;
     private string? _message;
     private string? _monthId;
-    private string _link = AppState.Shared.Settings.YabiladiLink ?? "";
-    private bool _fetching;
     private DateTime _logDay = DateTime.Today;
+    private PrayerSourceSetup? _setup;
+    private int _reminderOffset;
+    private bool _reminderCopied;
+    private static int? _launches;
 
     public PrayerView()
     {
@@ -53,15 +57,26 @@ public sealed class PrayerView : Screen
     private Control Header()
     {
         var lead = Ui.V(4, Ui.ScreenTitle(L.T("الصلاة")));
-        if (S.Prayers.Months.LastOrDefault() is PrayerMonth last) lead.Children.Add(Ui.Sec(L.T("%@ · مواقيت وزارة الأوقاف", last.City)));
+        if (S.Prayers.Months.LastOrDefault() is PrayerMonth last)
+            lead.Children.Add(Ui.Sec($"{last.City} · {(S.Settings.CurrentPrayerSource ?? PrayerSource.Manual).Label}", 13, wrap: true));
         if (_message != null) lead.Children.Add(Ui.Sec(_message, 12, wrap: true));
-        var trailing = new List<Control?>();
-        trailing.Add(Ui.MenuButton(Ui.H(4, Ui.T(L.T("استيراد")), Ui.Glyph("▾", 11)), m =>
+        var source = S.Settings.CurrentPrayerSource;
+        var menu = Ui.MenuButton(Ui.H(4, Ui.T(L.T("المصدر")), Ui.Glyph("chevron.down", 10, Ui.Secondary)), m =>
         {
-            m.Items.Add(Ui.Item(L.T("من رابط yabiladi (المدينة المحفوظة)"), () => _ = ImportLink(), _link.Length > 0));
-            m.Items.Add(Ui.Item(L.T("من ملف CSV…"), () => _ = PickFiles()));
-        }));
-        return Ui.Bar(new Control[] { lead }, trailing, 16);
+            m.Items.Add(Ui.Item(L.T("تحديث الآن"), () =>
+            {
+                _message = L.T("جارٍ تحديث المواقيت…");
+                Render();
+                _ = S.AutoRefreshPrayers(force: true).ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    _message = S.Prayers.RefreshFailed ? L.T("تعذّر جلب المواقيت: %@", S.Prayers.RefreshError ?? "") : null;
+                    Render();
+                }));
+            }, source?.IsAutomatic == true && !S.Prayers.Refreshing));
+            m.Items.Add(Ui.Item(L.T("تغيير البلد أو المدينة…"), () => Main.OpenPrayerSetup()));
+            m.Items.Add(Ui.Item(L.T("استيراد يدوي (CSV)…"), () => _ = PickFiles()));
+        });
+        return Ui.Bar(new Control[] { lead }, new Control?[] { menu }, 16);
     }
 
     // MARK: Today + next prayer (the Mac's top row)
@@ -91,53 +106,145 @@ public sealed class PrayerView : Screen
                     prep > 0 ? Ui.T(L.T("الاستعداد يبدأ %@", Format.Clock(next.Date.AddMinutes(-prep))), 13, FontWeight.Normal, Ui.Orange) : null,
                     progress),
             };
-            grid.Children.Add(card);
+            grid.Children.Add(Ui.V(12, card, ReminderCard()));
         }
+        else grid.Children.Add(Ui.V(12, Ui.Sec(L.T("لا توجد مواقيت قادمة.")), ReminderCard()));
         var today = DateTime.Today;
         var evs = S.Events(today.AddHours(-1), DateTime.Now);
-        var list = Ui.V(2);
-        var label = new Border { Background = Ui.FillStrong, CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 2), HorizontalAlignment = HorizontalAlignment.Left, Child = Ui.Caption(L.T("اليوم")) };
+        var list = Ui.V(3);
+        var label = new Border { Background = Ui.FillStrong, CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 2), HorizontalAlignment = HorizontalAlignment.Left, Child = Ui.Caption(Format.RelativeDay(today, false)), Margin = new Thickness(0, 0, 0, 4) };
         list.Children.Add(label);
-        foreach (var o in S.Prayers.Occurrences().Where(o => o.Date.Date == today && o.Prayer.IsPrayer()))
+        var nextOcc = S.Prayers.Next(now);
+        foreach (var o in S.Prayers.Occurrences(includeSunrise: true).Where(o => o.Date.Date == today))
         {
-            var c = S.PrayerLog.Check(o, evs, S.Settings.PrayerGrace);
-            var (st, color) = c.Prayed switch
+            bool sunrise = !o.Prayer.IsPrayer();
+            bool isNext = nextOcc is PrayerOccurrence nx && nx.Id == o.Id;
+            var c = sunrise ? null : S.PrayerLog.Check(o, evs, S.Settings.PrayerGrace);
+            var shown = o.Date <= now ? c?.Shown : null;
+            Control mark = sunrise ? new Border { Width = 18 }
+                : o.Date <= now ? StatusMenu(o, c!)
+                : new Border { Width = 16, Height = 16, CornerRadius = new CornerRadius(8), BorderBrush = Ui.Tertiary, BorderThickness = new Thickness(1.5) };
+            var fg = sunrise ? Ui.Secondary : Ui.Primary;
+            Control? trail = isNext
+                ? Ui.T(L.T("بعد %@", Format.Countdown(now, o.Date)), 13, FontWeight.Medium, Ui.Orange)
+                : !sunrise && shown is PrayerMark sm ? Ui.T(MarkLabel(sm), 13, FontWeight.Normal, MarkColor(sm)) : null;
+            var row = Ui.Bar(new Control[] { mark, Ui.T(o.Prayer.LocalizedName(), 15, sunrise ? FontWeight.Normal : FontWeight.Medium, fg), Ui.T(Format.Clock(o.Date), 15, FontWeight.Normal, fg) },
+                new Control?[] { trail }, 10);
+            list.Children.Add(new Border
             {
-                true => (L.T("في وقتها"), Ui.Green),
-                false => (L.T("فاتت"), Ui.Red),
-                _ => o.Date > now ? ("", Ui.Secondary) : (L.T("المهلة جارية"), Ui.Accent),
-            };
-            var mark = c.Prayed == true ? Ui.Glyph("checkmark.circle", 18, Ui.Green) : new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), BorderBrush = Ui.Tertiary, BorderThickness = new Thickness(1.5) };
-            var row = Ui.Bar(new Control[] { mark, Ui.T(o.Prayer.LocalizedName(), 15, FontWeight.Medium), Ui.T(Format.Clock(o.Date), 15) },
-                new Control[] { Ui.T(st, 13, FontWeight.Normal, color) }, 10);
-            row.Margin = new Thickness(4, 9);
-            list.Children.Add(row);
+                Child = row, Height = 36, Padding = new Thickness(10, 0), CornerRadius = new CornerRadius(8),
+                Background = isNext ? Ui.Tint(Ui.Orange, 0.15) : Brushes.Transparent,
+            });
         }
         Grid.SetColumn(list, 2);
         grid.Children.Add(list);
         return grid;
     }
 
-    // MARK: Empty state: the monthly routine in steps
+    /// <summary>The status circle of a past prayer: click to say how it went (the tracker's guess until then).</summary>
+    private Control StatusMenu(PrayerOccurrence o, PrayerCheck c)
+    {
+        var icon = c.Shown switch
+        {
+            PrayerMark.OnTime => Ui.Glyph("checkmark.circle", 18, Ui.Green),
+            PrayerMark.Late => Ui.Glyph("clock", 18, Ui.Orange),
+            PrayerMark.Missed => Ui.Glyph("xmark", 16, Ui.Red),
+            _ => (Control)new Border { Width = 16, Height = 16, CornerRadius = new CornerRadius(8), BorderBrush = Ui.Tertiary, BorderThickness = new Thickness(1.5) },
+        };
+        void Set(PrayerMark? m) { S.PrayerLog.Set(o, m); Render(); }
+        var b = Ui.MenuButton(icon, m =>
+        {
+            m.Items.Add(Ui.Item(L.T("صلّيتها في وقتها"), () => Set(PrayerMark.OnTime)));
+            m.Items.Add(Ui.Item(L.T("صلّيتها متأخرًا"), () => Set(PrayerMark.Late)));
+            m.Items.Add(Ui.Item(L.T("لم أصلِّها"), () => Set(PrayerMark.Missed)));
+            if (c.Manual != null)
+            {
+                m.Items.Add(new Separator());
+                m.Items.Add(Ui.Item(L.T("الرجوع إلى التسجيل التلقائي"), () => Set(null)));
+            }
+        }, L.T("كيف صلّيتها؟"));
+        b.Padding = new Thickness(0);
+        b.Width = 22;
+        return b;
+    }
+
+    public static string MarkLabel(PrayerMark m) => m switch
+    {
+        PrayerMark.OnTime => L.T("في وقتها"), PrayerMark.Late => L.T("متأخّرة"), _ => L.T("لم تُصلَّ"),
+    };
+
+    public static IBrush MarkColor(PrayerMark m) => m switch { PrayerMark.OnTime => Ui.Green, PrayerMark.Late => Ui.Orange, _ => Ui.Red };
+
+    /// <summary>«تذكير»: a verse or hadith that changes every hour and on every app open; ‹ › browse, a click copies it.</summary>
+    private Control ReminderCard()
+    {
+        var order = Reminder.Order;
+        if (order.Count == 0) return new Border();
+        if (_launches == null)
+        {
+            S.Settings.ReminderLaunches++;
+            if (!Snapshot.Running) S.Settings.Save();
+            _launches = S.Settings.ReminderLaunches;
+        }
+        var r = order[Reminder.Index(DateTime.Now, _launches.Value, _reminderOffset, order.Count)];
+        var text = new TextBlock
+        {
+            Text = r.Display, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, FontSize = r.IsArabic ? 20 : 15,
+            LineHeight = r.IsArabic ? 34 : 22, Foreground = Ui.Primary, HorizontalAlignment = HorizontalAlignment.Stretch,
+            FlowDirection = r.IsArabic ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+        };
+        var ornament = Ui.H(8, new Border { Width = 36, Height = 1, Background = Ui.Tertiary }, Ui.T("◆", 6, FontWeight.Normal, Ui.Tertiary), new Border { Width = 36, Height = 1, Background = Ui.Tertiary });
+        ornament.HorizontalAlignment = HorizontalAlignment.Center;
+        var reference = Ui.T(_reminderCopied ? L.T("تم النسخ") : r.Reference, 12, FontWeight.Normal, Ui.Secondary);
+        reference.FlowDirection = r.Reference == r.RefAr ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        var nav = Ui.H(10,
+            Ui.IconBtn("chevron.back", () => { _reminderOffset--; Render(); }),
+            reference,
+            Ui.IconBtn("chevron.forward", () => { _reminderOffset++; Render(); }));
+        nav.HorizontalAlignment = HorizontalAlignment.Center;
+        var card = new Border
+        {
+            Background = Ui.Fill, CornerRadius = new CornerRadius(12), Padding = new Thickness(18, 14), Cursor = new Cursor(StandardCursorType.Hand),
+            Child = Ui.V(10, text, ornament, nav),
+        };
+        ToolTip.SetTip(card, L.T("انقر للنسخ"));
+        card.PointerReleased += async (_, e) =>
+        {
+            if (e.Source is Avalonia.Visual v && v.FindAncestorOfType<Button>() != null) return;
+            if (TopLevel.GetTopLevel(this)?.Clipboard is { } clip)
+            {
+                await clip.SetTextAsync($"{r.Text}\n{r.Reference}");
+                _reminderCopied = true; Render();
+                Avalonia.Threading.DispatcherTimer.RunOnce(() => { _reminderCopied = false; Render(); }, TimeSpan.FromSeconds(1.5));
+            }
+        };
+        return card;
+    }
+
+    // MARK: Empty state: the setup (country first), then Morocco's manual routine
 
     private Control EmptyState()
     {
-        var link = Ui.OnEnter(Ui.Field(_link, "https://ar.yabiladi.com/prieres/details/…/city.html", s => _link = s, 360), () => _ = ImportLink());
-        link.FlowDirection = FlowDirection.LeftToRight;
-        var v = Ui.V(18,
-            Ui.T(L.T("مواقيت مدينتك كل شهر"), 20, FontWeight.SemiBold),
-            Step(1, L.T("الأسهل: الصق رابط مدينتك من yabiladi"), L.T("ينقل مواقيت وزارة الأوقاف لمدينتك. افتح ar.yabiladi.com/prieres، واختر مدينتك، وانسخ الرابط. يحفظه التطبيق ويجلب مواقيت كل شهر بضغطة واحدة."),
-                Ui.H(8, link, Ui.Btn(_fetching ? L.T("جارٍ الجلب…") : L.T("استيراد"), () => _ = ImportLink(), prominent: true))),
-            Ui.Sec(L.T("أو بالطريقة اليدوية:")),
-            Step(2, L.T("نزّل جدول مدينتك من موقع وزارة الأوقاف"), L.T("habous.gov.ma › مواقيت الصلاة › اختر مدينتك والشهر."),
-                Ui.Link(L.T("فتح موقع الوزارة"), () => OpenUrl("https://www.habous.gov.ma"))),
-            Step(3, L.T("أعطه لـClaude مع هذا الطلب"), L.T("يحوّل الجدول إلى ملف CSV بالأوقات نفسها بالضبط، دون أي حساب."),
-                Ui.Btn(L.T("نسخ الطلب"), () => _ = CopyPrompt())),
-            Step(4, L.T("استورد الملف هنا"), L.T("أو اسحبه وأفلته على هذه النافذة."),
+        if (_setup == null)
+        {
+            _setup = new PrayerSourceSetup(() => { _monthId = null; Render(); });
+            _setup.CountryChanged += _ => Render();
+        }
+        if (_setup.Parent is Panel old) old.Children.Remove(_setup);
+        var v = Ui.V(18, Ui.T(L.T("مواقيت مدينتك كل شهر"), 20, FontWeight.SemiBold), _setup);
+        if (_setup.Country == "MA")
+        {
+            v.Children.Add(Ui.Sec(L.T("أو بالطريقة اليدوية:")));
+            v.Children.Add(Step(2, L.T("نزّل جدول مدينتك من موقع وزارة الأوقاف"), L.T("habous.gov.ma › مواقيت الصلاة › اختر مدينتك والشهر."),
+                Ui.Link(L.T("فتح موقع الوزارة"), () => OpenUrl("https://www.habous.gov.ma"))));
+            v.Children.Add(Step(3, L.T("أعطه لـClaude مع هذا الطلب"), L.T("يحوّل الجدول إلى ملف CSV بالأوقات نفسها بالضبط، دون أي حساب."),
+                Ui.Btn(L.T("نسخ الطلب"), () => _ = CopyPrompt())));
+            v.Children.Add(Step(4, L.T("استورد الملف هنا"), L.T("أو اسحبه وأفلته على هذه النافذة."),
                 Ui.Btn(L.T("استيراد…"), () => _ = PickFiles(), prominent: true)));
+        }
         var card = Ui.Card(v, 24, 14);
-        card.MaxWidth = 560;
-        card.HorizontalAlignment = HorizontalAlignment.Center;
+        card.MaxWidth = 620;
+        card.HorizontalAlignment = HorizontalAlignment.Left;
         return card;
     }
 
@@ -300,13 +407,7 @@ public sealed class PrayerView : Screen
     private Control SidePanel()
     {
         var st = S.Settings;
-        var link = Ui.OnEnter(Ui.Field(_link, "https://ar.yabiladi.com/prieres/details/…/city.html", s => _link = s), () => _ = ImportLink());
-        link.FlowDirection = FlowDirection.LeftToRight;
         var v = Ui.V(16,
-            Ui.Section(L.T("رابط مدينتك"),
-                link,
-                Ui.Btn(_fetching ? L.T("جارٍ الجلب…") : L.T("استيراد"), () => _ = ImportLink(), prominent: true),
-                Ui.Caption(L.T("يجلب وقتي مواقيت الشهر الجديد تلقائيًا من هذا الرابط."), wrap: true)),
             Ui.Section(L.T("التنبيهات"),
                 Ui.Stepper(() => L.T("الاستعداد قبل الأذان: %lld دقائق", st.PrayerPrepMinutes), st.PrayerPrepMinutes, 0, 30, 1, n => { st.PrayerPrepMinutes = n; st.Save(); }),
                 Ui.Caption(L.T("يصلك تنبيه قبل الأذان بهذه المدة، للوضوء والاستعداد، ثم تنبيه عند الأذان."), wrap: true)),
@@ -317,24 +418,6 @@ public sealed class PrayerView : Screen
     }
 
     // MARK: Import
-
-    private async Task ImportLink()
-    {
-        if (!YabiladiImport.IsSupported(_link)) { _message = L.T("يجب أن يكون الرابط صفحة مدينة من ar.yabiladi.com/prieres"); Render(); return; }
-        S.Settings.YabiladiLink = _link.Trim(); S.Settings.Save();
-        _fetching = true; Render();
-        try
-        {
-            var m = await YabiladiImport.FetchAsync(_link);
-            S.Prayers.Add(m);
-            S.Settings.YabiladiLastFetch = DateTime.Today; S.Settings.Save();
-            _monthId = null;
-            _message = L.T("تم: %lld يومًا لمدينة %@.", m.Days.Count, m.City);
-        }
-        catch (Exception e) { _message = L.T("تعذّر جلب المواقيت: %@", e.Message); }
-        _fetching = false;
-        Render();
-    }
 
     private async Task PickFiles()
     {
@@ -377,6 +460,7 @@ public sealed class PrayerView : Screen
             catch (Exception ex) { _message = $"{name}: {ex.Message}"; Render(); return; }
         }
         _monthId = null;
+        if (S.Settings.CurrentPrayerSource == null) { S.Settings.CurrentPrayerSource = PrayerSource.Manual; S.Settings.Save(); }
         _message = L.T("تم استيراد %@.", string.Join(L.T("، "), done));
         Render();
     }

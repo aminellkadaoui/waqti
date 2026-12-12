@@ -160,15 +160,13 @@ public sealed class OnboardingView : UserControl
 {
     private static AppState S => AppState.Shared;
     private int _step;
-    private string _link;
-    private string? _message;
+    private PrayerSourceSetup? _prayerSetup;
     private string _icsUrl = "";
     private string? _icsMessage;
     private string[] Titles => new[] { L.T("مرحبًا"), L.T("التقويم"), L.T("الصلاة"), L.T("الحظر") };
 
     public OnboardingView()
     {
-        _link = S.Settings.YabiladiLink ?? "";
         Padding = new Thickness(24);
         Render();
     }
@@ -178,6 +176,7 @@ public sealed class OnboardingView : UserControl
         S.Settings.Onboarded = true;
         S.Settings.Save();
         MainWindow.Current.ClosePopup();
+        MainWindow.Current.CheckPrayersAtLaunch();
     }
 
     private void Render()
@@ -208,12 +207,10 @@ public sealed class OnboardingView : UserControl
                         Ui.Btn(L.T("إضافة"), () => _ = AddIcs(), prominent: true)),
                     S.Calendar.HasFeeds ? Ui.T("✓ " + string.Join(L.T("، "), S.Calendar.Feeds.Select(f => f.Name)), 13, FontWeight.Normal, Ui.Green) : null,
                     _icsMessage != null ? Ui.Sec(_icsMessage, 12, wrap: true) : null)),
-            2 => Page(L.T("مواقيت الصلاة لمدينتك"), L.T("مواقيت وزارة الأوقاف كما هي، بدون حساب. افتح ar.yabiladi.com/prieres، واختر مدينتك، ثم الصق الرابط هنا. وفي كل شهر يكفي أن تضغط «استيراد»."),
+            2 => Page(L.T("مواقيت الصلاة لمدينتك"), L.T("اختر بلدك أولًا. إذا كان لجدول وزارة الأوقاف في بلدك مصدر يمكن ربطه، تُجلب المواقيت تلقائيًا كل شهر؛ وإلا يرشدك وقتي إلى إضافته بنفسك في ثلاث خطوات. يمكنك تخطي هذه الخطوة الآن."),
                 Ui.V(10,
-                    Ui.H(8, LtrField(_link, "https://ar.yabiladi.com/prieres/details/…/city.html", s => _link = s, 380),
-                        Ui.Btn(L.T("استيراد"), () => _ = ImportPrayers(), prominent: true)),
-                    S.Prayers.Next() is PrayerOccurrence n ? Ui.T("✓ " + L.T("القادمة: %@ %@ · %@", n.Prayer.LocalizedName(), Format.Clock(n.Date), n.City), 13, FontWeight.Normal, Ui.Green) : null,
-                    _message != null ? Ui.Sec(_message, 12, wrap: true) : null)),
+                    Detached(_prayerSetup ??= new PrayerSourceSetup(Render)),
+                    S.Prayers.Next() is PrayerOccurrence n ? Ui.T("✓ " + L.T("القادمة: %@ %@ · %@", n.Prayer.LocalizedName(), Format.Clock(n.Date), n.City), 13, FontWeight.Normal, Ui.Green) : null)),
             _ => Page(L.T("الحظر"), L.T("تُغلق البرامج المحظورة دون أي إعداد. أما المواقع فتحتاج إلى «خدمة الحظر»، ويطلب تثبيتها موافقة المسؤول (UAC) مرة واحدة. يمكنك تأجيلها وتثبيتها لاحقًا من شاشة «الحظر»."),
                 Ui.H(10,
                     S.ServiceInstalled ? (Control)Ui.T("✓ " + L.T("خدمة الحظر مثبتة"), 13, FontWeight.Normal, Ui.Green)
@@ -226,6 +223,13 @@ public sealed class OnboardingView : UserControl
         Content = Ui.V(18, steps, Ui.Separator(), page, Ui.Separator(), Ui.Bar(Array.Empty<Control>(), new Control?[] { back, next }));
     }
 
+    /// <summary>The same control is kept across renders (the guided steps keep their place): take it out of the old page first.</summary>
+    private static Control Detached(Control c)
+    {
+        if (c.Parent is Panel p) p.Children.Remove(c);
+        return c;
+    }
+
     private static TextBox LtrField(string text, string watermark, Action<string> change, double width)
     {
         var f = Ui.Field(text, watermark, change, width);
@@ -235,22 +239,6 @@ public sealed class OnboardingView : UserControl
 
     private static Control Page(string title, string text, Control content) =>
         Ui.V(12, Ui.Heading(title, 24), Ui.Sec(text, 13, wrap: true), content);
-
-    private async Task ImportPrayers()
-    {
-        if (!YabiladiImport.IsSupported(_link)) { _message = L.T("يجب أن يكون الرابط صفحة مدينة من ar.yabiladi.com/prieres"); Render(); return; }
-        S.Settings.YabiladiLink = _link.Trim(); S.Settings.Save();
-        _message = L.T("جارٍ الجلب…"); Render();
-        try
-        {
-            var m = await YabiladiImport.FetchAsync(_link);
-            S.Prayers.Add(m);
-            S.Settings.YabiladiLastFetch = DateTime.Today; S.Settings.Save();
-            _message = L.T("تم: %lld يومًا لمدينة %@.", m.Days.Count, m.City);
-        }
-        catch (Exception e) { _message = L.T("تعذّر جلب المواقيت: %@", e.Message); }
-        Render();
-    }
 
     private async Task AddIcs()
     {

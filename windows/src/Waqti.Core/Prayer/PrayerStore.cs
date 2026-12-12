@@ -7,6 +7,8 @@ using System.Text.Json.Nodes;
 
 namespace Waqti.Core.Prayer;
 
+public enum PrayerAlert { Missing, EndingSoon }
+
 /// <summary>Keeps imported months in prayer-months.json (same JSON as the Mac app). Local only, no server.</summary>
 public sealed class PrayerStore
 {
@@ -76,6 +78,27 @@ public sealed class PrayerStore
     {
         var n = now ?? DateTime.Now;
         foreach (var o in Occurrences()) if (o.Date > n) return o;
+        return null;
+    }
+
+    /// <summary>Automatic refresh state (not saved): drives the red «times run out soon» banner.</summary>
+    public bool Refreshing { get; set; }
+    public bool RefreshFailed { get; set; }
+    public string? RefreshError { get; set; }
+
+    /// <summary>True when an imported month has this day.</summary>
+    public bool Covers(DateTime? date = null)
+    {
+        var id = (date ?? DateTime.Now).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        return Months.Any(m => m.Days.Any(d => d.Id == id));
+    }
+
+    /// <summary>Red banner: no times for today, or they end within 3 days and can't be refreshed automatically.</summary>
+    public PrayerAlert? Alert(bool automatic, DateTime? nowOpt = null)
+    {
+        var now = nowOpt ?? DateTime.Now;
+        if (!Covers(now)) return PrayerAlert.Missing;
+        if (DaysCovered(now) <= 3 && (RefreshFailed || !automatic)) return PrayerAlert.EndingSoon;
         return null;
     }
 

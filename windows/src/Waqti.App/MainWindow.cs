@@ -92,6 +92,9 @@ public sealed class MainWindow : Window
         };
         Rebuild();
         if (!snapshot && !state.Settings.Onboarded) Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowPopup(new OnboardingView(), 620));
+        else if (!snapshot) CheckPrayersAtLaunch();
+        PrayerRefresh.Changed += UpdatePrayerBanner;
+        state.Prayers.Changed += UpdatePrayerBanner;
     }
 
     /// <summary>Builds the whole window again (after a language change, the direction flips too).</summary>
@@ -118,15 +121,43 @@ public sealed class MainWindow : Window
         Grid.SetColumn(side, 0);
         var sep = Ui.Separator(vertical: true);
         Grid.SetColumn(sep, 1);
-        Grid.SetColumn(_content, 2);
+        _prayerBanner = new ContentControl();
+        var detail = new DockPanel();
+        DockPanel.SetDock(_prayerBanner, Dock.Top);
+        detail.Children.Add(_prayerBanner);
+        detail.Children.Add(_content);
+        Grid.SetColumn(detail, 2);
         grid.Children.Add(side);
         grid.Children.Add(sep);
-        grid.Children.Add(_content);
+        grid.Children.Add(detail);
         if (_overlay.Parent is Panel old) old.Children.Remove(_overlay);
         Content = new Panel { Children = { grid, _overlay } };
         ComputeTotals();
         BuildSidebar();
         Select(_section, force: true);
+        UpdatePrayerBanner();
+    }
+
+    // MARK: Prayer times warning (the Mac's PrayerAlertBanner and PrayerMissingPopup)
+
+    private ContentControl? _prayerBanner;
+
+    public void OpenPrayerSetup() => ShowPopup(new PrayerSetupSheet(), 640);
+
+    private void UpdatePrayerBanner()
+    {
+        if (_prayerBanner != null) _prayerBanner.Content = PrayerBanners.Banner(OpenPrayerSetup);
+    }
+
+    /// <summary>At every launch while there are no times for today (after giving the launch refresh a moment).</summary>
+    public void CheckPrayersAtLaunch()
+    {
+        Avalonia.Threading.DispatcherTimer.RunOnce(async () =>
+        {
+            for (int i = 0; i < 20 && _s.Prayers.Refreshing; i++) await System.Threading.Tasks.Task.Delay(1000);
+            if (PrayerBanners.Current() == Waqti.Core.Prayer.PrayerAlert.Missing && !_overlay.IsVisible)
+                ShowPopup(PrayerBanners.MissingPopup(OpenPrayerSetup), 420);
+        }, TimeSpan.FromSeconds(3));
     }
 
     // MARK: Sidebar
@@ -276,6 +307,7 @@ public sealed class MainWindow : Window
         _screen?.OnPulse(_pulse);
         UpdateFooter();
         if (_pulse % 15 == 0) RefreshSidebar();
+        if (_pulse % 300 == 0) UpdatePrayerBanner();
     }
 
     // MARK: Popups
