@@ -106,12 +106,12 @@ public class YabiladiTests
     public YabiladiTests() => L.Load("ar");
 
     [Fact]
-    public void ParsesTheSavedNadorPage()
+    public void ParsesTheSavedRabatPage()
     {
-        var html = Fixture.Read("yabiladi-nador.html");
-        Assert.Equal("الناظور", YabiladiImport.CityName(html));
+        var html = Fixture.Read("yabiladi-city.html");
+        Assert.Equal("الرباط", YabiladiImport.CityName(html));
         var m = YabiladiImport.Parse(html, YabiladiImport.CityName(html)!, new DateTime(2026, 12, 12));
-        Assert.Equal("الناظور", m.City);
+        Assert.Equal("الرباط", m.City);
         Assert.Equal("Africa/Casablanca", m.TimeZoneId);
         Assert.Equal(21, m.Days.Count);
         var day = m.Days.Single(d => d.Id == "2026-12-12");
@@ -132,7 +132,7 @@ public class YabiladiTests
     [Fact]
     public void OnlyYabiladiPrayerLinksAreSupported()
     {
-        Assert.True(YabiladiImport.IsSupported("https://ar.yabiladi.com/prieres/details/91/nador.html"));
+        Assert.True(YabiladiImport.IsSupported("https://ar.yabiladi.com/prieres/details/91/rabat.html"));
         Assert.False(YabiladiImport.IsSupported("https://example.com/prieres/x"));
         Assert.False(YabiladiImport.IsSupported("not a link"));
     }

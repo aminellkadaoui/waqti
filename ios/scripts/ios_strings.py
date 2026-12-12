@@ -172,7 +172,7 @@ STRINGS = {
     "مكالمة مع العميل": {"en": "Client call", "fr": "Appel client", "es": "Llamada con el cliente"},
     "من %@ إلى %@": {"en": "%1$@ to %2$@", "fr": "De %1$@ à %2$@", "es": "De %1$@ a %2$@"},
     "منحتَ وقتي إذن إضافة الأحداث فقط، لذلك لا يرى أحداثك. اختر «الوصول الكامل» في الإعدادات › وقتي › التقاويم.": {"en": "You gave Waqti “Add Events Only” access, so it can’t see your events. Choose “Full Access” in Settings › Waqti › Calendars.", "fr": "Vous avez donné à Waqti l’accès « Ajout d’événements uniquement » : il ne voit pas vos événements. Choisissez « Accès complet » dans Réglages › Waqti › Calendriers.", "es": "Diste a Waqti acceso «Solo añadir eventos», así que no ve tus eventos. Elige «Acceso total» en Ajustes › Waqti › Calendarios."},
-    "مونتاج VSL «ثمين»": {"en": "“Thameen” VSL edit", "fr": "Montage du VSL « Thameen »", "es": "Edición del VSL «Thameen»"},
+    "مونتاج فيديو العميل": {"en": "Client video edit", "fr": "Montage de la vidéo client", "es": "Edición del vídeo del cliente"},
     "وقتها الآن": {"en": "Now", "fr": "Maintenant", "es": "Ahora"},
     "يبدأ": {"en": "Starts", "fr": "Début", "es": "Empieza"},
     "يتكرر": {"en": "Repeats", "fr": "Se répète", "es": "Se repite"},

@@ -11,6 +11,8 @@ APP="build/Waqti.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Waqt"
+# Release copies carry no build paths (they contain the folder of whoever built them): drop debug symbols/paths.
+strip -S -x "$APP/Contents/MacOS/Waqt" 2>/dev/null || true
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 # The version lives in ./VERSION only (the release tag must be v$VERSION; the in-app updater compares it).
 VERSION="$(tr -d '[:space:]' < VERSION)"

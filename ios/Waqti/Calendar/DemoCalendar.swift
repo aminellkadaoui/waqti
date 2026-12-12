@@ -27,7 +27,7 @@ enum DemoCalendar {
         }
         for day in -45...45 {
             let wd = cal.component(.weekday, from: cal.date(byAdding: .day, value: day, to: today)!)
-            if wd != 6 && wd != 7 { add(day, 10, 2.5, String(localized: "مونتاج VSL «ثمين»"), 0) }
+            if wd != 6 && wd != 7 { add(day, 10, 2.5, String(localized: "مونتاج فيديو العميل"), 0) }
             if day % 3 == 0 { add(day, 14.5, 0.75, String(localized: "مكالمة مع العميل"), 2, place: "Google Meet") }
             if day % 2 == 0 { add(day, 17.25, 1, String(localized: "رياضة"), 1, place: String(localized: "النادي")) }
             if day % 4 == 1 { add(day, 20.5, 1.5, String(localized: "مراجعة البكالوريا"), 3) }
