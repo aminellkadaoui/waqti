@@ -413,7 +413,8 @@ struct ActivityRowView: View {
 
     @ViewBuilder private var icon: some View {
         switch row.kind {
-        case .app: AppIcon(bundleID: row.bundleID ?? row.id)
+        case .app:
+            if row.bundleID == "waqt.manual" { AwayIcon(title: row.title) } else { AppIcon(bundleID: row.bundleID ?? row.id) }
         case .site: SiteIcon(domain: row.title)
         case .window: AppIcon(bundleID: row.bundleID ?? "", size: 13).opacity(0.75)
         case .small: EmptyView()

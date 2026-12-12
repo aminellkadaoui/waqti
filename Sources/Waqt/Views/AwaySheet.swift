@@ -24,7 +24,7 @@ struct AwaySheet: View {
                     Text("النشاط").gridColumnAlignment(.trailing)
                     VStack(alignment: .leading, spacing: 6) {
                         TextField("مثلًا: صلاة، اجتماع، استراحة", text: $title).textFieldStyle(.roundedBorder)
-                        HStack { ForEach(suggestions, id: \.self) { s in Button(s) { title = s }.controlSize(.small) } }
+                        HStack { ForEach(suggestions, id: \.self) { s in Button { title = s } label: { Label { Text(s) } icon: { AwayIcon(title: s, size: 14) } }.controlSize(.small) } }
                     }
                 }
                 GridRow {

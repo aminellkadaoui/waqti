@@ -231,14 +231,19 @@ extension TimelineBand {
     }
 
     static func kind(of e: ActivityEvent, distraction: Bool) -> Kind? {
-        if e.bundleID == "waqt.manual" {
-            let t = e.appName.lowercased()
+        if e.bundleID == "waqt.manual" { return awayKind(e.appName) }
+        return distraction ? .distraction : nil
+    }
+
+    /// What a hand-added away entry was, from its name (prayer, rest, food, other).
+    static func awayKind(_ name: String) -> Kind {
+        do {
+            let t = name.lowercased()
             if ["صلا", "وضوء", "pray", "salat", "rezar", "prière"].contains(where: t.contains) { return .prayer }
             if ["استراح", "راحة", "نوم", "قيلول", "rest", "break", "nap", "pause", "descanso"].contains(where: t.contains) { return .rest }
             if ["طعام", "أكل", "اكل", "غداء", "عشاء", "فطور", "food", "lunch", "dinner", "breakfast", "repas", "comida"].contains(where: t.contains) { return .food }
             return .otherAway
         }
-        return distraction ? .distraction : nil
     }
 
     static func kindColor(_ e: ActivityEvent, distraction: Bool) -> Color {
@@ -256,5 +261,26 @@ struct TimelineLegend: View {
             }
         }
         .font(.caption).foregroundStyle(.secondary)
+    }
+}
+
+/// Icon for time spent away from the computer: a minaret for prayer, a cup for rest, cutlery for food.
+struct AwayIcon: View {
+    let title: String
+    var size: CGFloat = 16
+    var body: some View {
+        let k = TimelineBand.awayKind(title)
+        Group {
+            if k == .prayer, let img = Notifier.Kind.adhan.image {
+                Image(nsImage: img).resizable()
+            } else {
+                RoundedRectangle(cornerRadius: size * 0.24).fill(k.color.opacity(0.22))
+                    .overlay(Image(systemName: Self.symbol(k)).font(.system(size: size * 0.6, weight: .semibold)).foregroundStyle(k.color))
+            }
+        }
+        .frame(width: size, height: size)
+    }
+    static func symbol(_ k: TimelineBand.Kind) -> String {
+        switch k { case .rest: "cup.and.saucer.fill"; case .food: "fork.knife"; case .prayer: "moon.stars.fill"; default: "figure.walk" }
     }
 }
