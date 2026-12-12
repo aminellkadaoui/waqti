@@ -12,6 +12,8 @@ cp "$BIN" "$APP/Contents/MacOS/Waqt"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp Resources/NotificationIcons/*.svg "$APP/Contents/Resources/"
+# Waqti's own notification sounds (synthesised by scripts/sounds/make-sounds.py).
+cp Resources/Sounds/*.wav "$APP/Contents/Resources/"
 # Thmanyah fonts for the Prayer screen reminder (registered at launch) and its verses/hadiths.
 cp Resources/Fonts/*.otf Resources/Reminders/reminders.json "$APP/Contents/Resources/"
 cp Resources/Brand/menubar.png Resources/Brand/menubar@2x.png "$APP/Contents/Resources/"

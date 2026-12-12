@@ -694,6 +694,12 @@
 "استمع" = "Escuchar";
 "أوقف الصوت" = "Detener sonido";
 "اختر ملف الأذان…" = "Elegir archivo de adhan…";
+"جرس ناعم" = "Campana suave";
+"تنبيه هادئ" = "Aviso tranquilo";
+"نغمة الأذان القصيرة" = "Tono corto de adhan";
+"macOS يمنع إشعارات وقتي" = "macOS bloquea las notificaciones de Waqti";
+"افتح إعدادات الإشعارات" = "Abrir los ajustes de notificaciones";
+"فعّل \"السماح بالإشعارات\" لـ Waqti واختر نمط \"تنبيهات\"" = "Activa «Permitir notificaciones» para Waqti y elige el estilo «Alertas»";
 "لم تختر ملفًا بعد" = "Aún sin archivo";
 "استعادة الافتراضي" = "Restaurar valores";
 "اختر ملف صوت الأذان (mp3 أو m4a أو wav)" = "Elige el archivo de audio del adhan (mp3, m4a o wav)";

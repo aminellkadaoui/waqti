@@ -7,6 +7,7 @@ enum Entry {
         let args = CommandLine.arguments
         if args.contains("--blocker-daemon") { BlockerDaemon.run(arguments: args) }
         if args.contains("--blocker-clean") { BlockerDaemon.clean() }
+        if args.contains("--test-notify") { NotifyTest.run() }
         WaqtApp.main()
     }
 }

@@ -11,8 +11,16 @@ enum SoundPrefs {
         var title: LocalizedStringKey {
             switch self { case .adhan: "عند الأذان"; case .prep: "قبل الأذان (الاستعداد)"; case .other: "باقي الإشعارات" }
         }
-        var defaultValue: String { switch self { case .adhan: "Glass"; case .prep: "Tink"; case .other: "Pop" } }
+        /// Waqti's own soft sounds (Resources/Sounds). Only the defaults changed: a value the user picked stays.
+        var defaultValue: String { switch self { case .adhan: "waqti-adhan-chime"; case .prep: "waqti-soft-bell"; case .other: "waqti-calm" } }
     }
+
+    /// Sounds made for Waqti (scripts/sounds/make-sounds.py, no third-party audio), shown first in the pickers.
+    static let bundledSounds: [(id: String, title: LocalizedStringKey)] = [
+        ("waqti-soft-bell", "جرس ناعم"),
+        ("waqti-calm", "تنبيه هادئ"),
+        ("waqti-adhan-chime", "نغمة الأذان القصيرة"),
+    ]
 
     static let systemSounds = ["Glass", "Hero", "Submarine", "Ping", "Purr", "Tink", "Pop", "Funk", "Blow", "Bottle", "Frog", "Morse", "Sosumi", "Basso"]
 
@@ -20,10 +28,10 @@ enum SoundPrefs {
         let id: String; let title: LocalizedStringKey; let values: [Slot: String]
     }
     static let presets: [Preset] = [
-        Preset(id: "default", title: "الافتراضي", values: [.adhan: "Glass", .prep: "Tink", .other: "Pop"]),
-        Preset(id: "adhan", title: "أذان كامل", values: [.adhan: "adhanFile", .prep: "Tink", .other: "Pop"]),
+        Preset(id: "default", title: "الافتراضي", values: [.adhan: Slot.adhan.defaultValue, .prep: Slot.prep.defaultValue, .other: Slot.other.defaultValue]),
+        Preset(id: "adhan", title: "أذان كامل", values: [.adhan: "adhanFile", .prep: Slot.prep.defaultValue, .other: Slot.other.defaultValue]),
         Preset(id: "strong", title: "تنبيه قوي", values: [.adhan: "Hero", .prep: "Submarine", .other: "Ping"]),
-        Preset(id: "calm", title: "هادئ", values: [.adhan: "Purr", .prep: "none", .other: "none"]),
+        Preset(id: "calm", title: "هادئ", values: [.adhan: "waqti-soft-bell", .prep: "waqti-calm", .other: "none"]),
         Preset(id: "silent", title: "بلا صوت", values: [.adhan: "none", .prep: "none", .other: "none"]),
     ]
 
@@ -46,11 +54,16 @@ enum SoundPrefs {
         case "none": return
         case "adhanFile":
             if let u = adhanFileURL, let snd = NSSound(contentsOf: u, byReference: true) { playing = snd; snd.play() }
-            else { NSSound(named: "Glass")?.play() }
+            else { play(value: Slot.adhan.defaultValue) }
+        case _ where v.hasPrefix("waqti-"):
+            if let u = bundledURL(v), let snd = NSSound(contentsOf: u, byReference: true) { playing = snd; snd.play() }
+            else { playing = NSSound(named: "Glass"); playing?.play() }   // `swift run` has no app bundle
         default:
             playing = NSSound(named: NSSound.Name(v)); playing?.play()
         }
     }
+
+    static func bundledURL(_ id: String) -> URL? { Bundle.main.url(forResource: id, withExtension: "wav") }
 
     static func stop() { playing?.stop(); playing = nil }
 
@@ -86,6 +99,8 @@ struct SoundSettings: View {
                     Picker("", selection: Binding(get: { SoundPrefs.value(slot) }, set: { SoundPrefs.set(slot, $0); tick += 1; SoundPrefs.play(value: $0) })) {
                         Text("بلا صوت").tag("none")
                         if slot == .adhan { Text("أذان كامل (ملفك)").tag("adhanFile") }
+                        Divider()
+                        ForEach(SoundPrefs.bundledSounds, id: \.id) { Text($0.title).tag($0.id) }
                         Divider()
                         ForEach(SoundPrefs.systemSounds, id: \.self) { Text($0).tag($0) }
                     }

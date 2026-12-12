@@ -1,7 +1,6 @@
 import AppKit
 import EventKit
 import SwiftUI
-import UserNotifications
 
 /// Every permission the app needs, each with why, its state, and one button. A green check when done.
 struct PermissionsView: View {
@@ -9,8 +8,7 @@ struct PermissionsView: View {
     @Environment(CalendarSync.self) private var calendar
     @Environment(BlockerService.self) private var service
     @State private var browser: BrowserPermission.State = .unknown
-    @State private var notifications = false
-    @State private var inAppNotifications = UserDefaults.standard.bool(forKey: "inAppNotifications")
+    @State private var notifications = Notifier.status
     private let tick = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -34,16 +32,21 @@ struct PermissionsView: View {
                 Button("سماح") { Task { await calendar.requestAccess() } }
             }
             Divider()
-            row("bell", "الإشعارات", "لتنبيهك عند حظر تطبيق وعند نهاية الجلسة. إن لم يسمح النظام، يعرض وقتي تنبيهاته بنفسه أعلى الشاشة.", notifications || inAppNotifications) {
-                HStack {
+            // ✓ only when macOS really allows Waqti's notifications (not for Waqti's own fallback banners).
+            row("bell", "الإشعارات", "لتنبيهك عند حظر تطبيق وعند نهاية الجلسة. إن لم يسمح النظام، يعرض وقتي تنبيهاته بنفسه أعلى الشاشة.", notifications == .authorized) {
+                if notifications == .denied {
+                    VStack(alignment: .trailing, spacing: 4) {
+                        Label("macOS يمنع إشعارات وقتي", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange).fontWeight(.semibold)
+                        Button("افتح إعدادات الإشعارات") { Notifier.openSystemSettings() }
+                        Text("فعّل \"السماح بالإشعارات\" لـ Waqti واختر نمط \"تنبيهات\"").font(.caption).foregroundStyle(.secondary)
+                    }
+                } else {
                     Button("سماح") {
-                        Notifier.requestSystem { ok in
-                            notifications = ok
+                        Notifier.requestSystem { _ in
+                            notifications = Notifier.status
                             Self.sample()
-                            if !ok { inAppNotifications = true; UserDefaults.standard.set(true, forKey: "inAppNotifications") }
                         }
                     }
-                    Button("إعدادات الإشعارات") { Notifier.openSystemSettings() }.buttonStyle(.link)
                 }
             }
             HStack {
@@ -60,6 +63,7 @@ struct PermissionsView: View {
         .background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
         .onAppear(perform: refresh)
         .onReceive(tick) { _ in refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: Notifier.statusChanged)) { _ in notifications = Notifier.status }
     }
 
     /// Shows what a Waqti notification looks like.
@@ -72,9 +76,8 @@ struct PermissionsView: View {
         calendar.refreshAuthorization()
         service.refresh()
         browser = BrowserPermission.state()
-        UNUserNotificationCenter.current().getNotificationSettings { s in
-            DispatchQueue.main.async { notifications = s.authorizationStatus == .authorized || s.authorizationStatus == .provisional }
-        }
+        notifications = Notifier.status
+        Notifier.checkStatus(ask: false)
     }
 
     private func row<A: View>(_ icon: String, _ title: LocalizedStringKey, _ why: LocalizedStringKey, _ done: Bool, @ViewBuilder action: () -> A) -> some View {

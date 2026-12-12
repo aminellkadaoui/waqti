@@ -17,6 +17,9 @@ final class PrayerNag {
     private var current: PrayerStore.Occurrence?
     private var nextShow = Date.distantFuture
     private var panel: NSPanel?
+    private var host: NSHostingView<AnyView>?
+    /// Where the card is on screen, so Waqti's banners stack below it.
+    var visibleFrame: NSRect? { panel.flatMap { $0.isVisible ? $0.frame : nil } }
     private var timer: Timer?
     private var collapsed = false
     /// «أنا ذاهب الآن»: when he said he is going, and whether the computer has really gone quiet since.
@@ -31,12 +34,13 @@ final class PrayerNag {
 
     func start(_ occ: PrayerStore.Occurrence) {
         // Wait until the prayer log is connected (right after launch), so an already-prayed prayer never shows.
-        guard let log, current?.id != occ.id, log.manual[occ.id] == nil else { return }
+        guard !AppDelegate.snapshotRun, let log, current?.id != occ.id, log.manual[occ.id] == nil else { return }
         if prayedAlready(occ) { log.set(occ, prayed: true); return }
         let grace = TimeInterval(log.graceMinutes * 60)
         guard Date() < occ.date.addingTimeInterval(grace) else { return }
         if let cur = current, cur.date > occ.date { return }   // a newer prayer is already being reminded
         current = occ
+        notifyLog.notice("nag start \(occ.id, privacy: .public)")
         show()
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in self?.tick() }
@@ -83,6 +87,8 @@ final class PrayerNag {
         nextShow = Date().addingTimeInterval(TimeInterval(Self.repeatMinutes * 60))
         SoundPrefs.play(.adhan)
         collapsed = false
+        // The card replaces the get-ready notice.
+        Notifier.dismiss(kind: .prayerPrep, reason: "adhan card")
         render()
     }
 
@@ -97,7 +103,10 @@ final class PrayerNag {
                            close: { [weak self] in self?.hide() },
                            going: { [weak self] in self?.going() }, caught: caught)
             .environment(\.layoutDirection, AppLanguage.direction)
-        let host = NSHostingView(rootView: view)
+        // Update the same view instead of creating a new one each tick (no flicker).
+        let host = self.host ?? NSHostingView(rootView: AnyView(view))
+        host.rootView = AnyView(view)
+        self.host = host
         let size = host.fittingSize
         let p = panel ?? {
             let p = NSPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
@@ -106,12 +115,16 @@ final class PrayerNag {
             p.becomesKeyOnlyIfNeeded = true; p.hidesOnDeactivate = false
             return p
         }()
-        p.contentView = host
+        if p.contentView !== host { p.contentView = host }
         if let s = NSScreen.main?.visibleFrame {
-            p.setFrame(NSRect(x: NSApp.userInterfaceLayoutDirection == .rightToLeft ? s.minX + 16 : s.maxX - size.width - 16, y: s.maxY - size.height - 12, width: size.width, height: size.height), display: true)
+            let f = NSRect(x: NSApp.userInterfaceLayoutDirection == .rightToLeft ? s.minX + 16 : s.maxX - size.width - 16, y: s.maxY - size.height - 12, width: size.width, height: size.height)
+            if p.frame != f { p.setFrame(f, display: true) }
         }
+        let wasVisible = p.isVisible
         p.orderFrontRegardless()
         panel = p
+        notifyLog.debug("nag render collapsed=\(self.collapsed, privacy: .public) wasVisible=\(wasVisible, privacy: .public) frame=\(NSStringFromRect(p.frame), privacy: .public)")
+        Notifier.relayout()
     }
 
     /// Already prayed without pressing «صلّيت»: a hand-added away entry for prayer/wudu after the adhan,
@@ -138,7 +151,12 @@ final class PrayerNag {
         stop()
     }
 
-    private func hide() { panel?.orderOut(nil) }
+    private func hide() {
+        guard panel?.isVisible == true else { return }
+        notifyLog.notice("nag hide")
+        panel?.orderOut(nil)
+        Notifier.relayout()
+    }
 
     private func stop() {
         timer?.invalidate(); timer = nil

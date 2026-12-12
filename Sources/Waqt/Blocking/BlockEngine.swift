@@ -187,15 +187,22 @@ final class BlockEngine {
     }
     private var alerted = Set<String>()
     private func prayerAlerts(_ now: Date) {
+        // A snapshot run is a hidden second copy of the app: it must not remind (its banner and sound
+        // showed for ~1 s each time it started, then vanished when it quit).
+        guard !AppDelegate.snapshotRun else { return }
         guard let occs = prayers?.occurrences().filter({ $0.date.timeIntervalSince(now) > -3 * 3600 && $0.date.timeIntervalSince(now) < 3600 }) else { return }
         for o in occs {
             let prep = o.date.addingTimeInterval(TimeInterval(-Self.prepMinutes * 60))
             if Self.prepMinutes > 0, now >= prep, now < o.date, alerted.insert("prep-" + o.id).inserted {
+                notifyLog.notice("tick prep \(o.id, privacy: .public) adhan in \(Int(o.date.timeIntervalSince(now)), privacy: .public)s")
                 Notifier.show(String(localized: "استعد لصلاة \(o.prayer.localizedName)"),
                               String(localized: "الأذان بعد \(Self.prepMinutes) دقائق: وقت الوضوء والاستعداد."), kind: .prayerPrep)
             }
             if now >= o.date, now < o.date.addingTimeInterval(120), alerted.insert("adhan-" + o.id).inserted {
-                Notifier.show(String(localized: "حان وقت صلاة \(o.prayer.localizedName)"), clockFormatter.string(from: o.date), kind: .adhan)
+                notifyLog.notice("tick adhan \(o.id, privacy: .public) card=\(o.prayer.isPrayer, privacy: .public)")
+                // For the five prayers the adhan card (PrayerNag) is the on-screen notice: no second banner.
+                Notifier.show(String(localized: "حان وقت صلاة \(o.prayer.localizedName)"), clockFormatter.string(from: o.date), kind: .adhan,
+                              inAppBanner: !o.prayer.isPrayer)
             }
             // Keep reminding during the prayer's window, also after the app was restarted.
             if o.prayer.isPrayer, now >= o.date { PrayerNag.shared.start(o) }
@@ -206,7 +213,7 @@ final class BlockEngine {
 
     private var frozenPrayer: Date?
     private func prayerFreeze(_ now: Date) {
-        guard prayerFreezeMinutes > 0, let p = prayers?.occurrences().last(where: { $0.date <= now }) else { return }
+        guard !AppDelegate.snapshotRun, prayerFreezeMinutes > 0, let p = prayers?.occurrences().last(where: { $0.date <= now }) else { return }
         let end = p.date.addingTimeInterval(TimeInterval(prayerFreezeMinutes * 60))
         if now < end, frozenPrayer != p.date, freezeUntil == nil {
             frozenPrayer = p.date
