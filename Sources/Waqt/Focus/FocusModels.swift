@@ -52,7 +52,9 @@ struct SessionReport {
 
 enum FocusRules {
     /// Is this piece of activity the work of the session?
-    static func isOnTask(_ e: ActivityEvent, _ s: FocusSession) -> Bool {
+    /// A label set by hand for that time (ActivityLabels) comes first; then the session's own rules.
+    static func isOnTask(_ e: ActivityEvent, _ s: FocusSession, labels: ActivityLabels = .shared) -> Bool {
+        if let l = labels.label(for: e) { return l == .work }
         let appOK = s.workApps.contains { $0.bundleID == e.bundleID }
         let siteOK = e.domain.map { d in s.workSites.contains { siteMatches($0, domain: d, url: e.url) } } ?? false
         guard appOK || siteOK else { return false }

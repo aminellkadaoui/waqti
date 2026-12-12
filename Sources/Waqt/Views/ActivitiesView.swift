@@ -27,6 +27,9 @@ struct ActivitiesView: View {
     @State private var mode: Mode = .unified
     @State private var events: [ActivityEvent] = []
     @State private var selection: ClosedRange<Date>?
+    /// Blocks picked on the timeline (rubber band / ⌘-click), keys from `TimelineBand.pickKey`.
+    @State private var picks: Set<String> = []
+    private var labels = ActivityLabels.shared
     @State private var picked: TimelineBand.Picked?
     @State private var editingEvent: EventDraft?
     @State private var summary = DaySummary()
@@ -35,6 +38,7 @@ struct ActivitiesView: View {
     private var isToday: Bool { Calendar.current.isDateInToday(day) }
 
     private var visible: [ActivityEvent] {
+        if !picks.isEmpty { return events.filter { picks.contains(TimelineBand.pickKey($0)) } }
         guard let sel = selection else { return events }
         return events.compactMap { e in
             let s = max(e.start, sel.lowerBound), t = min(e.end, sel.upperBound)
@@ -47,7 +51,7 @@ struct ActivitiesView: View {
         VStack(spacing: 0) {
             if !tracker.hasAccessibility { accessibilityBanner }
             summaryTiles
-            TimelineBand(day: day, events: events, calendarEvents: calendarEvents(), prayers: prayerMarks(), selection: $selection, picked: $picked, onEditEvent: openEvent, isDistraction: distractionCheck())
+            TimelineBand(day: day, events: events, calendarEvents: calendarEvents(), prayers: prayerMarks(), selection: $selection, picked: $picked, onEditEvent: openEvent, isDistraction: distractionCheck(), picks: $picks)
                 .frame(height: TimelineBand.height(rows: calendarRowsCount))
                 .padding(.horizontal, 12)
                 .padding(.top, 8)
@@ -55,15 +59,24 @@ struct ActivitiesView: View {
             if let picked { pickedCard(picked) }
             Divider()
             header
+            ManualLabelsList(from: day, to: dayEnd)
             Divider()
             content
         }
+        .background {
+            // Esc clears the selection on the timeline.
+            if !picks.isEmpty || selection != nil {
+                Button("") { picks = []; selection = nil; picked = nil }.keyboardShortcut(.cancelAction).opacity(0)
+            }
+        }
         .toolbar { toolbar }
         .popup(item: $editingEvent) { d in EventEditor(draft: d) { reload() } }
-        .onAppear(perform: reload)
-        .onChange(of: day) { selection = nil; picked = nil; reload() }
-        .onChange(of: projects.filter) { selection = nil; reload() }
+        .onAppear { reload(); preselectIfAsked() }
+        .onChange(of: day) { selection = nil; picked = nil; picks = []; reload() }
+        .onChange(of: projects.filter) { selection = nil; picks = []; reload() }
         .onChange(of: selection) { computeSummary() }
+        .onChange(of: picks) { computeSummary() }
+        .onChange(of: labels.revision) { computeSummary() }
         .onChange(of: picked) {
             if case .event = picked, projects.filter != nil { projects.filter = nil }
         }
@@ -118,7 +131,7 @@ struct ActivitiesView: View {
                     }
                 }
             }
-            Button { picked = nil; selection = nil } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.borderless).foregroundStyle(.secondary)
+            Button { picked = nil; selection = nil; picks = [] } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.borderless).foregroundStyle(.secondary)
         }
         .padding(10)
         .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10))
@@ -155,6 +168,8 @@ struct ActivitiesView: View {
         var prayer: TimeInterval = 0
         /// Apps whose time today was mostly off-task.
         var distractingApps: Set<String> = []
+        /// Sites whose time was mostly off-task.
+        var distractingSites: Set<String> = []
     }
 
     private var summaryTiles: some View {
@@ -185,21 +200,25 @@ struct ActivitiesView: View {
         let isBad = distractionCheck(plans)
         var s = DaySummary()
         var badByApp: [String: TimeInterval] = [:], allByApp: [String: TimeInterval] = [:]
+        var badBySite: [String: TimeInterval] = [:], allBySite: [String: TimeInterval] = [:]
         for e in evs {
             if let k = TimelineBand.kind(of: e, distraction: false) {
                 if k == .prayer { s.prayer += e.duration }
                 continue
             }
             allByApp[e.bundleID, default: 0] += e.duration
+            if let d = e.domain { allBySite[d, default: 0] += e.duration }
             if isBad(e) {
                 s.distraction += e.duration
                 badByApp[e.bundleID, default: 0] += e.duration
+                if let d = e.domain { badBySite[d, default: 0] += e.duration }
             } else {
                 // Any computer time that isn't a distraction counts as productive.
                 s.productive += e.duration
             }
         }
         s.distractingApps = Set(badByApp.filter { $0.value * 2 >= (allByApp[$0.key] ?? 0) }.keys)
+        s.distractingSites = Set(badBySite.filter { $0.value * 2 >= (allBySite[$0.key] ?? 0) }.keys)
         // Prayer breaks detected from leaving the computer after the adhan.
         let range = selection ?? (day...min(dayEnd, .now))
         let dayEvents = projects.filter == nil ? events : ((try? tracker.db?.events(from: day, to: min(dayEnd, isToday ? .now : dayEnd))) ?? [])
@@ -258,10 +277,18 @@ struct ActivitiesView: View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(projectTitle): \(durationText(ActivitySummary.total(events)))").font(Typo.heading(22))
-                if let sel = selection {
+                if !picks.isEmpty {
+                    HStack(spacing: 6) {
+                        Text("المحدد: \(picks.count) جزء · \(durationText(ActivitySummary.total(visible)))")
+                        selectionLabelControls
+                        Button("إلغاء التحديد") { picks = []; picked = nil }.buttonStyle(.link)
+                    }
+                    .font(.callout).foregroundStyle(.secondary)
+                } else if let sel = selection {
                     HStack(spacing: 6) {
                         Text("المحدد \(clockFormatter.string(from: sel.lowerBound))–\(clockFormatter.string(from: sel.upperBound)): \(durationText(ActivitySummary.total(visible)))")
-                        Button("إلغاء التحديد") { selection = nil }.buttonStyle(.link)
+                        selectionLabelControls
+                        Button("إلغاء التحديد") { selection = nil; picked = nil }.buttonStyle(.link)
                     }
                     .font(.callout).foregroundStyle(.secondary)
                 }
@@ -277,6 +304,56 @@ struct ActivitiesView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+    }
+
+    // MARK: Labels set by hand
+
+    /// The whole selection: the picked blocks, or every app and site in the selected time range.
+    private var selectionSpans: [LabelSpan] {
+        if !picks.isEmpty { return LabelSpan.from(visible) }
+        guard let sel = selection else { return [] }
+        return [LabelSpan(target: nil, start: sel.lowerBound, end: sel.upperBound, exact: true)]
+    }
+
+    @ViewBuilder private var selectionLabelControls: some View {
+        let spans = selectionSpans
+        if !spans.isEmpty {
+            if let k = labels.current(spans) { LabelTag(kind: k) }
+            Button("كل هذه الفترة تشتت") { labels.set(.distraction, spans: spans) }
+                .controlSize(.small)
+            LabelMenuButton(spans: spans)
+        }
+    }
+
+    /// One app or site of the list, over what is selected (picked blocks, a time range, or the whole day).
+    private func rowSpans(_ r: ActivityRow) -> [LabelSpan] {
+        let target: String?
+        switch r.kind {
+        case .app: target = r.bundleID ?? r.id
+        case .site: target = r.title
+        default: return []
+        }
+        guard let t = target, t != ActivityLabels.manualBundle else { return [] }
+        if !picks.isEmpty {
+            return LabelSpan.from(visible.filter { r.kind == .site ? $0.domain == t : $0.bundleID == t })
+        }
+        let range = selection ?? (day...min(dayEnd, isToday ? .now : dayEnd))
+        return [LabelSpan(target: t, start: range.lowerBound, end: range.upperBound)]
+    }
+
+    /// Hidden launch argument for screenshots: `--select 11:00-12:00` picks the blocks in that time
+    /// (add `--select-target instagram.com` to pick only one app or site).
+    private func preselectIfAsked() {
+        let a = CommandLine.arguments
+        guard let i = a.firstIndex(of: "--select"), i + 1 < a.count else { return }
+        let parts = a[i + 1].split(separator: "-").map { $0.split(separator: ":").compactMap { Int($0) } }
+        guard parts.count == 2, parts.allSatisfy({ $0.count == 2 }) else { return }
+        let cal = Calendar.current
+        guard let s = cal.date(bySettingHour: parts[0][0], minute: parts[0][1], second: 0, of: day),
+              let e = cal.date(bySettingHour: parts[1][0], minute: parts[1][1], second: 0, of: day) else { return }
+        let target = a.firstIndex(of: "--select-target").flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil }
+        picks = Set(events.filter { $0.end > s && $0.start < e && $0.bundleID != ActivityLabels.manualBundle
+            && (target == nil || $0.bundleID == target || $0.domain == target) }.map(TimelineBand.pickKey))
     }
 
     // MARK: Content
@@ -295,7 +372,11 @@ struct ActivitiesView: View {
                 let rows = ActivitySummary.unified(visible)
                 let longest = rows.map(\.duration).max() ?? 1
                 List(rows, children: \.children) { r in
-                    ActivityRowView(row: r, longest: longest, distracting: r.kind == .app && summary.distractingApps.contains(r.bundleID ?? r.id))
+                    let spans = rowSpans(r)
+                    let distracting = (r.kind == .app && summary.distractingApps.contains(r.bundleID ?? r.id))
+                        || (r.kind == .site && summary.distractingSites.contains(r.title))
+                    ActivityRowView(row: r, longest: longest, distracting: distracting, spans: spans, label: spans.isEmpty ? nil : labels.current(spans))
+                        .contextMenu { if !spans.isEmpty { LabelMenuItems(spans: spans) } }
                 }
                     .listStyle(.inset)
             case .category:
@@ -365,8 +446,11 @@ struct ActivitiesView: View {
     }
 
     private func distractionCheck(_ plans: [FocusSession]) -> (ActivityEvent) -> Bool {
-        guard !plans.isEmpty else { return { _ in false } }
+        // A label set by hand for that time comes first (read here so the timeline redraws when it changes).
+        let entries = labels.entries
         return { ev in
+            if let l = ActivityLabels.lookup(ev, in: entries) { return l.label == .distraction }
+            guard !plans.isEmpty else { return false }
             let mid = ev.start.addingTimeInterval(ev.end.timeIntervalSince(ev.start) / 2)
             let inside = plans.filter { mid >= $0.start && mid < ($0.endedAt ?? $0.plannedEnd) }
             return !inside.isEmpty && !inside.contains { FocusRules.isOnTask(ev, $0) }
@@ -383,12 +467,18 @@ struct ActivityRowView: View {
     let row: ActivityRow
     var longest: TimeInterval = 0
     var distracting = false
+    /// Time this row covers, for labelling it by hand (empty: no label button).
+    var spans: [LabelSpan] = []
+    /// Label set by hand on all of this row's time.
+    var label: ActivityLabel.Kind? = nil
     var body: some View {
         HStack(spacing: 8) {
             icon
             Text(row.title).lineLimit(1).foregroundStyle(row.kind == .small ? .secondary : .primary)
                 .frame(minWidth: 80, maxWidth: 220, alignment: .leading)
-            if distracting {
+            if let label {
+                LabelTag(kind: label).help("صنّفته بنفسك لهذه الفترة")
+            } else if distracting {
                 Text("مشتت").font(.caption2.weight(.semibold)).foregroundStyle(.red)
                     .padding(.horizontal, 5).padding(.vertical, 1)
                     .background(.red.opacity(0.15), in: Capsule())
@@ -397,7 +487,7 @@ struct ActivityRowView: View {
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
                         Capsule().fill(.quaternary.opacity(0.6))
-                        Capsule().fill(distracting ? Color.red : Color.accentColor)
+                        Capsule().fill((label.map { $0 == .distraction } ?? distracting) ? Color.red : Color.accentColor)
                             .frame(width: max(3, g.size.width * min(1, row.duration / longest)))
                     }
                 }
@@ -408,6 +498,7 @@ struct ActivityRowView: View {
             Text(durationText(row.duration))
                 .monospacedDigit().foregroundStyle(.secondary)
                 .frame(width: 64, alignment: .trailing)
+            if !spans.isEmpty { LabelMenuButton(spans: spans) }
         }
     }
 

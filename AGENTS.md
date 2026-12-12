@@ -67,7 +67,7 @@ Windows and iPhone: follow `windows/README.md` and `ios/README.md`.
 ## Data (macOS)
 
 Everything is in `~/Library/Application Support/Waqt/` (see `docs/ARCHITECTURE.md` for details):
-`tasks.json`, `blocks.json`, `blocker-state.json`, `sessions.json`, `event-work.json`, `work-presets.json`, `prayer-months.json`, `prayer-settings.json`, `prayer-log.json`, `activity.sqlite`, `favicons/`. Small settings are in `UserDefaults`. The root blocker keeps `sticky.json` in `/Library/Application Support/Waqt/`.
+`tasks.json`, `blocks.json`, `blocker-state.json`, `sessions.json`, `event-work.json`, `activity-labels.json`, `work-presets.json`, `prayer-months.json`, `prayer-settings.json`, `prayer-log.json`, `activity.sqlite`, `favicons/`. Small settings are in `UserDefaults`. The root blocker keeps `sticky.json` in `/Library/Application Support/Waqt/`.
 
 JSON files are written with `JSONEncoder` from `Codable` structs. When adding a field, make it optional or give it a default so older files still decode.
 

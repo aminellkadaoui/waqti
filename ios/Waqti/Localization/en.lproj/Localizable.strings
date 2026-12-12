@@ -830,6 +830,27 @@
 "صلوات في وقتها (عدد)" = "Prayers on time (count)";
 "طول العمود = كل الوقت على الجهاز" = "Bar height = all time on Mac";
 "مجموع الوقت لكل تطبيق في الفترة" = "Total time per app in this period";
+"إزالة التصنيف" = "Remove label";
+"إضافة ملاحظة…" = "Add a note…";
+"اسحب لتحديد أجزاء من الشريط ثم صنّفها" = "Drag to select parts of the timeline, then label them";
+"اضغط على أي جزء لترى تفاصيله. اسحب لتحديد أجزاء ثم انقر بالزر الأيمن لتصنيفها. ⌥ مع السحب يحدد فترة زمنية." = "Click any part to see its details. Drag to select parts, then right-click to label them. ⌥-drag selects a time range.";
+"التصنيف" = "Label";
+"المحدد: %lld جزء · %@" = "Selected: %lld parts · %@";
+"الملاحظة" = "Note";
+"تشتت في هذه الفترة" = "Distraction in this period";
+"عمل في هذه الفترة" = "Work in this period";
+"تصنيفات يدوية (%lld)" = "Manual labels (%lld)";
+"حذف هذا التصنيف" = "Delete this label";
+"صنّف ما استُخدم في هذه الجلسة: تشتت أو عمل" = "Label what was used in this session: distraction or work";
+"صنّف هذا الوقت: تشتت أو عمل، في هذه الفترة فقط" = "Label this time as distraction or work, for this period only";
+"صنّفته بنفسك لهذه الفترة" = "You labelled this for this period";
+"كل الجلسة" = "Whole session";
+"كل ما استُخدم" = "Everything used";
+"كل ما استُخدم في هذا الوقت تشتت" = "Everything used in this time is distraction";
+"كل ما استُخدم في هذا الوقت عمل" = "Everything used in this time is work";
+"كل هذه الفترة تشتت" = "All of this period is distraction";
+"مثلًا: بحث للسكربت، أو تصفّح بلا هدف" = "e.g. research for the script, or aimless scrolling";
+"ملاحظة على هذا الوقت" = "Note on this time";
 
 /* iPhone app (ios/scripts/ios_strings.py) */
 "%@ · %@" = "%1$@ · %2$@";

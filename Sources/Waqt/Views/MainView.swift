@@ -65,12 +65,14 @@ struct MainView: View {
     var body: some View {
         @Bindable var tracker = tracker
         @Bindable var focusBinding = focus
+        @Bindable var labels = ActivityLabels.shared
         split.popup(item: $tracker.pendingAway) { AwaySheet(period: $0) }
             .popup(isPresented: $focusBinding.showStart) { StartSessionSheet() }
             .popup(item: $focusBinding.reviewing) { SessionReviewSheet(session: $0) }
             .popup(isPresented: $showOnboarding) { OnboardingView() }
             .popup(isPresented: $showPrayerMissing) { PrayerMissingPopup(onAdd: openPrayerSetup) }
             .popup(isPresented: $showPrayerSetup) { PrayerSetupSheet() }
+            .popup(item: $labels.noteRequest) { LabelNoteEditor(request: $0) }
             .onAppear { if !UserDefaults.standard.bool(forKey: "onboarded") { showOnboarding = true } }
             .task {
                 // Give the launch refresh a moment before saying the times are missing.

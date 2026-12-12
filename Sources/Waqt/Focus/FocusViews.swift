@@ -154,12 +154,15 @@ struct SessionReviewSheet: View {
                                 Text(it.onTask ? "عمل" : "تشتت").font(.caption.weight(.semibold))
                                     .padding(.horizontal, 7).padding(.vertical, 1)
                                     .background((it.onTask ? Color.green : Color.red).opacity(0.2), in: Capsule())
+                                if let k = ActivityLabels.shared.current(spans(it)) { LabelTag(kind: k).help("صنّفته بنفسك لهذه الفترة") }
                                 Spacer()
                                 if !it.onTask {
                                     Button("كان عملًا") { focus.markAsWork(session.id, item: it); refresh() }.controlSize(.small)
                                         .help("أضفه إلى ما يُعدّ عملًا في هذه الجلسة وأعد الحساب")
                                 }
+                                LabelMenuButton(spans: spans(it))
                             }
+                            .contextMenu { LabelMenuItems(spans: spans(it)) }
                         }
                     }
                 }
@@ -185,6 +188,12 @@ struct SessionReviewSheet: View {
         .padding(20)
         .frame(width: 620)
         .onAppear(perform: refresh)
+        .onChange(of: ActivityLabels.shared.revision) { refresh() }
+    }
+
+    /// This app or site during the session, for a label set by hand.
+    private func spans(_ it: SessionReport.Item) -> [LabelSpan] {
+        [LabelSpan(target: it.domain ?? it.bundleID, start: session.start, end: session.end)]
     }
 
     private func refresh() {
@@ -277,8 +286,11 @@ struct SessionsView: View {
                     }.width(70)
                     TableColumn("تقييمك") { s in Text(s.rating.map { String(repeating: "★", count: $0) } ?? "—") }.width(80)
                     TableColumn("") { s in
-                        Button("مراجعة") { focus.reviewing = s }.controlSize(.small)
-                    }.width(80)
+                        HStack(spacing: 6) {
+                            Button("مراجعة") { focus.reviewing = s }.controlSize(.small)
+                            SessionLabelMenu(session: s)
+                        }
+                    }.width(110)
                 }
             }
         }
@@ -409,5 +421,25 @@ struct FlowLayout: Layout {
             s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(sz))
             x += sz.width + spacing; rowH = max(rowH, sz.height)
         }
+    }
+}
+
+/// History row: the apps and sites used during a session, each one can be labelled for that session's time.
+struct SessionLabelMenu: View {
+    @Environment(ActivityTracker.self) private var tracker
+    let session: FocusSession
+    var body: some View {
+        Menu {
+            let whole = [LabelSpan(target: nil, start: session.start, end: session.end, exact: true)]
+            Menu("كل الجلسة") { LabelMenuItems(spans: whole, wholeTime: true) }
+            let items = FocusRules.report(session, events: (try? tracker.db?.events(from: session.start, to: session.end)) ?? []).items
+            let targets = Dictionary(items.map { ($0.domain ?? $0.bundleID ?? $0.id, $0.title) }, uniquingKeysWith: { a, _ in a })
+            if !targets.isEmpty { Divider() }
+            ForEach(targets.sorted { $0.value < $1.value }.prefix(15), id: \.key) { t, title in
+                Menu(title) { LabelMenuItems(spans: [LabelSpan(target: t, start: session.start, end: session.end)]) }
+            }
+        } label: { Image(systemName: "tag") }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .help("صنّف ما استُخدم في هذه الجلسة: تشتت أو عمل")
     }
 }

@@ -60,7 +60,9 @@ struct CalendarView: View {
                              dayTitles: dayTitles, todayColumn: todayColumn,
                              dayPrayers: [],
                              onBoxTap: { b in if let id = b.ref, !id.hasPrefix("prayer:") { open(id) } },
-                             onEmptyTap: { c in newEvent(at: date(for: c)) })
+                             onEmptyTap: { c in newEvent(at: date(for: c)) },
+                             selectionMenu: { boxes in AnyView(LabelMenuItems(spans: boxes.map(span), wholeTime: true)) },
+                             isSelectable: { $0.ref.map { !$0.hasPrefix("prayer:") } ?? false })
                     .padding(12)
                     .id(revision)
             }
@@ -244,6 +246,13 @@ struct CalendarView: View {
         let f = DateFormatter(); f.locale = AppLanguage.locale; f.dateFormat = "d MMMM"
         let end = Calendar.current.date(byAdding: .day, value: 6, to: weekStart)!
         return "\(f.string(from: weekStart)) – \(f.string(from: end))"
+    }
+
+    /// A calendar box as a time span: everything used in that time.
+    private func span(_ b: WeekGridView.Box) -> LabelSpan {
+        let dayStart = Calendar.current.date(byAdding: .day, value: b.weekday - 1, to: weekStart)!
+        return LabelSpan(target: nil, start: dayStart.addingTimeInterval(TimeInterval(b.start * 60)),
+                         end: dayStart.addingTimeInterval(TimeInterval(b.end * 60)), exact: true)
     }
 
     private func shift(_ days: Int) { weekStart = Calendar.current.date(byAdding: .day, value: days, to: weekStart)! }

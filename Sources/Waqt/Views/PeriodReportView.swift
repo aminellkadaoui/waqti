@@ -106,6 +106,7 @@ struct PeriodReportView: View {
         .onAppear(perform: reload)
         .onChange(of: period) { reload() }
         .onChange(of: anchor) { reload() }
+        .onChange(of: ActivityLabels.shared.revision) { reload() }
     }
 
     // MARK: Header
@@ -479,7 +480,12 @@ struct PeriodReportView: View {
             let label = period == .week ? shortWeekday(cal.component(.weekday, from: t)) : f.string(from: t)
             var b = Bucket(start: t, label: label, device: ActivitySummary.total(part), focus: on,
                            focusPct: on + off > 0 ? on / (on + off) * 100 : nil)
-            b.distraction = off; b.away = away; b.prayersOnTime = onTime; b.prayersTotal = checks.filter { $0.prayed != nil }.count
+            // Time labelled as distraction by hand outside any session counts too (inside sessions FocusRules already did).
+            let labelledOutside = part.filter { e in
+                let mid = e.start.addingTimeInterval(e.duration / 2)
+                return !perSession.contains { mid >= $0.0.start && mid < $0.0.end } && ActivityLabels.shared.label(for: e) == .distraction
+            }
+            b.distraction = off + ActivitySummary.total(labelledOutside); b.away = away; b.prayersOnTime = onTime; b.prayersTotal = checks.filter { $0.prayed != nil }.count
             s.buckets.append(b)
             t = next
         }

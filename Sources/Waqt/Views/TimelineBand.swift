@@ -1,8 +1,11 @@
+import AppKit
 import SwiftUI
 
 /// Horizontal day timeline (Timing's top band): an hour ruler, a lane of app usage coloured
 /// per app, a lane of calendar events, and prayer lines across all lanes.
-/// Drag to select a range (the list below filters to it); hover shows what was open.
+/// Drag to draw a selection rectangle like Finder: the blocks it touches get selected (⌘-click adds or removes one,
+/// Shift-drag adds more, Esc or a click on empty space clears). Right-click the selection to label it (distraction, work, note).
+/// Option-drag selects a time range instead (the list below filters to it). Hover shows what was open.
 /// Time runs left → right like a clock ruler, also in the Arabic interface.
 struct TimelineBand: View {
     struct Block: Identifiable {
@@ -26,6 +29,10 @@ struct TimelineBand: View {
     var onEditEvent: ((String) -> Void)? = nil
     /// Activity that was off-task during a focus session or a planned event: drawn red.
     var isDistraction: (ActivityEvent) -> Bool = { _ in false }
+    /// Blocks selected with the rectangle or ⌘-click (keys from `pickKey`).
+    @Binding var picks: Set<String>
+
+    static func pickKey(_ e: ActivityEvent) -> String { "\(e.id)@\(e.start.timeIntervalSince1970)" }
 
     enum Picked: Equatable {
         case activity(ActivityEvent)
@@ -33,6 +40,10 @@ struct TimelineBand: View {
     }
 
     @State private var dragStart: Date?
+    /// Rubber band being drawn: start and current point; the picks it started from (Shift-drag keeps them).
+    @State private var band: (from: CGPoint, to: CGPoint)?
+    @State private var bandBase: Set<String> = []
+    @State private var rangeDrag = false
     @State private var hover: (x: CGFloat, date: Date)?
 
     private let labelWidth: CGFloat = 64
@@ -92,6 +103,23 @@ struct TimelineBand: View {
                         .frame(width: w, height: laneH)
                         .offset(x: x(e.start), y: top)
                 }
+                // Selected blocks: a bar above and below each one, so its own colour (red when labelled) stays visible.
+                ForEach(events.filter { picks.contains(Self.pickKey($0)) }) { e in
+                    let w = max(2, x(e.end) - x(e.start))
+                    VStack(spacing: laneH + 2) {
+                        Rectangle().fill(Color.primary).frame(height: 3)
+                        Rectangle().fill(Color.primary).frame(height: 3)
+                    }
+                    .frame(width: w)
+                    .offset(x: x(e.start), y: top - 4)
+                    .allowsHitTesting(false)
+                }
+                // Right-click on the device lane: label the selected blocks (or the block under the pointer).
+                Color.clear
+                    .frame(width: width, height: laneH)
+                    .contentShape(Rectangle())
+                    .offset(x: labelWidth, y: top)
+                    .contextMenu { laneMenu }
                 // Calendar lane
                 ForEach(calendarEvents) { b in
                     let w = max(2, x(b.end) - x(b.start))
@@ -137,6 +165,15 @@ struct TimelineBand: View {
                         .frame(width: max(2, x(sel.upperBound) - x(sel.lowerBound)), height: geo.size.height - 16)
                         .offset(x: x(sel.lowerBound), y: 16)
                 }
+                // Rubber band
+                if let b = band {
+                    let rect = CGRect(x: min(b.from.x, b.to.x), y: min(b.from.y, b.to.y), width: abs(b.to.x - b.from.x), height: abs(b.to.y - b.from.y))
+                    Rectangle().fill(Color.accentColor.opacity(0.12))
+                        .overlay(Rectangle().stroke(Color.accentColor, lineWidth: 1))
+                        .frame(width: max(1, rect.width), height: max(1, rect.height))
+                        .offset(x: rect.minX, y: rect.minY)
+                        .allowsHitTesting(false)
+                }
                 // Hover
                 if let h = hover {
                     Path { p in p.move(to: CGPoint(x: h.x, y: 16)); p.addLine(to: CGPoint(x: h.x, y: geo.size.height)) }
@@ -150,30 +187,57 @@ struct TimelineBand: View {
             .gesture(
                 DragGesture(minimumDistance: 3)
                     .onChanged { g in
-                        let a = dragStart ?? date(g.startLocation.x)
-                        dragStart = a
-                        let b = date(g.location.x)
-                        selection = min(a, b)...max(a, b)
+                        if dragStart == nil && band == nil {
+                            let mods = NSEvent.modifierFlags
+                            rangeDrag = mods.contains(.option)
+                            bandBase = mods.contains(.shift) || mods.contains(.command) ? picks : []
+                        }
+                        if rangeDrag {
+                            // Option-drag: a time range that filters the list.
+                            let a = dragStart ?? date(g.startLocation.x)
+                            dragStart = a
+                            let b = date(g.location.x)
+                            selection = min(a, b)...max(a, b)
+                            return
+                        }
+                        band = (g.startLocation, g.location)
+                        let minY = min(g.startLocation.y, g.location.y), maxY = max(g.startLocation.y, g.location.y)
+                        var touched = bandBase
+                        if maxY >= top && minY <= top + laneH {
+                            let x0 = min(g.startLocation.x, g.location.x), x1 = max(g.startLocation.x, g.location.x)
+                            for e in events where e.bundleID != ActivityLabels.manualBundle && x(e.end) >= x0 && x(e.start) <= x1 {
+                                touched.insert(Self.pickKey(e))
+                            }
+                        }
+                        if touched != picks { picks = touched }
+                        if picked != nil { picked = nil }
+                        if selection != nil { selection = nil }
                     }
-                    .onEnded { _ in dragStart = nil }
+                    .onEnded { _ in dragStart = nil; band = nil; rangeDrag = false }
             )
             .onTapGesture(coordinateSpace: .local) { p in
                 let d = date(p.x)
                 let laneTop = top, calTop = top + laneH + 8
+                let cmd = NSEvent.modifierFlags.contains(.command)
                 if p.y >= laneTop, p.y < laneTop + laneH, let e = events.first(where: { $0.start <= d && $0.end >= d }) {
                     // Merge the neighbouring pieces of the same app+page into one block.
-                    let same = events.filter { $0.bundleID == e.bundleID && ($0.domain ?? $0.title) == (e.domain ?? e.title) }
-                    var s = e.start, en = e.end
-                    for x in same.sorted(by: { $0.start < $1.start }) {
-                        if x.end >= s.addingTimeInterval(-30) && x.start <= en.addingTimeInterval(30) { s = min(s, x.start); en = max(en, x.end) }
+                    let group = self.group(of: e)
+                    let keys = Set(group.map(Self.pickKey))
+                    if cmd {
+                        // ⌘-click adds or removes one block.
+                        if keys.isSubset(of: picks) { picks.subtract(keys) } else { picks.formUnion(keys) }
+                        picked = nil; selection = nil
+                        return
                     }
-                    var m = e; m.start = s; m.end = en
-                    picked = .activity(m); selection = s...en
+                    var m = e; m.start = group.map(\.start).min() ?? e.start; m.end = group.map(\.end).max() ?? e.end
+                    picks = keys; picked = .activity(m); selection = nil
+                } else if cmd {
+                    return
                 } else if p.y >= calTop, p.y < calTop + CGFloat(calendarRowCount) * (laneH + 3),
                           let b = calendarEvents.first(where: { $0.start <= d && $0.end >= d && (calendarRows[$0.id] ?? 0) == Int((p.y - calTop) / (laneH + 3)) }) {
-                    picked = .event(title: b.label, detail: b.detail, start: b.start, end: b.end); selection = b.start...b.end
+                    picked = .event(title: b.label, detail: b.detail, start: b.start, end: b.end); selection = b.start...b.end; picks = []
                 } else {
-                    picked = nil; selection = nil
+                    picked = nil; selection = nil; picks = []
                 }
             }
             .onContinuousHover { phase in
@@ -184,7 +248,32 @@ struct TimelineBand: View {
             }
         }
         .environment(\.layoutDirection, .leftToRight)
-        .help("اضغط على أي جزء لترى تفاصيله، أو اسحب لتحديد فترة وتصفية القائمة.")
+        .help("اضغط على أي جزء لترى تفاصيله. اسحب لتحديد أجزاء ثم انقر بالزر الأيمن لتصنيفها. ⌥ مع السحب يحدد فترة زمنية.")
+    }
+
+    /// The pieces of the same app and page next to this one (one block on screen).
+    private func group(of e: ActivityEvent) -> [ActivityEvent] {
+        let same = events.filter { $0.bundleID == e.bundleID && ($0.domain ?? $0.title) == (e.domain ?? e.title) }.sorted { $0.start < $1.start }
+        guard let i = same.firstIndex(of: e) else { return [e] }
+        var lo = i, hi = i
+        while lo > 0, same[lo].start.timeIntervalSince(same[lo - 1].end) <= 30 { lo -= 1 }
+        while hi < same.count - 1, same[hi + 1].start.timeIntervalSince(same[hi].end) <= 30 { hi += 1 }
+        return Array(same[lo...hi])
+    }
+
+    /// Right-click menu of the device lane.
+    @ViewBuilder private var laneMenu: some View {
+        let under = hover.flatMap { h in events.first { $0.start <= h.date && $0.end >= h.date && $0.bundleID != ActivityLabels.manualBundle } }
+        let chosen: [ActivityEvent] = {
+            if let u = under, !picks.contains(Self.pickKey(u)) { return group(of: u) }
+            return events.filter { picks.contains(Self.pickKey($0)) }
+        }()
+        if chosen.isEmpty {
+            Text("اسحب لتحديد أجزاء من الشريط ثم صنّفها")
+        } else {
+            let names = Dictionary(chosen.map { ($0.domain ?? $0.bundleID, $0.domain ?? $0.appName) }, uniquingKeysWith: { a, _ in a })
+            LabelMenuItems(spans: LabelSpan.from(chosen), names: names)
+        }
     }
 
     private func hours(_ r: (start: Date, end: Date)) -> [Date] {
@@ -202,6 +291,12 @@ struct TimelineBand: View {
             if let e {
                 Text(e.appName).font(.system(size: 11, weight: .semibold))
                 Text(e.domain ?? e.title).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).frame(maxWidth: 220, alignment: .leading)
+                if let l = ActivityLabels.shared.entry(for: e) {
+                    HStack(spacing: 4) {
+                        LabelTag(kind: l.label)
+                        if let n = l.note { Text(n).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2).frame(maxWidth: 200, alignment: .leading) }
+                    }
+                }
             }
         }
         .padding(.horizontal, 8).padding(.vertical, 5)

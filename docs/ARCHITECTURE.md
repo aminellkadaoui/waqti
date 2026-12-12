@@ -58,6 +58,7 @@ All in `~/Library/Application Support/Waqt/` unless noted.
 | `blocker-state.json` | Sites the daemon must block now (`updated`, `entries[{site, until}]`) | JSON, dates as seconds since 1970 |
 | `sessions.json` | Focus sessions with their reviews | JSON |
 | `event-work.json` | Work definitions per calendar event or title | JSON |
+| `activity-labels.json` | Labels set by hand while reviewing a period: `[{id, start, end, target (bundle ID, domain or null = everything), label: distraction/work, createdAt, note?}]`. `ActivityLabels.lookup` (event midpoint inside the range, target matches, newest wins) comes first in `FocusRules.isOnTask`, the Activities screen and the reports. Unknown or damaged entries are skipped one by one | JSON |
 | `work-presets.json` | Saved “what counts as work” sets | JSON |
 | `prayer-months.json` | Imported prayer days per city | JSON |
 | `prayer-settings.json` | Per-prayer options (duration, calendar alert, show as busy) | JSON |
