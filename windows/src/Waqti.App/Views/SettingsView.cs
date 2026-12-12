@@ -39,6 +39,7 @@ public sealed class SettingsView : Screen
     {
         var sw = Ui.Switch(Startup.Enabled, on => Startup.Set(on));
         sw.IsEnabled = Startup.Supported;
+        if (!Startup.Supported) sw.Opacity = 0.45;
         return sw;
     }
 
@@ -59,13 +60,14 @@ public sealed class SettingsView : Screen
             Ui.Section(L.T("التشغيل مع Windows"),
                 Ui.FormRow(L.T("شغّل وقتي مع بدء Windows"), StartSwitch()),
                 Ui.Caption(L.T("عند إغلاق النافذة يبقى وقتي يعمل بجانب الساعة، فتستمر التذكيرات والتتبع والحظر. للخروج: أيقونة وقتي › خروج."), wrap: true)),
+            UpdateViews.SettingsSection(Render),
             Ui.Section(L.T("الإعداد"),
                 Ui.Btn(L.T("عرض خطوات الإعداد من جديد"), () => Main.ShowPopup(new OnboardingView(), 620))),
             Ui.Section(L.T("الخصوصية"),
                 Ui.Sec(L.T("كل بياناتك محفوظة على جهازك فقط في %@. لا يوجد خادم ولا حساب.", Paths.Folder), 13, wrap: true)));
         v.Margin = new Thickness(24);
         v.MaxWidth = 720;
-        v.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+        v.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center;
         return Ui.Scroll(v);
     }
 }

@@ -1,0 +1,361 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using Avalonia.Threading;
+using Waqti.Core;
+
+namespace Waqti.App.Platform;
+
+/// <summary>What a release line is about, in the order shown (the Mac's NoteKind).</summary>
+public enum NoteKind { New, Fixes, Improvements, Changes, Notes }
+
+public sealed record NoteSection(NoteKind Kind, List<string> Items);
+public sealed record NotesEntry(string Version, List<NoteSection> Sections);
+
+/// <summary>A published GitHub release: tag, body and the Windows zip.</summary>
+public sealed record Release(string Version, string Body, string? WindowsZip, string Page);
+
+/// <summary>Release notes in the app's format (CLAUDE.md «Releasing»): Arabic, `---`, English; `## ✨ جديد` style
+/// headings. A port of the Mac's ReleaseNotes.swift.</summary>
+public static class ReleaseNotes
+{
+    public static string Title(NoteKind k) => k switch
+    {
+        NoteKind.New => L.T("ميزات جديدة"), NoteKind.Fixes => L.T("إصلاحات"), NoteKind.Improvements => L.T("تحسينات"),
+        NoteKind.Changes => L.T("تغييرات"), _ => L.T("ملاحظات"),
+    };
+
+    public static string Emoji(NoteKind k) => k switch
+    {
+        NoteKind.New => "✨", NoteKind.Fixes => "🛠️", NoteKind.Improvements => "⚡", NoteKind.Changes => "🔁", _ => "📝",
+    };
+
+    private static bool IsRule(string line)
+    {
+        var t = line.Trim();
+        if (t.Length < 3 || "-*_".IndexOf(t[0]) < 0) return false;
+        return t.All(c => c == t[0] || c == ' ');
+    }
+
+    private static bool IsArabic(string s)
+    {
+        int ar = 0, latin = 0;
+        foreach (var c in s)
+        {
+            if (c >= '؀' && c <= 'ۿ') ar++;
+            else if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) latin++;
+        }
+        return ar > latin;
+    }
+
+    /// <summary>The part for the interface language: Arabic for Arabic, the other part otherwise.</summary>
+    public static string LocalizedPart(string body, bool arabic)
+    {
+        var lines = body.Replace("\r\n", "\n").Split('\n');
+        int i = Array.FindIndex(lines, IsRule);
+        var parts = i < 0 ? new[] { body } : new[] { string.Join("\n", lines[..i]), string.Join("\n", lines[(i + 1)..]) };
+        var ps = parts.Where(p => p.Trim().Length > 0).ToList();
+        if (ps.Count <= 1) return ps.FirstOrDefault() ?? "";
+        return ps.FirstOrDefault(p => IsArabic(p) == arabic) ?? ps[0];
+    }
+
+    private static NoteKind? KindOf(string heading)
+    {
+        if (heading.Contains('✨') || heading.Contains("🆕")) return NoteKind.New;
+        if (heading.Contains("🛠") || heading.Contains("🐛") || heading.Contains("🐞") || heading.Contains("🔧")) return NoteKind.Fixes;
+        if (heading.Contains('⚡') || heading.Contains("🚀")) return NoteKind.Improvements;
+        if (heading.Contains("🔁") || heading.Contains("🔄")) return NoteKind.Changes;
+        var norm = Regex.Replace(heading.ToLowerInvariant().Replace('إ', 'ا').Replace('أ', 'ا').Replace('آ', 'ا'), @"[^\p{L}\s]", " ");
+        var words = norm.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
+        (NoteKind, string[])[] table =
+        {
+            (NoteKind.Fixes, new[] { "اصلاحات", "الاصلاحات", "اصلاح", "fixes", "fix", "fixed", "bugfixes", "bug" }),
+            (NoteKind.Improvements, new[] { "تحسينات", "التحسينات", "تحسين", "improvements", "improvement", "improved" }),
+            (NoteKind.Changes, new[] { "تغييرات", "التغييرات", "تغيير", "changes", "change", "changed" }),
+            (NoteKind.New, new[] { "جديد", "الجديد", "جديدة", "new", "features", "feature", "added" }),
+        };
+        foreach (var (k, w) in table) if (w.Any(words.Contains)) return k;
+        return null;
+    }
+
+    public static List<NoteSection> Parse(string text)
+    {
+        var items = new Dictionary<NoteKind, List<string>>();
+        var kind = NoteKind.Notes;
+        foreach (var raw in text.Replace("\r\n", "\n").Split('\n'))
+        {
+            var line = raw.Trim();
+            if (line.Length == 0 || IsRule(line)) continue;
+            if (line.StartsWith('#'))
+            {
+                var h = line.TrimStart('#');
+                kind = KindOf(h) ?? NoteKind.Notes;
+                continue;
+            }
+            if (line.StartsWith("- ") || line.StartsWith("* ") || line.StartsWith("• ")) line = line[2..].Trim();
+            if (line.Length == 0) continue;
+            if (!items.TryGetValue(kind, out var list)) items[kind] = list = new();
+            list.Add(line);
+        }
+        return Enum.GetValues<NoteKind>().Where(items.ContainsKey).Select(k => new NoteSection(k, items[k])).ToList();
+    }
+
+    public static NotesEntry Entry(Release r) => new(r.Version, Parse(LocalizedPart(r.Body, L.IsRightToLeft)));
+}
+
+/// <summary>In-app updates (the Mac's Updater): asks GitHub for the latest releases at start and every 6 hours
+/// (a plain GET, no data about the user), shows «تحديث جديد متاح», and «تحديث الآن» downloads
+/// Waqti-Windows-x64.zip, swaps the running Waqti.exe (renamed to Waqti.old.exe, which Windows allows while it
+/// runs) and starts the new one. The data folder is never touched.</summary>
+public sealed class Updater
+{
+    public static Updater Shared { get; } = new();
+    public const string ReleasesUrl = "https://api.github.com/repos/aminellkadaoui/waqti/releases?per_page=10";
+    public const string ReleasesPage = "https://github.com/aminellkadaoui/waqti/releases/latest";
+    public const string AssetName = "Waqti-Windows-x64.zip";
+    public const string AfterUpdateArg = "--after-update";
+
+    public enum Phase { Idle, Checking, UpToDate, Downloading, Installing, Failed }
+
+    public Phase State { get; private set; } = Phase.Idle;
+    public string? Error { get; private set; }
+    public double Progress { get; private set; }
+    public Release? Available { get; private set; }
+    /// <summary>Notes of every release newer than this one, newest first.</summary>
+    public List<NotesEntry> Notes { get; private set; } = new();
+    public DateTime? LastChecked { get; private set; }
+    public event Action? Changed;
+
+    private DispatcherTimer? _timer;
+    private static readonly HttpClient Http = CreateClient();
+
+    private static HttpClient CreateClient()
+    {
+        var h = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        h.DefaultRequestHeaders.UserAgent.ParseAdd("Waqti-Updater");
+        h.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        return h;
+    }
+
+    /// <summary>"0.2.21" from the assembly version (set from the repository's VERSION file at build time).</summary>
+    public static string CurrentVersion
+    {
+        get
+        {
+            var v = typeof(Updater).Assembly.GetName().Version;
+            return v == null ? "0.0.0" : $"{v.Major}.{Math.Max(0, v.Minor)}.{Math.Max(0, v.Build)}";
+        }
+    }
+
+    public static int[] Parse(string v)
+    {
+        var parts = v.Trim().TrimStart('v', 'V').Split('.', '-', '+');
+        var n = new int[3];
+        for (int i = 0; i < 3 && i < parts.Length; i++) int.TryParse(parts[i], out n[i]);
+        return n;
+    }
+
+    public static bool IsNewer(string remote, string current)
+    {
+        var a = Parse(remote); var b = Parse(current);
+        for (int i = 0; i < 3; i++) if (a[i] != b[i]) return a[i] > b[i];
+        return false;
+    }
+
+    /// <summary>Removes the copy left by the last update, then checks now and every 6 hours.</summary>
+    public void Start()
+    {
+        CleanOldCopy();
+        if (_timer != null) return;
+        _timer = new DispatcherTimer { Interval = TimeSpan.FromHours(6) };
+        _timer.Tick += (_, _) => { if (AppState.Shared.Settings.UpdatesAutoCheck) _ = Check(manual: false); };
+        _timer.Start();
+        DispatcherTimer.RunOnce(() => { if (AppState.Shared.Settings.UpdatesAutoCheck) _ = Check(manual: false); }, TimeSpan.FromSeconds(8));
+    }
+
+    public static void CleanOldCopy()
+    {
+        try
+        {
+            if (Environment.ProcessPath is string exe && Path.GetDirectoryName(exe) is string dir)
+            {
+                var old = Path.Combine(dir, Path.GetFileNameWithoutExtension(exe) + ".old.exe");
+                if (File.Exists(old)) File.Delete(old);
+            }
+        }
+        catch { }
+    }
+
+    private void Notify() => Dispatcher.UIThread.Post(() => Changed?.Invoke());
+
+    public async Task Check(bool manual)
+    {
+        if (State is Phase.Checking or Phase.Downloading or Phase.Installing) return;
+        State = Phase.Checking; Error = null; Notify();
+        try
+        {
+            using var resp = await Http.GetAsync(ReleasesUrl);
+            if (resp.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+            {
+                // GitHub allows 60 unauthenticated requests an hour; the next timer tick tries again.
+                State = manual ? Phase.Failed : Phase.Idle;
+                Error = L.T("طلبات كثيرة إلى GitHub الآن. حاول بعد قليل.");
+                Notify();
+                return;
+            }
+            resp.EnsureSuccessStatusCode();
+            var releases = ParseReleases(await resp.Content.ReadAsStringAsync());
+            var current = CurrentVersion;
+            var newer = releases.Where(r => IsNewer(r.Version, current)).OrderByDescending(r => r.Version, Comparer<string>.Create((a, b) => IsNewer(a, b) ? 1 : IsNewer(b, a) ? -1 : 0)).ToList();
+            LastChecked = DateTime.Now;
+            var skipped = AppState.Shared.Settings.UpdatesSkippedVersion;
+            var top = newer.FirstOrDefault(r => r.WindowsZip != null);
+            if (top != null && (manual || skipped == null || IsNewer(top.Version, skipped)))
+            {
+                Available = top;
+                Notes = newer.Select(ReleaseNotes.Entry).Where(e => e.Sections.Count > 0).ToList();
+                State = Phase.Idle;
+            }
+            else
+            {
+                Available = null; Notes = new();
+                State = Phase.UpToDate;
+            }
+        }
+        catch
+        {
+            State = manual ? Phase.Failed : Phase.Idle;
+            Error = L.T("تعذّر الاتصال بـ GitHub. تحقّق من الإنترنت وحاول مرة أخرى.");
+        }
+        Notify();
+    }
+
+    public static List<Release> ParseReleases(string json)
+    {
+        var list = new List<Release>();
+        using var doc = JsonDocument.Parse(json);
+        foreach (var r in doc.RootElement.EnumerateArray())
+        {
+            if (r.TryGetProperty("draft", out var d) && d.ValueKind == JsonValueKind.True) continue;
+            if (r.TryGetProperty("prerelease", out var p) && p.ValueKind == JsonValueKind.True) continue;
+            var tag = r.GetProperty("tag_name").GetString() ?? "";
+            var body = r.TryGetProperty("body", out var b) ? b.GetString() ?? "" : "";
+            var page = r.TryGetProperty("html_url", out var h) ? h.GetString() ?? ReleasesPage : ReleasesPage;
+            string? zip = null;
+            if (r.TryGetProperty("assets", out var assets))
+                foreach (var a in assets.EnumerateArray())
+                    if (a.GetProperty("name").GetString() == AssetName) zip = a.GetProperty("browser_download_url").GetString();
+            var n = Parse(tag);
+            list.Add(new Release($"{n[0]}.{n[1]}.{n[2]}", body, zip, page));
+        }
+        return list;
+    }
+
+    /// <summary>Hidden `--fake-update 9.9.9` (with --snapshot): shows an update without the network.</summary>
+    public void Fake(string version)
+    {
+        var body = "## ✨ جديد\n- شاشة «ما الجديد» بعد كل تحديث.\n## 🛠️ إصلاحات\n- إشعار الاستعداد لا يتكرر بعد الأذان.\n## ⚡ تحسينات\n- فتح شاشة الإحصائيات أسرع.\n---\n## ✨ New\n- A «What's new» screen after every update.\n## 🛠️ Fixes\n- The get-ready notice no longer repeats after the adhan.\n## ⚡ Improvements\n- The Stats screen opens faster.";
+        Available = new Release(version, body, "https://example.invalid/" + AssetName, ReleasesPage);
+        Notes = new() { ReleaseNotes.Entry(Available) };
+    }
+
+    public void Skip()
+    {
+        if (Available == null) return;
+        AppState.Shared.Settings.UpdatesSkippedVersion = Available.Version;
+        AppState.Shared.Settings.Save();
+        Available = null;
+        Notify();
+    }
+
+    /// <summary>Downloads the zip, checks the exe's version, swaps it in and restarts Waqti.</summary>
+    public async Task Install()
+    {
+        var r = Available;
+        if (r?.WindowsZip == null || State is Phase.Downloading or Phase.Installing) return;
+        if (!OperatingSystem.IsWindows() || Environment.ProcessPath is not string exe) { OpenPage(); return; }
+        State = Phase.Downloading; Progress = 0; Error = null; Notify();
+        var dir = Path.Combine(Path.GetTempPath(), "Waqti-update-" + r.Version);
+        try
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            Directory.CreateDirectory(dir);
+            var zip = Path.Combine(dir, AssetName);
+            using (var resp = await Http.GetAsync(r.WindowsZip, HttpCompletionOption.ResponseHeadersRead))
+            {
+                resp.EnsureSuccessStatusCode();
+                var total = resp.Content.Headers.ContentLength ?? 0;
+                await using var src = await resp.Content.ReadAsStreamAsync();
+                await using var dst = File.Create(zip);
+                var buf = new byte[81920];
+                long done = 0; int n;
+                while ((n = await src.ReadAsync(buf)) > 0)
+                {
+                    await dst.WriteAsync(buf.AsMemory(0, n));
+                    done += n;
+                    if (total > 0) { Progress = (double)done / total; Notify(); }
+                }
+            }
+            State = Phase.Installing; Notify();
+            var fresh = Path.Combine(dir, "Waqti.exe");
+            using (var archive = ZipFile.OpenRead(zip))
+            {
+                var entry = archive.Entries.FirstOrDefault(e => e.Name.Equals("Waqti.exe", StringComparison.OrdinalIgnoreCase))
+                    ?? throw new InvalidDataException("no exe");
+                entry.ExtractToFile(fresh, true);
+            }
+            var ver = FileVersionInfo.GetVersionInfo(fresh).ProductVersion ?? "";
+            if (!ver.StartsWith(r.Version, StringComparison.Ordinal)) throw new InvalidDataException("version");
+            var old = Path.Combine(Path.GetDirectoryName(exe)!, Path.GetFileNameWithoutExtension(exe) + ".old.exe");
+            if (File.Exists(old)) File.Delete(old);
+            File.Move(exe, old);
+            try { File.Move(fresh, exe); }
+            catch { File.Move(old, exe); throw; }
+            // The new copy waits for this one to exit (single-instance lock), then opens its window.
+            Process.Start(new ProcessStartInfo(exe, AfterUpdateArg) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! });
+            Dispatcher.UIThread.Post(App.Quit);
+        }
+        catch (InvalidDataException)
+        {
+            State = Phase.Failed;
+            Error = L.T("الملف الذي نُزّل لا يطابق وقتي (المعرّف أو رقم الإصدار مختلف)، لذلك لم يُثبَّت.");
+        }
+        catch (HttpRequestException)
+        {
+            State = Phase.Failed;
+            Error = L.T("تعذّر تنزيل التحديث. تحقّق من الإنترنت وحاول مرة أخرى.");
+        }
+        catch
+        {
+            State = Phase.Failed;
+            Error = L.T("تعذّر استبدال التطبيق. يمكنك تثبيت الإصدار الجديد يدويًا من صفحة الإصدار.");
+        }
+        Notify();
+    }
+
+    public void OpenPage()
+    {
+        try { Process.Start(new ProcessStartInfo(Available?.Page ?? ReleasesPage) { UseShellExecute = true }); } catch { }
+    }
+
+    /// <summary>The blocking service copy in Program Files is older than this app (after an update): it needs one
+    /// more UAC prompt to be replaced.</summary>
+    public static bool ServiceOutdated()
+    {
+        try
+        {
+            if (!OperatingSystem.IsWindows() || !File.Exists(BlockerService.Binary)) return false;
+            var v = FileVersionInfo.GetVersionInfo(BlockerService.Binary).ProductVersion ?? "0.0.0";
+            return IsNewer(CurrentVersion, v);
+        }
+        catch { return false; }
+    }
+}

@@ -191,7 +191,7 @@ public sealed class CalendarView : Screen
             Ui.Sec(L.T("يُقرأ التقويم فقط الآن؛ التعديل في الاتجاهين سيأتي لاحقًا."), 12, wrap: true));
         v.Margin = new Thickness(40);
         v.MaxWidth = 560;
-        v.HorizontalAlignment = HorizontalAlignment.Left;
+        v.HorizontalAlignment = HorizontalAlignment.Center;
         return v;
     }
 

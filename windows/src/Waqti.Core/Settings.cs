@@ -31,6 +31,10 @@ public sealed class Settings
     // Start with Windows: turned on once by itself (like the Mac login item), then only by the switch in Settings.
     public bool StartWithWindowsAsked { get; set; }
 
+    // Updates (Platform/Updater.cs)
+    public bool UpdatesAutoCheck { get; set; } = true;
+    public string? UpdatesSkippedVersion { get; set; }
+
     // Blocking
     public int PrayerFreezeMinutes { get; set; }
     public DateTime? FreezeUntil { get; set; }

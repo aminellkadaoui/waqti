@@ -18,21 +18,75 @@ namespace Waqti.App;
 /// system colours), the same cards, pills, segmented pickers and empty states.</summary>
 public static class Ui
 {
-    // macOS dark appearance
-    public static readonly IBrush Window = Hex("#1E1E1E");
-    public static readonly IBrush SidebarBg = Hex("#262628");
-    public static readonly IBrush Fill = Alpha("#FFFFFF", 0.06);      // .quaternary.opacity(0.35)
-    public static readonly IBrush FillStrong = Alpha("#FFFFFF", 0.10);
-    public static readonly IBrush Line = Alpha("#FFFFFF", 0.10);
-    public static readonly IBrush Primary = Alpha("#FFFFFF", 0.88);
-    public static readonly IBrush Secondary = Alpha("#EBEBF5", 0.60);
-    public static readonly IBrush Tertiary = Alpha("#EBEBF5", 0.30);
-    public static readonly IBrush Accent = Hex("#0A84FF");
-    public static readonly IBrush Green = Hex("#30D158");
-    public static readonly IBrush Orange = Hex("#FF9F0A");
-    public static readonly IBrush Red = Hex("#FF453A");
-    public static readonly IBrush Yellow = Hex("#FFD60A");
-    public static readonly IBrush Gray = Hex("#98989D");
+    // macOS colours, light and dark (sampled from the Mac app). Set by ApplyTheme; the window rebuilds when the
+    // system switches between light and dark.
+    public static bool IsDark { get; private set; } = true;
+    public static IBrush Window { get; private set; } = null!;
+    public static IBrush SidebarBg { get; private set; } = null!;
+    /// <summary>Lists and tables (the Mac's content background under List / Table).</summary>
+    public static IBrush ListBg { get; private set; } = null!;
+    /// <summary>Card fill (.quaternary at low opacity).</summary>
+    public static IBrush Fill { get; private set; } = null!;
+    public static IBrush FillStrong { get; private set; } = null!;
+    /// <summary>Every other row of a table.</summary>
+    public static IBrush Stripe { get; private set; } = null!;
+    public static IBrush Hover { get; private set; } = null!;
+    /// <summary>Sidebar selection pill.</summary>
+    public static IBrush Selection { get; private set; } = null!;
+    /// <summary>Popups, menus and hover cards.</summary>
+    public static IBrush Surface { get; private set; } = null!;
+    /// <summary>Inset boxes inside a card (lists of sites, editors).</summary>
+    public static IBrush Well { get; private set; } = null!;
+    public static IBrush ButtonBg { get; private set; } = null!;
+    public static IBrush ButtonBorder { get; private set; } = null!;
+    public static IBrush Line { get; private set; } = null!;
+    public static IBrush Primary { get; private set; } = null!;
+    public static IBrush Secondary { get; private set; } = null!;
+    public static IBrush Tertiary { get; private set; } = null!;
+    public static IBrush Accent { get; private set; } = null!;
+    public static IBrush Green { get; private set; } = null!;
+    public static IBrush Orange { get; private set; } = null!;
+    public static IBrush Red { get; private set; } = null!;
+    public static IBrush Yellow { get; private set; } = null!;
+    public static IBrush Gray { get; private set; } = null!;
+    public static IBrush Purple { get; private set; } = null!;
+    /// <summary>Chart colours in rank order (the Mac's ChartPalette): blue, yellow, aqua, violet, magenta, green.</summary>
+    public static IBrush[] ChartSlots { get; private set; } = Array.Empty<IBrush>();
+
+    static Ui() => ApplyTheme(true);
+
+    public static void ApplyTheme(bool dark)
+    {
+        IsDark = dark;
+        if (dark)
+        {
+            Window = Hex("#282828"); SidebarBg = Hex("#282828"); ListBg = Hex("#1E1E1E");
+            Fill = Alpha("#FFFFFF", 0.05); FillStrong = Alpha("#FFFFFF", 0.10); Stripe = Alpha("#FFFFFF", 0.035);
+            Hover = Alpha("#FFFFFF", 0.07); Selection = Alpha("#FFFFFF", 0.13); Surface = Hex("#323232"); Well = Alpha("#000000", 0.18);
+            ButtonBg = Alpha("#FFFFFF", 0.14); ButtonBorder = Brushes.Transparent; Line = Alpha("#FFFFFF", 0.09);
+            Primary = Alpha("#FFFFFF", 0.88); Secondary = Alpha("#FFFFFF", 0.55); Tertiary = Alpha("#FFFFFF", 0.28);
+            Accent = Hex("#0A84FF"); Green = Hex("#30D158"); Orange = Hex("#FF9F0A"); Red = Hex("#FF453A");
+            Yellow = Hex("#FFD60A"); Gray = Hex("#98989D"); Purple = Hex("#BF5AF2");
+            ChartSlots = new[] { Hex("#338CED"), Hex("#D28E05"), Hex("#00A888"), Hex("#9887EF"), Hex("#E24D8B"), Hex("#0AAC23") };
+        }
+        else
+        {
+            Window = Hex("#ECECEC"); SidebarBg = Hex("#F0F0F0"); ListBg = Hex("#FFFFFF");
+            Fill = Alpha("#000000", 0.035); FillStrong = Alpha("#000000", 0.07); Stripe = Alpha("#000000", 0.03);
+            Hover = Alpha("#000000", 0.05); Selection = Alpha("#000000", 0.10); Surface = Hex("#FFFFFF"); Well = Alpha("#FFFFFF", 0.7);
+            ButtonBg = Hex("#FFFFFF"); ButtonBorder = Alpha("#000000", 0.12); Line = Alpha("#000000", 0.09);
+            Primary = Alpha("#000000", 0.85); Secondary = Alpha("#000000", 0.50); Tertiary = Alpha("#000000", 0.26);
+            Accent = Hex("#007AFF"); Green = Hex("#28A745"); Orange = Hex("#F08A00"); Red = Hex("#FF3B30");
+            Yellow = Hex("#E0B000"); Gray = Hex("#8E8E93"); Purple = Hex("#AF52DE");
+            ChartSlots = new[] { Hex("#257DE0"), Hex("#F2A600"), Hex("#00B894"), Hex("#6A4CE2"), Hex("#EE7FAC"), Hex("#008A17") };
+        }
+    }
+
+    /// <summary>Chart colour for the item at `rank` (0-based); past the fifth everything is grey («غير ذلك»).</summary>
+    public static IBrush ChartColor(int rank) => rank >= 0 && rank < 5 ? ChartSlots[rank] : Gray;
+
+    /// <summary>The interface font: the system's (Segoe UI on Windows, with Arabic).</summary>
+    public static FontFamily Font => OperatingSystem.IsWindows() ? new FontFamily("Segoe UI") : new FontFamily("SF Arabic");
 
     public static IBrush Hex(string hex) => new SolidColorBrush(Color.Parse(hex));
     public static IBrush Alpha(string hex, double a)
@@ -57,6 +111,9 @@ public static class Ui
             TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
             TextTrimming = wrap ? TextTrimming.None : TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
+            // A single line sizes to its text: stretched one-line text in a right-to-left stack is drawn off its box.
+            HorizontalAlignment = wrap ? HorizontalAlignment.Stretch : HorizontalAlignment.Left,
+            TextAlignment = wrap ? TextAlignment.Start : TextAlignment.Left,
         };
 
     public static TextBlock Sec(string text, double size = 13, bool wrap = false) => T(text, size, FontWeight.Normal, Secondary, wrap);
@@ -67,8 +124,8 @@ public static class Ui
     public static TextBlock Heading(string text, double size) => T(text, size, FontWeight.Bold);
 
     /// <summary>Glyph standing in for an SF Symbol.</summary>
-    public static TextBlock Glyph(string g, double size = 14, IBrush? fg = null) =>
-        new() { Text = g, FontSize = size, Foreground = fg ?? Secondary, VerticalAlignment = VerticalAlignment.Center, FlowDirection = FlowDirection.LeftToRight };
+    public static Control Glyph(string g, double size = 14, IBrush? fg = null) =>
+        Sym.Icon(g, size, fg ?? Secondary) ?? (Control)new TextBlock { Text = g, FontSize = size, Foreground = fg ?? Secondary, VerticalAlignment = VerticalAlignment.Center, FlowDirection = FlowDirection.LeftToRight };
 
     // MARK: Layout
 
@@ -124,13 +181,20 @@ public static class Ui
     {
         var b = new Button
         {
-            Content = text,
-            Padding = small ? new Thickness(8, 2) : new Thickness(12, 5),
+            Content = new TextBlock
+            {
+                Text = text, FontSize = small ? 12 : 13,
+                TextAlignment = TextAlignment.Left, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
+            },
+            Padding = small ? new Thickness(9, 2) : new Thickness(12, 4),
+            MinHeight = small ? 22 : 26,
             FontSize = small ? 12 : 13,
-            VerticalAlignment = VerticalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
             CornerRadius = new CornerRadius(6),
+            Background = prominent ? Accent : ButtonBg, Foreground = prominent ? Brushes.White : Primary,
+            BorderBrush = prominent ? Brushes.Transparent : ButtonBorder, BorderThickness = new Thickness(prominent ? 0 : 1),
         };
-        if (prominent) { b.Background = Accent; b.Foreground = Brushes.White; }
+        if (prominent) b.Classes.Add("accent");
         if (tip != null) ToolTip.SetTip(b, tip);
         b.Click += (_, _) => onClick();
         return b;
@@ -172,8 +236,22 @@ public static class Ui
 
     public static Button Link(string text, Action onClick) => Plain(T(text, 13, FontWeight.Normal, Accent), onClick);
 
-    public static Button IconBtn(string glyph, Action onClick, string? tip = null, double size = 14) =>
-        Plain(Glyph(glyph, size, Primary), onClick, tip);
+    public static Button IconBtn(string glyph, Action onClick, string? tip = null, double size = 14)
+    {
+        var b = Plain(Glyph(glyph, size, Secondary), onClick, tip);
+        b.Padding = new Thickness(5);
+        b.CornerRadius = new CornerRadius(6);
+        return b;
+    }
+
+    /// <summary>Icon + text on a borderless button (toolbar items).</summary>
+    public static Button ToolBtn(string icon, string text, Action onClick, IBrush? fg = null, string? tip = null)
+    {
+        var b = Plain(H(5, Glyph(icon, 14, fg ?? Secondary), T(text, 13, FontWeight.Normal, fg ?? Primary)), onClick, tip);
+        b.Padding = new Thickness(6, 3);
+        b.CornerRadius = new CornerRadius(6);
+        return b;
+    }
 
     /// <summary>Capsule with a tinted background, like StatusPill.</summary>
     public static Border Pill(string text, IBrush color, bool dot = false, double size = 11)
@@ -199,9 +277,9 @@ public static class Ui
             var on = i == selected;
             var b = new Button
             {
-                Content = T(titles[i], 12, on ? FontWeight.SemiBold : FontWeight.Normal),
-                Background = on ? FillStrong : Brushes.Transparent, BorderThickness = new Thickness(0),
-                CornerRadius = new CornerRadius(5), Padding = new Thickness(10, 3), Margin = new Thickness(1),
+                Content = T(titles[i], 13, on ? FontWeight.SemiBold : FontWeight.Normal),
+                Background = on ? (IsDark ? Alpha("#FFFFFF", 0.20) : Brushes.White) : Brushes.Transparent, BorderThickness = new Thickness(0),
+                CornerRadius = new CornerRadius(5), Padding = new Thickness(12, 3), Margin = new Thickness(1),
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center,
             };
             b.Click += (_, _) => onSelect(idx);
@@ -209,7 +287,7 @@ public static class Ui
         }
         return new Border
         {
-            Child = grid, Background = Fill, CornerRadius = new CornerRadius(6), Padding = new Thickness(1),
+            Child = grid, Background = IsDark ? Alpha("#FFFFFF", 0.06) : Alpha("#000000", 0.06), CornerRadius = new CornerRadius(7), Padding = new Thickness(1),
             MinWidth = minWidth, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left,
         };
     }
@@ -229,11 +307,23 @@ public static class Ui
         return c;
     }
 
-    public static ToggleSwitch Switch(bool value, Action<bool> onChange)
+    /// <summary>A macOS-style switch (small capsule, white knob, accent when on).</summary>
+    public static Control Switch(bool value, Action<bool> onChange)
     {
-        var t = new ToggleSwitch { IsChecked = value, OnContent = null, OffContent = null, VerticalAlignment = VerticalAlignment.Center, MinWidth = 0 };
-        t.Click += (_, _) => onChange(t.IsChecked == true);
-        return t;
+        var on = value;
+        var knob = new Border { Width = 16, Height = 16, CornerRadius = new CornerRadius(8), Background = Brushes.White,
+            BoxShadow = BoxShadows.Parse("0 1 2 0 #40000000"), VerticalAlignment = VerticalAlignment.Center };
+        var track = new Border { Width = 34, Height = 20, CornerRadius = new CornerRadius(10), Padding = new Thickness(2),
+            Child = knob, VerticalAlignment = VerticalAlignment.Center, Cursor = new Cursor(StandardCursorType.Hand) };
+        void Paint()
+        {
+            track.Background = on ? Accent : (IsDark ? Alpha("#FFFFFF", 0.18) : Alpha("#000000", 0.12));
+            knob.HorizontalAlignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        }
+        Paint();
+        // The knob sits on the trailing side when on: mirror with the layout like the Mac.
+        track.PointerReleased += (_, e) => { on = !on; Paint(); onChange(on); e.Handled = true; };
+        return track;
     }
 
     public static TextBox Field(string text, string watermark, Action<string> onChange, double width = 0, bool multiline = false)
@@ -274,7 +364,7 @@ public static class Ui
     public static Control Empty(string title, string description, string glyph = "◌", Control? action = null)
     {
         var v = V(8,
-            Glyph(glyph, 36, Tertiary),
+            Glyph(glyph, 40, Tertiary),
             T(title, 17, FontWeight.SemiBold),
             new TextBlock { Text = description, Foreground = Secondary, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 420, FontSize = 13 },
             action);
@@ -288,10 +378,20 @@ public static class Ui
     /// <summary>Grouped form section (Form { Section("…") { … } }.formStyle(.grouped)).</summary>
     public static Control Section(string? title, params Control?[] rows)
     {
-        var inner = V(10);
-        foreach (var r in rows) if (r != null) inner.Children.Add(r);
-        var card = Card(inner, 14, 10);
-        return title == null ? card : V(6, Pad(Caption(title), 4, 0), card);
+        var inner = V(0);
+        bool first = true;
+        foreach (var r in rows)
+        {
+            if (r == null) continue;
+            if (!first) inner.Children.Add(new Border { Height = 1, Background = Line, Margin = new Thickness(0, 0) });
+            r.Margin = new Thickness(0, 8);
+            inner.Children.Add(r);
+            first = false;
+        }
+        var card = Card(inner, 12, 10);
+        card.Padding = new Thickness(14, 4);
+        card.BorderBrush = Line; card.BorderThickness = new Thickness(IsDark ? 0 : 1);
+        return title == null ? card : V(8, Pad(T(title, 13, FontWeight.Bold), 2, 0), card);
     }
 
     /// <summary>Label + control on one form row.</summary>
@@ -321,7 +421,7 @@ public static class Ui
     /// <summary>Stat tile: caption + big value.</summary>
     public static Border Stat(string label, string value, IBrush? color = null, double valueSize = 20)
     {
-        var b = Card(V(2, Caption(label), T(value, valueSize, FontWeight.SemiBold, color ?? Primary)), 10, 8, Alpha("#FFFFFF", 0.07));
+        var b = Card(V(2, Caption(label), T(value, valueSize, FontWeight.SemiBold, color ?? Primary)), 10, 8, Fill);
         b.HorizontalAlignment = HorizontalAlignment.Stretch;
         return b;
     }

@@ -74,7 +74,7 @@ public sealed class TasksView : Screen
         {
             bool on = v.Id == Config.Id;
             var b = Ui.Plain(Ui.H(5, Ui.Glyph(LayoutGlyph(v.Layout), 12), Ui.T(v.Name, 13, on ? FontWeight.SemiBold : FontWeight.Normal)), () => { _viewId = v.Id; Render(); });
-            b.Background = on ? Ui.Alpha("#FFFFFF", 0.08) : Brushes.Transparent;
+            b.Background = on ? Ui.Hover : Brushes.Transparent;
             b.Padding = new Thickness(9, 4);
             b.CornerRadius = new CornerRadius(6);
             var menu = new ContextMenu();
@@ -234,7 +234,7 @@ public sealed class TasksView : Screen
             b.Padding = new Thickness(16, 6);
             if (_opened == t.Id) b.Background = Ui.Tint(Ui.Accent, 0.12);
             list.Children.Add(b);
-            list.Children.Add(new Border { Height = 1, Background = Ui.Alpha("#FFFFFF", 0.05), Margin = new Thickness(16, 0) });
+            list.Children.Add(new Border { Height = 1, Background = Ui.Line, Margin = new Thickness(16, 0) });
         }
         return Ui.Scroll(list);
     }
@@ -252,7 +252,7 @@ public sealed class TasksView : Screen
         foreach (var t in rows)
         {
             g.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            var bg = new Border { Background = _opened == t.Id ? Ui.Tint(Ui.Accent, 0.12) : (r % 2 == 0 ? Ui.Alpha("#FFFFFF", 0.03) : Brushes.Transparent), CornerRadius = new CornerRadius(4) };
+            var bg = new Border { Background = _opened == t.Id ? Ui.Tint(Ui.Accent, 0.12) : (r % 2 == 0 ? Ui.Stripe : Brushes.Transparent), CornerRadius = new CornerRadius(4) };
             Grid.SetRow(bg, r); Grid.SetColumnSpan(bg, 4); g.Children.Add(bg);
             var id = t.Id;
             bg.PointerPressed += (_, _) => { _opened = id; Render(); };
@@ -282,8 +282,8 @@ public sealed class TasksView : Screen
                         t.ChecklistProgress is { } p ? Ui.Caption($"☑ {p.done}/{p.total}") : null));
                 var card = new Border
                 {
-                    Child = inner, Padding = new Thickness(10), CornerRadius = new CornerRadius(8), Background = Ui.Hex("#2A2A2C"),
-                    BorderBrush = _opened == t.Id ? Ui.Accent : Ui.Alpha("#FFFFFF", 0.08), BorderThickness = new Thickness(1),
+                    Child = inner, Padding = new Thickness(10), CornerRadius = new CornerRadius(8), Background = Ui.Surface,
+                    BorderBrush = _opened == t.Id ? Ui.Accent : Ui.Hover, BorderThickness = new Thickness(1),
                 };
                 var id = t.Id;
                 card.PointerPressed += (_, e) => { if (e.GetCurrentPoint(card).Properties.IsLeftButtonPressed) { _opened = id; Render(); } };

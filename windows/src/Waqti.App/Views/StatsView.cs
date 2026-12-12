@@ -93,7 +93,6 @@ public sealed class StatsView : Screen
 {
     private (DateTime start, DateTime end) _range = DateRange.Range(RangePreset.Last7);
     private bool _byHour;
-    private static readonly string[] Palette = { "#0A84FF", "#30D158", "#FF9F0A", "#BF5AF2", "#FF375F", "#64D2FF", "#FFD60A" };
 
     public override void OnPulse(int tick) { if (tick % 30 == 0 && _range.end > DateTime.Now) Render(); }
 
@@ -116,7 +115,7 @@ public sealed class StatsView : Screen
         int days = Stats.DayCount(_range.start, _range.end);
         var apps = Stats.TopApps(events, 6);
         var colors = new Dictionary<string, IBrush>();
-        for (int i = 0; i < apps.Count; i++) colors[apps[i].Key] = apps[i].Key == Stats.OtherLabel ? Ui.Gray : Ui.Hex(Palette[i % Palette.Length]);
+        for (int i = 0; i < apps.Count; i++) colors[apps[i].Key] = apps[i].Key == Stats.OtherLabel ? Ui.Gray : Ui.ChartColor(i);
         IBrush ColorOf(string key) => colors.TryGetValue(key, out var c) ? c : Ui.Gray;
 
         // Tiles
@@ -191,7 +190,7 @@ public sealed class StatsView : Screen
         var appsCard = DonutCard(L.T("التطبيقات"), "▢", apps.Select(a => (a.Label, a.Seconds, ColorOf(a.Key), (string?)(a.Key == Stats.OtherLabel ? null : a.Key), (string?)null)).ToList(),
             Stats.TopApps(events, 50), true, null);
         var sites = Stats.TopSites(events, 6);
-        var siteColors = sites.Select((s, i) => (s, s.Key == Stats.OtherLabel ? Ui.Gray : Ui.Hex(Palette[i % Palette.Length]))).ToList();
+        var siteColors = sites.Select((s, i) => (s, s.Key == Stats.OtherLabel ? Ui.Gray : Ui.ChartColor(i))).ToList();
         var sitesCard = DonutCard(L.T("المواقع"), "🌐", siteColors.Select(x => (x.s.Label, x.s.Seconds, x.Item2, (string?)null, (string?)(x.s.Key == Stats.OtherLabel ? null : x.s.Key))).ToList(),
             Stats.TopSites(events, 50), false, S.Settings.TrackBrowserUrls ? L.T("لا توجد مواقع في هذه الفترة") : L.T("تتبع المواقع متوقف. شغّله من الإعدادات."));
         donuts.Children.Add(appsCard);

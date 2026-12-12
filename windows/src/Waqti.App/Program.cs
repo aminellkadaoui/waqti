@@ -38,6 +38,12 @@ public static class Program
         {
             _single = new Mutex(true, "Local\\Waqti.App", out bool first);
             ShowSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\Waqti.App.Show");
+            if (!first && args.Contains(Platform.Updater.AfterUpdateArg))
+            {
+                // Started by the updater: wait for the old copy to quit, then take over.
+                try { first = _single.WaitOne(TimeSpan.FromSeconds(20)); }
+                catch (AbandonedMutexException) { first = true; }
+            }
             if (!first)
             {
                 ShowSignal.Set();
@@ -45,7 +51,10 @@ public static class Program
             }
         }
 
-        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        var builder = BuildAvaloniaApp();
+        // Snapshot runs (previews on a Mac) never show a Dock icon.
+        if (Snapshot.Requested(args)) builder = builder.With(new MacOSPlatformOptions { ShowInDock = false });
+        return builder.StartWithClassicDesktopLifetime(args);
     }
 
     /// <summary>Used by the Avalonia previewer too.</summary>

@@ -37,7 +37,7 @@ public sealed class PrayerView : Screen
         var main = Ui.V(16, Header(), Ui.Segmented(new[] { L.T("المواقيت"), L.T("سجل الصلاة") }, _tab, i => { _tab = i; Render(); }, 260));
         if (_tab == 1) main.Children.Add(LogView());
         else if (S.Prayers.Months.Count == 0) main.Children.Add(EmptyState());
-        else main.Children.Add(MonthTable());
+        else { main.Children.Add(TodayAndNext()); main.Children.Add(MonthTable()); }
         main.Margin = new Thickness(24);
 
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,1,300") };
@@ -56,18 +56,66 @@ public sealed class PrayerView : Screen
         if (S.Prayers.Months.LastOrDefault() is PrayerMonth last) lead.Children.Add(Ui.Sec(L.T("%@ · مواقيت وزارة الأوقاف", last.City)));
         if (_message != null) lead.Children.Add(Ui.Sec(_message, 12, wrap: true));
         var trailing = new List<Control?>();
-        if (S.Prayers.Next() is PrayerOccurrence next)
-        {
-            var countdown = Ui.V(2, Ui.T(L.T("%@ بعد %@", next.Prayer.LocalizedName(), Format.Countdown(DateTime.Now, next.Date)), 17, FontWeight.SemiBold), Ui.Sec(Format.Clock(next.Date)));
-            countdown.HorizontalAlignment = HorizontalAlignment.Right;
-            trailing.Add(countdown);
-        }
         trailing.Add(Ui.MenuButton(Ui.H(4, Ui.T(L.T("استيراد")), Ui.Glyph("▾", 11)), m =>
         {
             m.Items.Add(Ui.Item(L.T("من رابط yabiladi (المدينة المحفوظة)"), () => _ = ImportLink(), _link.Length > 0));
             m.Items.Add(Ui.Item(L.T("من ملف CSV…"), () => _ = PickFiles()));
         }));
         return Ui.Bar(new Control[] { lead }, trailing, 16);
+    }
+
+    // MARK: Today + next prayer (the Mac's top row)
+
+    private Control TodayAndNext()
+    {
+        var now = DateTime.Now;
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,16,*") };
+        if (S.Prayers.Next(now) is PrayerOccurrence next)
+        {
+            var prev = S.Prayers.Occurrences().Where(o => o.Date <= now).Select(o => (PrayerOccurrence?)o).LastOrDefault();
+            var secs = Math.Max(0, (int)(next.Date - now).TotalSeconds);
+            var prep = S.Settings.PrayerPrepMinutes;
+            double frac = prev is PrayerOccurrence p0 ? Math.Clamp((now - p0.Date).TotalSeconds / Math.Max(1, (next.Date - p0.Date).TotalSeconds), 0, 1) : 0;
+            var progress = new Grid { ColumnDefinitions = new ColumnDefinitions($"{frac:0.###}*,{1 - frac:0.###}*"), Height = 6 };
+            var track = new Border { Background = Ui.Tint(Ui.Orange, 0.22), CornerRadius = new CornerRadius(3) };
+            Grid.SetColumnSpan(track, 2);
+            var fill = new Border { Background = Ui.Orange, CornerRadius = new CornerRadius(3) };
+            progress.Children.Add(track); progress.Children.Add(fill);
+            var card = new Border
+            {
+                Background = Ui.Tint(Ui.Orange, Ui.IsDark ? 0.16 : 0.12), CornerRadius = new CornerRadius(14), Padding = new Thickness(18, 16), VerticalAlignment = VerticalAlignment.Top,
+                Child = Ui.V(6,
+                    Ui.T(L.T("الصلاة القادمة"), 13, FontWeight.Normal, Ui.Orange),
+                    Ui.T($"{next.Prayer.LocalizedName()} · {Format.Clock(next.Date)}", 18, FontWeight.Bold),
+                    Ui.T($"{secs / 3600}:{secs % 3600 / 60:00}:{secs % 60:00}", 44, FontWeight.Bold),
+                    prep > 0 ? Ui.T(L.T("الاستعداد يبدأ %@", Format.Clock(next.Date.AddMinutes(-prep))), 13, FontWeight.Normal, Ui.Orange) : null,
+                    progress),
+            };
+            grid.Children.Add(card);
+        }
+        var today = DateTime.Today;
+        var evs = S.Events(today.AddHours(-1), DateTime.Now);
+        var list = Ui.V(2);
+        var label = new Border { Background = Ui.FillStrong, CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 2), HorizontalAlignment = HorizontalAlignment.Left, Child = Ui.Caption(L.T("اليوم")) };
+        list.Children.Add(label);
+        foreach (var o in S.Prayers.Occurrences().Where(o => o.Date.Date == today && o.Prayer.IsPrayer()))
+        {
+            var c = S.PrayerLog.Check(o, evs, S.Settings.PrayerGrace);
+            var (st, color) = c.Prayed switch
+            {
+                true => (L.T("في وقتها"), Ui.Green),
+                false => (L.T("فاتت"), Ui.Red),
+                _ => o.Date > now ? ("", Ui.Secondary) : (L.T("المهلة جارية"), Ui.Accent),
+            };
+            var mark = c.Prayed == true ? Ui.Glyph("checkmark.circle", 18, Ui.Green) : new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), BorderBrush = Ui.Tertiary, BorderThickness = new Thickness(1.5) };
+            var row = Ui.Bar(new Control[] { mark, Ui.T(o.Prayer.LocalizedName(), 15, FontWeight.Medium), Ui.T(Format.Clock(o.Date), 15) },
+                new Control[] { Ui.T(st, 13, FontWeight.Normal, color) }, 10);
+            row.Margin = new Thickness(4, 9);
+            list.Children.Add(row);
+        }
+        Grid.SetColumn(list, 2);
+        grid.Children.Add(list);
+        return grid;
     }
 
     // MARK: Empty state: the monthly routine in steps
@@ -89,7 +137,7 @@ public sealed class PrayerView : Screen
                 Ui.Btn(L.T("استيراد…"), () => _ = PickFiles(), prominent: true)));
         var card = Ui.Card(v, 24, 14);
         card.MaxWidth = 560;
-        card.HorizontalAlignment = HorizontalAlignment.Left;
+        card.HorizontalAlignment = HorizontalAlignment.Center;
         return card;
     }
 
@@ -147,7 +195,7 @@ public sealed class PrayerView : Screen
         {
             g.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
             bool today = d.Id == todayId;
-            var bg = new Border { Background = today ? Ui.Tint(Ui.Accent, 0.16) : row % 2 == 0 ? Ui.Alpha("#FFFFFF", 0.03) : Brushes.Transparent, CornerRadius = new CornerRadius(4) };
+            var bg = new Border { Background = today ? Ui.Tint(Ui.Accent, 0.16) : row % 2 == 0 ? Ui.Stripe : Brushes.Transparent, CornerRadius = new CornerRadius(4) };
             Grid.SetRow(bg, row); Grid.SetColumnSpan(bg, cols.Count + 1); g.Children.Add(bg);
             var w = today ? FontWeight.Bold : FontWeight.Normal;
             Cell(Ui.T($"{Format.Weekday(d.Date)} {d.Day}", 13, w), row, 0);

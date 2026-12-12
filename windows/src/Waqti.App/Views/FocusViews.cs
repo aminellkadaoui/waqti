@@ -15,6 +15,69 @@ namespace Waqti.App.Views;
 /// <summary>«جلسات التركيز»: history of focus sessions with their focus % and the person's own rating.</summary>
 public sealed class SessionsView : Screen
 {
+    private string _title = "";
+
+    /// <summary>The Mac's top row: «ماذا ستنجز؟» with the timer ring, and today's sessions beside it.</summary>
+    private Control StartRow(FocusSession? running)
+    {
+        var now = DateTime.Now;
+        string clock; string state;
+        if (running != null)
+        {
+            var left = Math.Max(0, (int)(running.PlannedEnd - now).TotalSeconds);
+            clock = $"{left / 60}:{left % 60:00}"; state = running.Title;
+        }
+        else { clock = "50:00"; state = L.T("جاهز"); }
+        var ring = new Panel
+        {
+            Width = 136, Height = 136, HorizontalAlignment = HorizontalAlignment.Center,
+            Children =
+            {
+                new Avalonia.Controls.Shapes.Ellipse { Stroke = running != null ? Ui.Green : Ui.FillStrong, StrokeThickness = 8 },
+                Ui.V(0, Ui.T(clock, 32, FontWeight.Bold), Ui.Caption(state)),
+            },
+        };
+        var inner = (StackPanel)ring.Children[1];
+        inner.HorizontalAlignment = HorizontalAlignment.Center; inner.VerticalAlignment = VerticalAlignment.Center;
+        foreach (var c in inner.Children) c.HorizontalAlignment = HorizontalAlignment.Center;
+        var startCol = Ui.V(12, Ui.Caption(L.T("ماذا ستنجز؟")));
+        if (running == null)
+        {
+            var field = Ui.Field(_title, L.T("على ماذا ستعمل؟"), t => _title = t);
+            Ui.OnEnter(field, () => S.RequestStartSession(_title));
+            startCol.Children.Add(field);
+        }
+        startCol.Children.Add(ring);
+        var go = running == null
+            ? Ui.Btn(L.T("ابدأ الجلسة"), () => S.RequestStartSession(_title), prominent: true)
+            : Ui.Btn(L.T("إنهاء الجلسة"), () => { S.Focus.Finish(running.Id); Render(); });
+        go.HorizontalAlignment = HorizontalAlignment.Center;
+        startCol.Children.Add(go);
+        var startCard = Ui.Card(startCol, 16, 12);
+
+        var todayCol = Ui.V(8, Ui.Caption(L.T("جلسات اليوم")));
+        var today = S.Focus.Sessions.Where(x => x.Start.Date == DateTime.Today).ToList();
+        if (today.Count == 0) todayCol.Children.Add(Ui.Sec(L.T("لا توجد جلسات بعد")));
+        foreach (var x in today)
+        {
+            var bar = new Border { Width = 3, Background = Ui.Purple, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 0, 8, 0) };
+            var row = new DockPanel();
+            DockPanel.SetDock(bar, Dock.Left);
+            row.Children.Add(bar);
+            var time = Ui.T($"{Format.Clock(x.Start)}–{Format.Clock(x.End)}", 13, FontWeight.Normal, Ui.Secondary);
+            DockPanel.SetDock(time, Dock.Right);
+            row.Children.Add(time);
+            row.Children.Add(Ui.T(x.Title, 13));
+            todayCol.Children.Add(row);
+        }
+        var todayCard = Ui.Card(todayCol, 16, 12);
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,16,*"), Margin = new Thickness(20, 4, 20, 12) };
+        g.Children.Add(startCard);
+        Grid.SetColumn(todayCard, 2);
+        g.Children.Add(todayCard);
+        return g;
+    }
+
     public override void OnPulse(int tick) { if (tick % 15 == 0) Render(); }
 
     protected override Control Build()
@@ -22,12 +85,12 @@ public sealed class SessionsView : Screen
         var running = S.Focus.Running;
         var trailing = running != null
             ? new Control[] { Ui.T(L.T("جارية: %@ · تنتهي %@", running.Title, Format.Clock(running.PlannedEnd)), 13, FontWeight.Normal, Ui.Green), Ui.Btn(L.T("إنهاء الجلسة"), () => { S.Focus.Finish(running.Id); Render(); }) }
-            : new Control[] { Ui.Btn("◎ " + L.T("ابدأ جلسة"), () => S.RequestStartSession(), prominent: true) };
+            : new Control[] { Ui.Btn(L.T("ابدأ جلسة"), () => S.RequestStartSession(_title), prominent: true) };
         var header = Ui.Bar(new Control[] { Ui.ScreenTitle(L.T("جلسات التركيز")) }, trailing);
         header.Margin = new Thickness(20, 20, 20, 8);
         var intro = Ui.Sec(L.T("في كل جلسة تحدد بنفسك ما يُعدّ عملًا وما يُعدّ تشتتًا، فيُقاس تركيزك على ما يجب أن تعمل عليه، لا على التطبيق المفتوح فقط."), 13, wrap: true);
         intro.Margin = new Thickness(20, 0, 20, 10);
-        var top = Ui.V(0, header, intro, Ui.Separator());
+        var top = Ui.V(0, header, StartRow(running), intro, Ui.Separator());
         var root = new DockPanel();
         DockPanel.SetDock(top, Dock.Top);
         root.Children.Add(top);
@@ -45,7 +108,7 @@ public sealed class SessionsView : Screen
         foreach (var s in Enumerable.Reverse(S.Focus.Sessions).Take(300))
         {
             g.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            if (row % 2 == 0) { var bg = new Border { Background = Ui.Alpha("#FFFFFF", 0.03) }; Grid.SetRow(bg, row); Grid.SetColumnSpan(bg, 6); g.Children.Add(bg); }
+            if (row % 2 == 0) { var bg = new Border { Background = Ui.Stripe }; Grid.SetRow(bg, row); Grid.SetColumnSpan(bg, 6); g.Children.Add(bg); }
             int p = FocusRules.Report(s, S.Events(s.Start, s.End)).FocusPercent;
             Cell(Ui.T(s.Title), row, 0);
             Cell(Ui.T(Format.RelativeDay(s.Start, true)), row, 1);
@@ -148,7 +211,7 @@ public sealed class StartSessionSheet : UserControl
     private static Control Chip(Control icon, string title, bool on, Action toggle)
     {
         var b = Ui.Plain(Ui.H(5, icon, Ui.T(title, 12), on ? Ui.Glyph("✓", 11, Ui.Primary) : null), toggle);
-        b.Background = on ? Ui.Tint(Ui.Green, 0.22) : Ui.Alpha("#FFFFFF", 0.06);
+        b.Background = on ? Ui.Tint(Ui.Green, 0.22) : Ui.Fill;
         b.CornerRadius = new CornerRadius(20);
         b.Padding = new Thickness(8, 4);
         b.Margin = new Thickness(0, 0, 6, 6);

@@ -25,6 +25,12 @@ cd windows
 dotnet run --project src/Waqti.App        # only net8.0 is built on a Mac
 ```
 
+Screenshots without a window (no Dock icon, nothing on screen, then it quits):
+`dotnet run --project src/Waqti.App -- --snapshot out.png --section prayer --theme light` (sections: tasks, activities,
+sessions, stats, reports, blocks, schedule, prayer, settings; `--lang en`, `--tab 0…4` / `--page 1` for the Blocks
+editor tabs / freeze page, `--fake-update 9.9.9 [--update-popup]`), or every section in one run:
+`--snapshot-all <folder> --prefix win --theme dark`. Compare with the Mac app's own `--snapshot`.
+
 The preview keeps its data in `~/Library/Application Support/Waqt-Windows-Preview`, never in the Mac app's folder.
 Set `WAQTI_DATA=/some/folder` to use another folder.
 
@@ -86,6 +92,8 @@ changed in Settings and applies at once (the window rebuilds and flips direction
 | Calendar | Paste Google's “secret address in iCal format” (or any ICS / webcal link); week view (Sunday on the right in Arabic) with recurring events, all-day strip, click for details and what you did on the PC; prayer times and weekly block hours on top; refresh every 15 minutes; each calendar is a project. **Read-only for now — the UI says so.** |
 | Focus sessions | Start (title, duration, project keywords, work apps and sites, block distractions), running session blocks everything else, review at the end (focus %, work, distraction, longest streak, where the time went, “it was work”, rating, distraction, note), history table |
 | Stats | Period picker with presets, total and per day, busiest days and hours, longest session, planned vs actual (iCal), app count, time per app per hour/day (stacked), app and site donuts with lists |
+| Look | Light or dark follows Windows (Mica behind the window on Windows 11), the Mac's colours and chart palette (`Ui.cs`), macOS-style switches, segmented pickers, sidebar selection and prayer countdown at the sidebar's foot |
+| Updates | Settings › «التحديثات» and a sidebar card: checks GitHub releases at start and every 6 hours, shows the categorized notes, «تحديث الآن» downloads `Waqti-Windows-x64.zip`, swaps `Waqti.exe` (old copy renamed `Waqti.old.exe`, deleted at the next start) and restarts; offers «حدّث خدمة الحظر» when the service copy is older (`Platform/Updater.cs`). The exe's version comes from the repository's `VERSION` file |
 | Reports | Day / week / month / quarter / year with previous/next, KPIs with change vs the previous period, device vs focus chart, top apps / sites / projects, export CSV (Excel-friendly) or HTML |
 
 ## Not done yet (known gaps)
@@ -102,7 +110,7 @@ changed in Settings and applies at once (the window rebuilds and flips direction
   (those need a packaged app identity).
 - **Freeze** covers every screen and keeps itself on top, but Ctrl+Alt+Del / the Windows key can still reach
   the system — Windows does not let a normal app block them.
-- **Icons**: sidebar and buttons use Unicode symbols instead of SF Symbols; program icons and favicons are real.
+- **Icons**: line icons drawn in the app (`Sym.cs`, Lucide shapes, ISC) stand in for SF Symbols; program icons and favicons are real.
 - Work presets (`work-presets.json`) and iCloud sync of the Mac app are not ported.
 - Not code-signed; no installer (a single exe in a zip).
 - The adhan file needs Windows Media Player's engine (missing on Windows “N” editions unless the Media Feature Pack is installed); Windows sounds play without it.

@@ -25,6 +25,7 @@ public sealed class ActivitiesView : Screen
     private (DateTime from, DateTime to)? _selection;
     private TimelineBand.Picked? _picked;
     private readonly HashSet<string> _expanded = new();
+    private double _max = 1;
 
     private DateTime DayEnd => _day.AddDays(1);
     private bool IsToday => _day == DateTime.Today;
@@ -86,8 +87,9 @@ public sealed class ActivitiesView : Screen
 
     private static Control Banner(string text) => new Border
     {
-        Background = Ui.Tint(Ui.Orange, 0.12), Padding = new Thickness(10),
-        Child = Ui.H(8, Ui.Glyph("⚠", 14, Ui.Orange), Ui.T(text, 12, wrap: true)),
+        Background = Ui.Tint(Ui.Orange, Ui.IsDark ? 0.10 : 0.07), BorderBrush = Ui.Tint(Ui.Orange, 0.22), BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8), Margin = new Thickness(16, 8, 16, 0),
+        Child = Ui.H(8, Ui.Glyph("info", 14, Ui.Orange), Ui.T(text, 12, wrap: true)),
     };
 
     // MARK: Toolbar: [‹] [Today] [›] centred, tracking switch on the side
@@ -100,9 +102,8 @@ public sealed class ActivitiesView : Screen
             IsToday ? null : Ui.IconBtn("›", () => Shift(1), L.T("اليوم التالي"), 18));
         nav.HorizontalAlignment = HorizontalAlignment.Center;
         bool on = S.Tracker.IsTracking;
-        var track = Ui.Btn((on ? "● " : "❚❚ ") + (on ? L.T("التتبع يعمل") : L.T("التتبع متوقف")), () => { S.Tracker.IsTracking = !S.Tracker.IsTracking; Render(); },
-            tip: L.T("إيقاف أو تشغيل التتبع"));
-        if (on) track.Foreground = Ui.Green;
+        var track = Ui.ToolBtn(on ? "record" : "pause", on ? L.T("التتبع يعمل") : L.T("التتبع متوقف"), () => { S.Tracker.IsTracking = !S.Tracker.IsTracking; Render(); },
+            on ? Ui.Green : Ui.Secondary, L.T("إيقاف أو تشغيل التتبع"));
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,*"), Margin = new Thickness(12, 10, 12, 0) };
         Grid.SetColumn(nav, 1);
         track.HorizontalAlignment = HorizontalAlignment.Right;
@@ -158,9 +159,11 @@ public sealed class ActivitiesView : Screen
             case Mode.Unified:
             {
                 var list = Ui.V(0);
-                foreach (var r in ActivitySummary.Unified(vis)) AddRow(list, r, 0);
+                var rows = ActivitySummary.Unified(vis);
+                _max = rows.Count > 0 ? rows.Max(r => r.Seconds) : 1;
+                foreach (var r in rows) AddRow(list, r, 0);
                 list.Margin = new Thickness(12, 6);
-                return Ui.Scroll(list);
+                return new Border { Background = Ui.ListBg, Child = Ui.Scroll(list) };
             }
             case Mode.Category:
             {
@@ -209,21 +212,37 @@ public sealed class ActivitiesView : Screen
             RowKind.Window => new Border { Opacity = 0.75, Child = Ui.AppIcon(r.BundleId, 13) },
             _ => new Border { Width = 16 },
         };
-        var chevron = hasKids ? Ui.Glyph(open ? "▾" : (L.IsRightToLeft ? "◂" : "▸"), 11) : new TextBlock { Width = 11 };
-        var row = Ui.H(8,
-            new Border { Width = depth * 22 },
-            chevron,
-            new TextBlock { Text = Format.Duration(r.Seconds), Foreground = Ui.Secondary, Width = 64, TextAlignment = TextAlignment.End, VerticalAlignment = VerticalAlignment.Center },
-            icon,
-            Ui.T(r.Title, 13, FontWeight.Normal, r.Kind == RowKind.Small ? Ui.Secondary : Ui.Primary));
-        var b = Ui.Plain(row, () =>
+        var chevron = hasKids ? Ui.Glyph(open ? "chevron.down" : "chevron.forward", 11) : new Border { Width = 11 };
+        // Mac layout: chevron · icon · name …… bar · duration.
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions($"{depth * 22 + 4},16,8,Auto,8,{Math.Max(160, 330 - depth * 22 - 24)},16,*,12,76") };
+        Grid.SetColumn(chevron, 1); g.Children.Add(chevron);
+        Grid.SetColumn(icon, 3); g.Children.Add(icon);
+        var title = Ui.T(r.Title, 13, FontWeight.Normal, r.Kind == RowKind.Small ? Ui.Secondary : Ui.Primary);
+        Grid.SetColumn(title, 5); g.Children.Add(title);
+        if (r.Kind != RowKind.Small && _max > 0)
+        {
+            double f = Math.Clamp(r.Seconds / _max, 0.01, 1);
+            var bar = new Grid { ColumnDefinitions = new ColumnDefinitions($"{1 - f:0.###}*,{f:0.###}*"), Height = 5, VerticalAlignment = VerticalAlignment.Center };
+            var track = new Border { Background = Ui.Fill, CornerRadius = new CornerRadius(3) };
+            Grid.SetColumnSpan(track, 2);
+            var fill = new Border { Background = depth == 0 ? Ui.Accent : Ui.Tint(Ui.Accent, 0.55), CornerRadius = new CornerRadius(3) };
+            Grid.SetColumn(fill, 1);
+            bar.Children.Add(track); bar.Children.Add(fill);
+            bar.FlowDirection = L.IsRightToLeft ? FlowDirection.LeftToRight : FlowDirection.RightToLeft;
+            Grid.SetColumn(bar, 7); g.Children.Add(bar);
+        }
+        var dur = new TextBlock { Text = Format.Duration(r.Seconds), Foreground = Ui.Secondary, FontSize = 13, TextAlignment = TextAlignment.Left, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(dur, 9); g.Children.Add(dur);
+        var b = Ui.Plain(g, () =>
         {
             if (!hasKids) return;
             if (!_expanded.Remove(r.Id)) _expanded.Add(r.Id);
             Render();
         });
         b.HorizontalAlignment = HorizontalAlignment.Stretch;
-        b.Padding = new Thickness(4, 3);
+        b.Padding = new Thickness(4, 6);
+        b.CornerRadius = new CornerRadius(6);
+        if (list.Children.Count > 0) list.Children.Add(new Border { Height = 1, Background = Ui.Line, Margin = new Thickness(depth * 22 + 40, 0, 0, 0) });
         list.Children.Add(b);
         if (hasKids && open) foreach (var c in r.Children!) AddRow(list, c, depth + 1);
     }

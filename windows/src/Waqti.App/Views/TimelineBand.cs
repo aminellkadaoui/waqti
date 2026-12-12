@@ -96,7 +96,7 @@ public sealed class TimelineBand : Control
     {
         var r = Range;
         double h = Bounds.Height;
-        var linePen = new Pen(Ui.Alpha("#FFFFFF", 0.08), 1);
+        var linePen = new Pen(Ui.Hover, 1);
         // Hour ruler
         int step = (r.end - r.start).TotalHours > 14 ? 2 : 1;
         for (var d = r.start; d <= r.end; d = d.AddHours(step))
@@ -157,7 +157,7 @@ public sealed class TimelineBand : Control
         // Hover
         if (_hoverX is double hxv && hxv >= LabelWidth)
         {
-            ctx.DrawLine(new Pen(Ui.Alpha("#FFFFFF", 0.5), 1), new Point(hxv, 16), new Point(hxv, h));
+            ctx.DrawLine(new Pen(Ui.Secondary, 1), new Point(hxv, 16), new Point(hxv, h));
             var d = DateAt(hxv);
             var e = _events.FirstOrDefault(x => x.Start <= d && x.End >= d);
             var lines = new List<FormattedText> { Text(d.ToString("HH:mm", CultureInfo.InvariantCulture), 12, Ui.Primary, true) };
@@ -171,7 +171,7 @@ public sealed class TimelineBand : Control
             double bw = lines.Max(l => l.Width) + 16, bh = lines.Sum(l => l.Height) + 10;
             double bx = Math.Clamp(hxv - bw / 2, LabelWidth, Math.Max(LabelWidth, Bounds.Width - bw));
             double by = h - bh - 2;
-            ctx.DrawRectangle(Ui.Hex("#3A3A3C"), new Pen(Ui.Line, 1), new Rect(bx, by, bw, bh), 6, 6);
+            ctx.DrawRectangle(Ui.Surface, new Pen(Ui.Line, 1), new Rect(bx, by, bw, bh), 6, 6);
             double y = by + 5;
             foreach (var l in lines) { ctx.DrawText(l, new Point(bx + 8, y)); y += l.Height; }
         }

@@ -65,7 +65,7 @@ public sealed class WeekGrid : Control
 
     public override void Render(DrawingContext ctx)
     {
-        var line = new Pen(Ui.Alpha("#FFFFFF", 0.07), 1);
+        var line = new Pen(Ui.Line, 1);
         var names = DayTitles ?? DayNames;
         for (int d = 0; d < 7; d++)
         {
@@ -100,7 +100,7 @@ public sealed class WeekGrid : Control
                 DrawText(ctx, t, Rtl ? r.Right - t.Width - 3 : r.X + 3, r.Y + 2);
                 if (r.Height > 28)
                 {
-                    var t2 = Text(b.Detail, 9, Ui.Alpha("#FFFFFF", 0.8));
+                    var t2 = Text(b.Detail, 9, Ui.Primary);
                     DrawText(ctx, t2, Rtl ? r.Right - t2.Width - 3 : r.X + 3, r.Y + 15);
                 }
             }

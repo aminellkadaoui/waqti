@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
+using Avalonia.Controls.Primitives;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Waqti.App.Platform;
@@ -29,8 +30,21 @@ public sealed class App : Application
 
     public override void Initialize()
     {
-        Styles.Add(new FluentTheme());
-        RequestedThemeVariant = ThemeVariant.Dark;
+        // Light or dark follows Windows, like the Mac app follows macOS. Controls use Waqti's blue, not the system accent.
+        var fluent = new FluentTheme();
+        fluent.Palettes[ThemeVariant.Dark] = new ColorPaletteResources { Accent = Avalonia.Media.Color.Parse("#0A84FF") };
+        fluent.Palettes[ThemeVariant.Light] = new ColorPaletteResources { Accent = Avalonia.Media.Color.Parse("#007AFF") };
+        Styles.Add(fluent);
+        // Avalonia draws a one-line right-to-left label off its box when the text aligns to "Start" (blank buttons,
+        // clipped titles). Labels inside buttons size to their text, so aligning them physically is the same look.
+        foreach (var sel in new Func<Selector?, Selector>[]
+                 {
+                     x => x.OfType<Button>().Descendant().OfType<TextBlock>(),
+                     x => x.OfType<ToggleButton>().Descendant().OfType<TextBlock>(),
+                     x => x.OfType<MenuItem>().Descendant().OfType<TextBlock>(),
+                 })
+            Styles.Add(new Style(sel) { Setters = { new Setter(TextBlock.TextAlignmentProperty, Avalonia.Media.TextAlignment.Left) } });
+        RequestedThemeVariant = ThemeVariant.Default;
         Name = "Waqti";
     }
 
@@ -39,13 +53,21 @@ public sealed class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            if (Snapshot.Requested(desktop.Args)) { Snapshot.Run(desktop.Args!); base.OnFrameworkInitializationCompleted(); return; }
             var state = new AppState();
+            Ui.ApplyTheme(ActualThemeVariant == ThemeVariant.Dark);
             _main = new MainWindow(state);
+            ActualThemeVariantChanged += (_, _) =>
+            {
+                Ui.ApplyTheme(ActualThemeVariant == ThemeVariant.Dark);
+                _main.Rebuild();
+            };
             desktop.MainWindow = _main;
             // Started with Windows (Run key): stay in the tray only; reminders, tracking and blocking go on.
             if (desktop.Args?.Contains(Startup.BackgroundArg) != true) _main.Show();
             Startup.EnsureAtLaunch(state.Settings);
             state.Start();
+            Updater.Shared.Start();
             SetupTray(state);
             state.Pulse += () => UpdateTray(state);
             state.LanguageChanged += () => { SetupTray(state); };

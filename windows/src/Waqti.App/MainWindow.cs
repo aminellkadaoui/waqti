@@ -11,6 +11,7 @@ using Waqti.App.Views;
 using Waqti.Core;
 using Waqti.Core.Calendar;
 using Waqti.Core.Tracking;
+using Waqti.Core.Prayer;
 
 namespace Waqti.App;
 
@@ -36,24 +37,31 @@ public sealed class MainWindow : Window
     private AppSection _section = AppSection.Activities;
     private ContentControl _content = new();
     private StackPanel _sidebar = new() { Spacing = 1, Margin = new Thickness(8, 10) };
-    private readonly Border _overlay = new() { IsVisible = false, Background = Ui.Alpha("#000000", 0.35) };
+    private readonly Border _overlay = new() { IsVisible = false };
     private readonly Border _popupFrame = new()
     {
-        Background = Ui.Hex("#2A2A2C"), CornerRadius = new CornerRadius(14), BorderBrush = Ui.Alpha("#FFFFFF", 0.08),
-        BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1),
+        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         BoxShadow = BoxShadows.Parse("0 12 30 0 #59000000"), ClipToBounds = true,
     };
+    private TextBlock? _footerTitle, _footerSub;
+    private ContentControl? _updateSlot;
+    private readonly bool _noAnimations;
     private Screen? _screen;
     private int _pulse;
     private Dictionary<string, double> _totals = new();
 
-    public MainWindow(AppState state)
+    public MainWindow(AppState state, bool snapshot = false)
     {
         Current = this;
         _s = state;
+        _noAnimations = snapshot;
         Title = "وقتي";
         Width = 1180; Height = 760; MinWidth = 960; MinHeight = 600;
         Background = Ui.Window;
+        FontFamily = Ui.Font;
+        // Windows 11: Mica behind the window (falls back to the plain colour elsewhere).
+        if (!snapshot) TransparencyLevelHint = new[] { WindowTransparencyLevel.Mica, WindowTransparencyLevel.None };
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         using (var ico = typeof(MainWindow).Assembly.GetManifestResourceStream("Waqti.Assets.waqti.ico"))
             if (ico != null) Icon = new WindowIcon(ico);
@@ -69,6 +77,11 @@ public sealed class MainWindow : Window
 
         state.Pulse += OnPulse;
         state.LanguageChanged += Rebuild;
+        Updater.Shared.Changed += () =>
+        {
+            if (_updateSlot != null) _updateSlot.Content = UpdateViews.SidebarBanner();
+            if (_screen is SettingsView) _screen.Render();
+        };
         state.AwayEnded += p => ShowPopup(new AwaySheet(p), 480);
         state.ReviewSession += s => ShowPopup(new SessionReviewSheet(s), 640);
         state.StartSessionRequested += (title, task) => ShowPopup(new StartSessionSheet(title, task), 620);
@@ -78,7 +91,7 @@ public sealed class MainWindow : Window
             if (!App.Quitting) { e.Cancel = true; Hide(); }
         };
         Rebuild();
-        if (!state.Settings.Onboarded) Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowPopup(new OnboardingView(), 620));
+        if (!snapshot && !state.Settings.Onboarded) Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowPopup(new OnboardingView(), 620));
     }
 
     /// <summary>Builds the whole window again (after a language change, the direction flips too).</summary>
@@ -86,10 +99,22 @@ public sealed class MainWindow : Window
     {
         FlowDirection = L.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         Title = L.T("وقتي");
+        Background = Ui.Window;
+        _overlay.Background = Ui.Alpha("#000000", Ui.IsDark ? 0.35 : 0.18);
+        _popupFrame.Background = Ui.Surface;
+        _popupFrame.BorderBrush = Ui.Line;
         _content = new ContentControl();
-        _sidebar = new StackPanel { Spacing = 1, Margin = new Thickness(8, 10) };
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("232,1,*") };
-        var side = new Border { Background = Ui.SidebarBg, Child = new ScrollViewer { Content = _sidebar } };
+        _sidebar = new StackPanel { Spacing = 1, Margin = new Thickness(10, 12, 10, 10) };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("236,1,*") };
+        var sideDock = new DockPanel();
+        var footer = SidebarFooter();
+        DockPanel.SetDock(footer, Dock.Bottom);
+        sideDock.Children.Add(footer);
+        _updateSlot = new ContentControl { Content = UpdateViews.SidebarBanner() };
+        DockPanel.SetDock(_updateSlot, Dock.Bottom);
+        sideDock.Children.Add(_updateSlot);
+        sideDock.Children.Add(new ScrollViewer { Content = _sidebar });
+        var side = new Border { Background = Ui.SidebarBg, Child = sideDock };
         Grid.SetColumn(side, 0);
         var sep = Ui.Separator(vertical: true);
         Grid.SetColumn(sep, 1);
@@ -108,9 +133,38 @@ public sealed class MainWindow : Window
 
     private static string Glyph(AppSection s) => s switch
     {
-        AppSection.Tasks => "☑", AppSection.Activities => "▤", AppSection.Sessions => "◎", AppSection.Stats => "▥",
-        AppSection.Reports => "◔", AppSection.Blocks => "✋", AppSection.Schedule => "▦", AppSection.Prayer => "☾", _ => "⚙",
+        AppSection.Tasks => "tasks", AppSection.Activities => "timeline", AppSection.Sessions => "target", AppSection.Stats => "chart",
+        AppSection.Reports => "pie", AppSection.Blocks => "hand", AppSection.Schedule => "calendar", AppSection.Prayer => "moon", _ => "gear",
     };
+
+    /// <summary>Next prayer countdown at the bottom of the sidebar (the Mac's SidebarPrayerFooter).</summary>
+    private Control SidebarFooter()
+    {
+        _footerTitle = Ui.T("", 13, FontWeight.SemiBold);
+        _footerSub = Ui.T("", 11, FontWeight.Normal, Ui.Secondary);
+        var box = new Border
+        {
+            BorderBrush = Ui.Line, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(18, 10),
+            Child = Ui.V(2, _footerTitle, _footerSub),
+        };
+        UpdateFooter();
+        return box;
+    }
+
+    private void UpdateFooter()
+    {
+        if (_footerTitle == null || _footerSub == null) return;
+        var now = DateTime.Now;
+        if (_s.Prayers.Next(now) is PrayerOccurrence next)
+        {
+            var secs = Math.Max(0, (int)(next.Date - now).TotalSeconds);
+            _footerTitle.Text = L.T("%@ بعد %@", next.Prayer.LocalizedName(), $"{secs / 3600}:{secs % 3600 / 60:00}:{secs % 60:00}");
+            var prep = _s.Settings.PrayerPrepMinutes;
+            _footerSub.Text = prep > 0 ? L.T("الاستعداد عند %@", Format.Clock(next.Date.AddMinutes(-prep))) : Format.Clock(next.Date);
+            ((Control)_footerTitle.Parent!).IsVisible = true;
+        }
+        else if (_footerTitle.Parent is Control fp) fp.IsVisible = false;
+    }
 
     public static string SectionTitle(AppSection s) => s switch
     {
@@ -143,17 +197,17 @@ public sealed class MainWindow : Window
     }
 
     private void Header(string text) =>
-        _sidebar.Children.Add(new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Ui.Tertiary, Margin = new Thickness(10, 14, 10, 4) });
+        _sidebar.Children.Add(new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.Secondary, Margin = new Thickness(10, 16, 10, 5) });
 
     private void Row(AppSection s)
     {
         bool on = s == _section;
-        var content = Ui.H(10, Ui.Glyph(Glyph(s), 14, on ? Ui.Accent : Ui.Secondary), Ui.T(SectionTitle(s), 13, on ? FontWeight.SemiBold : FontWeight.Normal));
+        var content = Ui.H(9, Ui.Glyph(Glyph(s), 16, on ? Ui.Accent : Ui.Secondary), Ui.T(SectionTitle(s), 14, FontWeight.Normal, on ? Ui.Primary : Ui.Primary));
         var b = new Button
         {
             Content = content, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
-            Background = on ? Ui.Alpha("#FFFFFF", 0.10) : Brushes.Transparent, BorderThickness = new Thickness(0),
-            Padding = new Thickness(10, 6), CornerRadius = new CornerRadius(6),
+            Background = on ? Ui.Selection : Brushes.Transparent, BorderThickness = new Thickness(0),
+            Padding = new Thickness(10, 6), CornerRadius = new CornerRadius(8), MinHeight = 30,
         };
         b.Click += (_, _) => Select(s);
         _sidebar.Children.Add(b);
@@ -164,15 +218,17 @@ public sealed class MainWindow : Window
     {
         bool on = _s.ProjectFilter == id && _section == AppSection.Activities;
         var badge = _totals.TryGetValue(id ?? "__all__", out var t) && t >= 60
-            ? new Border { Background = Ui.Fill, CornerRadius = new CornerRadius(10), Padding = new Thickness(6, 1), Child = Ui.Caption(Format.Duration(t)) }
+            ? new Border { Background = Ui.FillStrong, CornerRadius = new CornerRadius(10), Padding = new Thickness(7, 1), Child = Ui.T(Format.Duration(t), 11, FontWeight.Medium, Ui.Secondary) }
             : null;
-        var row = Ui.Bar(new Control[] { Ui.Dot(color), Ui.T(title, 13, on ? FontWeight.SemiBold : FontWeight.Normal) }, new Control?[] { badge });
+        var row = Ui.Bar(new Control[] { Ui.Dot(color), Ui.T(title, 14) }, new Control?[] { badge });
         var b = Ui.Plain(row, () =>
         {
             _s.ProjectFilter = id;
             Select(AppSection.Activities, force: true);
         });
-        b.Padding = new Thickness(10, 4);
+        b.Padding = new Thickness(10, 5);
+        b.CornerRadius = new CornerRadius(8);
+        if (on) b.Background = Ui.Selection;
         b.HorizontalAlignment = HorizontalAlignment.Stretch;
         _sidebar.Children.Add(b);
     }
@@ -216,6 +272,7 @@ public sealed class MainWindow : Window
     {
         _pulse++;
         _screen?.OnPulse(_pulse);
+        UpdateFooter();
         if (_pulse % 15 == 0) RefreshSidebar();
     }
 
@@ -226,6 +283,16 @@ public sealed class MainWindow : Window
         if (!IsVisible) { Show(); Activate(); }
         _popupFrame.Child = new ScrollViewer { Content = content, MaxHeight = Math.Max(300, Bounds.Height - 60) };
         _popupFrame.Width = width;
+        if (_noAnimations)
+        {
+            _popupFrame.Transitions = null;
+            _popupFrame.BoxShadow = default;
+            _popupFrame.ClipToBounds = false;
+            _popupFrame.Opacity = 1;
+            _popupFrame.RenderTransform = null;
+            _overlay.IsVisible = true;
+            return;
+        }
         _popupFrame.Opacity = 0;
         _popupFrame.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse("scale(0.9)");
         _overlay.IsVisible = true;

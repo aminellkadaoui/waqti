@@ -89,7 +89,7 @@ public sealed class Bars : Control
                 y -= h;
                 ctx.FillRectangle(color, new Rect(x, y, w, h), 2);
             }
-            if (_hover == i) ctx.FillRectangle(Ui.Alpha("#FFFFFF", 0.08), new Rect(i * slot, 0, slot, chartH));
+            if (_hover == i) ctx.FillRectangle(Ui.Hover, new Rect(i * slot, 0, slot, chartH));
             if (i % _labelEvery == 0)
             {
                 var t = Text(b.Label, 9, Ui.Secondary);
@@ -104,7 +104,7 @@ public sealed class Bars : Control
                 lines.Add(Text($"{name} {_format(value)}", 11, Ui.Secondary));
             double bw = lines.Max(l => l.Width) + 14, bh = lines.Sum(l => l.Height) + 8;
             double bx = Math.Clamp(hi * slot + slot / 2 - bw / 2, 0, Math.Max(0, Bounds.Width - bw));
-            ctx.DrawRectangle(Ui.Hex("#3A3A3C"), new Pen(Ui.Line, 1), new Rect(bx, 0, bw, bh), 6, 6);
+            ctx.DrawRectangle(Ui.Surface, new Pen(Ui.Line, 1), new Rect(bx, 0, bw, bh), 6, 6);
             double y = 4;
             foreach (var l in lines) { ctx.DrawText(l, new Point(bx + 7, y)); y += l.Height; }
         }
