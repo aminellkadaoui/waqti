@@ -123,9 +123,10 @@ public sealed class TaskTemplate
 
     public static IReadOnlyList<TaskTemplate> All => new[]
     {
-        new TaskTemplate { Name = "VSL Tasks", Blocks = { T("خطة العمل DR"), T("سكربت VSL"), C(), C(), C() } },
-        new TaskTemplate { Name = "video", Blocks = { C(), C(), C() } },
-        new TaskTemplate { Name = "البكلوريا", Blocks = { T("الحصة الأولى"), C(), C() } },
+        new TaskTemplate { Name = L.T("الدراسة"), Blocks = { T(L.T("الدرس")), C(), C(), C() } },
+        new TaskTemplate { Name = L.T("الكتابة"), Blocks = { T(L.T("الفكرة")), T(L.T("المسودة")), C(), C() } },
+        new TaskTemplate { Name = L.T("البحث"), Blocks = { T(L.T("السؤال")), T(L.T("المصادر")), C() } },
+        new TaskTemplate { Name = L.T("العمل العميق"), Blocks = { T(L.T("الهدف")), C(), C() } },
     };
 
     private static TaskBlock T(string s) => new() { Kind = BlockKindT.Text, Text = s };
@@ -135,7 +136,7 @@ public sealed class TaskTemplate
 public sealed class TaskStore
 {
     public List<TaskItem> Tasks { get; private set; } = new();
-    public List<string> Projects { get; set; } = new() { "VSL", "كوميونتي", "مشروع الكورس" };
+    public List<string> Projects { get; set; } = new() { L.T("العمل"), L.T("الدراسة"), L.T("شخصي") };
     public List<TaskViewConfig> Views { get; set; } = DefaultViews();
     public event Action? Changed;
     private readonly string _path;

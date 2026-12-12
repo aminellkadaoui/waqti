@@ -30,7 +30,7 @@ public sealed class AssistantView : Screen
         if (FakeChat && Store.Items.Count == 0) Store.LoadSample();
         _input = new TextBox
         {
-            Watermark = L.T("اكتب طلبك… مثل: ابدأ جلسة سكربتات 50 دقيقة"), AcceptsReturn = false, TextWrapping = TextWrapping.Wrap,
+            Watermark = L.T("اكتب طلبك… مثل: ابدأ جلسة مذاكرة 50 دقيقة"), AcceptsReturn = false, TextWrapping = TextWrapping.Wrap,
             MaxHeight = 140, MinHeight = 36, VerticalContentAlignment = VerticalAlignment.Center, Text = Store.Draft,
         };
         // Typing only enables the send button: rebuilding the bar here would re-create it on every key press.
@@ -317,7 +317,7 @@ public sealed class AssistantSettings : UserControl
             new AssistantSetupCard(),
             Ui.Separator(),
             Ui.Headline(L.T("التحكم بوقتي من Claude")),
-            Ui.Sec(L.T("خادم MCP محلي: يتكلم Claude مع وقتي على جهازك فقط. اطلب منه مثلًا: «ابدأ جلسة سكربتات 50 دقيقة واحظر إنستغرام»."), 13, wrap: true),
+            Ui.Sec(L.T("خادم MCP محلي: يتكلم Claude مع وقتي على جهازك فقط. اطلب منه مثلًا: «ابدأ جلسة مذاكرة 50 دقيقة واحظر إنستغرام»."), 13, wrap: true),
             Ui.H(10, link, linked ? Ui.H(5, Ui.Glyph("checkmark.circle", 14, Ui.Green), Ui.T(L.T("مربوط"), 13, FontWeight.Normal, Ui.Green)) : null),
             Ui.Caption(L.T("اربط بـ Claude Code: انسخ هذا الأمر والصقه في الطرفية."), wrap: true),
             cmdRow,

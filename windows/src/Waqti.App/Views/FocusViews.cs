@@ -155,10 +155,10 @@ public sealed class StartSessionSheet : UserControl
 
     private void Render()
     {
-        var titleBox = Ui.Field(_title, L.T("مثال: سكربت فيديو للعميل"), s => { _title = s; _start.IsEnabled = _title.Trim().Length > 0; });
+        var titleBox = Ui.Field(_title, L.T("مثال: مذاكرة الفصل الثالث"), s => { _title = s; _start.IsEnabled = _title.Trim().Length > 0; });
         var mins = new[] { 25, 50, 90, 120, 180 };
         var dur = Ui.Combo(mins.Select(m => L.T("%lld دقيقة", m)).ToList(), Array.IndexOf(mins, _minutes), i => _minutes = mins[i], 160);
-        var kw = Ui.Field(_keywords, L.T("مثال: اسم المشروع، VSL"), s => _keywords = s);
+        var kw = Ui.Field(_keywords, L.T("مثال: اسم المشروع، التقرير"), s => _keywords = s);
         _start = Ui.Btn(L.T("ابدأ الجلسة"), Start, prominent: true);
         _start.IsEnabled = _title.Trim().Length > 0;
 
@@ -193,12 +193,12 @@ public sealed class StartSessionSheet : UserControl
                 Ui.FormRow(L.T("المدة"), dur)),
             Ui.Section(L.T("ما المشروع؟"),
                 Ui.FormRow(L.T("كلمات المشروع"), Sized(kw, 300)),
-                Ui.Caption(L.T("اكتب كلمات تظهر في اسم الملف أو المجلد أو عنوان الصفحة. هكذا يُحسب وقتك في Premiere على هذا المشروع فقط، لا على أي مشروع آخر."), wrap: true)),
+                Ui.Caption(L.T("اكتب كلمات تظهر في اسم الملف أو المجلد أو عنوان الصفحة. هكذا يُحسب وقتك في التطبيق على هذا المشروع فقط، لا على أي مشروع آخر."), wrap: true)),
             Ui.Section(L.T("ما الذي يُعدّ عملًا في هذه الجلسة؟"),
                 Ui.Caption(L.T("التطبيقات")), chipsApps,
                 Ui.Caption(L.T("المواقع")), chipsSites,
                 Ui.H(8, add, Ui.Btn(L.T("إضافة"), AddSite, small: true)),
-                Ui.Caption(L.T("كل شيء آخر يُحسب تشتتًا. مثلًا: إن كنت تكتب سكربتًا وتحتاج Instagram للبحث، اختره هنا."), wrap: true)),
+                Ui.Caption(L.T("كل شيء آخر يُحسب تشتتًا. مثلًا: إن كنت تكتب تقريرًا وتحتاج Instagram للبحث، اختره هنا."), wrap: true)),
             Ui.Check(L.T("احجب المشتتات طوال الجلسة (من قوائم الحظر، ما عدا ما اخترته كعمل)"), _block, v => _block = v),
             Ui.Bar(new Control[] { Ui.Btn(L.T("إلغاء"), () => MainWindow.Current.ClosePopup()) }, new Control[] { _start }));
         Padding = new Thickness(20);

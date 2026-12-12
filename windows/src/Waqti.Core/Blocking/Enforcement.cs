@@ -565,7 +565,7 @@ public static class ServiceStatus
     }
 }
 
-/// <summary>Command-line values that survive bad quoting: `--state C:\Users\Omar Ali\…\blocker-state.json` split by
+/// <summary>Command-line values that survive bad quoting: `--state C:\Users\Sam Lee\…\blocker-state.json` split by
 /// PowerShell into several arguments is joined back, and `--state=…` works too.</summary>
 public static class Args
 {

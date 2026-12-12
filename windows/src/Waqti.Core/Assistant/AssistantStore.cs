@@ -60,7 +60,7 @@ public sealed class AssistantStore
 
     public static IReadOnlyList<string> Chips => new[]
     {
-        L.T("هل أستخدم كل قوة التطبيق؟"), L.T("كيف أبدأ جلسة تركيز؟"), L.T("لخّص أسبوعي"), L.T("سوّ لي قائمة حظر للسكربتات"),
+        L.T("هل أستخدم كل قوة التطبيق؟"), L.T("كيف أبدأ جلسة تركيز؟"), L.T("لخّص أسبوعي"), L.T("سوّ لي قائمة حظر للدراسة"),
     };
 
     public void RecordMcp(string name, ToolResult r)
@@ -224,7 +224,7 @@ public sealed class AssistantStore
         "- A locked block list can only get stricter. Never try to remove, loosen or switch off a locked list; explain that only the user can unlock it in Waqti › Blocks.\n" +
         "- For «how do I…» questions use the guide below (or app_guide) and say where the button is.\n" +
         "- «هل أستخدم كل قوة التطبيق؟» → call feature_usage_audit and list what's unused with one how-to line each.\n" +
-        "- A block list for a kind of work (e.g. «السكربتات» for script writing): block distracting sites and apps, allow what the work needs; don't lock unless asked.\n" +
+        "- A block list for a kind of work (e.g. «الدراسة» for studying): block distracting sites and apps, allow what the work needs; don't lock unless asked.\n" +
         "- Programs on Windows are identified by their program file name, e.g. discord.exe.\n" +
         "Waqti guide:\n" + AppGuide.Compact();
 
@@ -232,11 +232,11 @@ public sealed class AssistantStore
     public void LoadSample()
     {
         Items.Clear();
-        Items.Add(new Item { Kind = ItemKind.User, Text = L.T("سوّ لي قائمة حظر للسكربتات") });
+        Items.Add(new Item { Kind = ItemKind.User, Text = L.T("سوّ لي قائمة حظر للدراسة") });
         Items.Add(new Item { Kind = ItemKind.Action, Text = L.T("قرأ القوائم الجاهزة") });
-        Items.Add(new Item { Kind = ItemKind.Action, Text = L.T("أنشأ قائمة الحظر «%@»", "السكربتات") });
-        Items.Add(new Item { Kind = ItemKind.Assistant, Text = "أنشأت قائمة «السكربتات»: تحظر instagram.com وtiktok.com وyoutube.com/shorts، وتسمح بـ docs.google.com. هل تريد أن أبدأ جلسة تركيز 50 دقيقة بها؟" });
+        Items.Add(new Item { Kind = ItemKind.Action, Text = L.T("أنشأ قائمة الحظر «%@»", "الدراسة") });
+        Items.Add(new Item { Kind = ItemKind.Assistant, Text = "أنشأت قائمة «الدراسة»: تحظر instagram.com وtiktok.com وyoutube.com/shorts، وتسمح بـ wikipedia.org. هل تريد أن أبدأ جلسة تركيز 50 دقيقة بها؟" });
         Items.Add(new Item { Kind = ItemKind.User, Text = "نعم، واقفلها ساعة" });
-        Waiting = new Pending(new ToolCall("x", "update_block_list", new JsonObject()), L.T("قفل قائمة الحظر «%@»: %@", "السكربتات", L.T("مقفل حتى %@", "18:00")), true);
+        Waiting = new Pending(new ToolCall("x", "update_block_list", new JsonObject()), L.T("قفل قائمة الحظر «%@»: %@", "الدراسة", L.T("مقفل حتى %@", "18:00")), true);
     }
 }

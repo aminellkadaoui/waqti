@@ -13,7 +13,7 @@ public class PrayerNagTests
     public PrayerNagTests() => L.Load("ar");
 
     private static readonly DateTime Adhan = new(2026, 12, 12, 13, 30, 0);
-    private static PrayerOccurrence Dhuhr => new(PrayerName.Dhuhr, Adhan, "الرباط");
+    private static PrayerOccurrence Dhuhr => new(PrayerName.Dhuhr, Adhan, "مثال");
 
     private static string TempDir()
     {

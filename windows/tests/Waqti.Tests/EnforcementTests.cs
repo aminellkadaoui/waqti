@@ -353,8 +353,8 @@ public class EnforcementTests
     [Fact]
     public void ArgumentsSurviveBadQuoting()
     {
-        Assert.Equal(@"C:\Users\عمر علي\AppData\Roaming\Waqt\blocker-state.json",
-            Args.Value(new[] { "--blocker-install", "--state", @"C:\Users\عمر", @"علي\AppData\Roaming\Waqt\blocker-state.json" }, "--state"));
+        Assert.Equal(@"C:\Users\سارة أحمد\AppData\Roaming\Waqt\blocker-state.json",
+            Args.Value(new[] { "--blocker-install", "--state", @"C:\Users\سارة", @"أحمد\AppData\Roaming\Waqt\blocker-state.json" }, "--state"));
         Assert.Equal(@"C:\a b\s.json", Args.Value(new[] { "--state=\"C:\\a b\\s.json\"" }, "--state"));
         Assert.Equal("x", Args.Value(new[] { "--state", "x", "--once" }, "--state"));
         Assert.Null(Args.Value(new[] { "--state" }, "--state"));

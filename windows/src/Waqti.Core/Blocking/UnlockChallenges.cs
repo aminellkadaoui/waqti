@@ -289,8 +289,8 @@ public static class BlockTemplates
             var social = new[] { "tiktok.com", "x.com", "facebook.com", "snapchat.com", "reddit.com", "threads.net" };
             return new[]
             {
-                Make(L.T("السكربتات"), "doc.text", b => { PageRules(b); b.Sites.AddRange(social); }),
-                Make(L.T("المونتاج"), "film", b => { PageRules(b); b.Sites.AddRange(social.Concat(new[] { "netflix.com", "twitch.tv" })); b.Apps = Chat(); }),
+                Make(L.T("الكتابة"), "doc.text", b => { PageRules(b); b.Sites.AddRange(social); }),
+                Make(L.T("العمل العميق"), "brain", b => { PageRules(b); b.Sites.AddRange(social.Concat(new[] { "netflix.com", "twitch.tv" })); b.Apps = Chat(); }),
                 Make(L.T("البحث"), "magnifyingglass", b => { PageRules(b); b.Sites.AddRange(social.Concat(new[] { "netflix.com", "twitch.tv", "amazon.com", "aliexpress.com" })); }),
                 Make(L.T("الدراسة"), "book", b =>
                 {

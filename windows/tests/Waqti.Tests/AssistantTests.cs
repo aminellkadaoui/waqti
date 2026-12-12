@@ -145,28 +145,28 @@ public class AssistantTests : IDisposable
     public void LockedListOnlyGetsStricter()
     {
         var (t, engine) = Live();
-        var b = BlockList.New("السكربتات");
+        var b = BlockList.New("الدراسة");
         b.Sites = new() { "instagram.com", "tiktok.com" };
         engine.Blocks.Add(b);
         engine.Save();
-        Assert.False(t.Call("set_block_enabled", Args("""{"list":"السكربتات","enabled":true}""")).IsError);
-        var lockR = t.Call("update_block_list", Args("""{"list":"السكربتات","lock":{"kind":"timer","minutes":120}}"""));
+        Assert.False(t.Call("set_block_enabled", Args("""{"list":"الدراسة","enabled":true}""")).IsError);
+        var lockR = t.Call("update_block_list", Args("""{"list":"الدراسة","lock":{"kind":"timer","minutes":120}}"""));
         Assert.False(lockR.IsError, lockR.Text);
         Assert.NotEqual(LockState.Free, engine.EditCheck(engine.Blocks[0]).State);
 
-        var remove = t.Call("update_block_list", Args("""{"list":"السكربتات","remove_sites":["tiktok.com"]}"""));
+        var remove = t.Call("update_block_list", Args("""{"list":"الدراسة","remove_sites":["tiktok.com"]}"""));
         Assert.True(remove.IsError);
         Assert.Contains("tiktok.com", engine.Blocks[0].Sites);
-        var shorter = t.Call("update_block_list", Args("""{"list":"السكربتات","lock":{"kind":"timer","minutes":5}}"""));
+        var shorter = t.Call("update_block_list", Args("""{"list":"الدراسة","lock":{"kind":"timer","minutes":5}}"""));
         Assert.True(shorter.IsError);
-        var off = t.Call("set_block_enabled", Args("""{"list":"السكربتات","enabled":false}"""));
+        var off = t.Call("set_block_enabled", Args("""{"list":"الدراسة","enabled":false}"""));
         Assert.True(off.IsError);
         Assert.True(engine.Blocks[0].Enabled);
-        var add = t.Call("update_block_list", Args("""{"list":"السكربتات","add_sites":["x.com"]}"""));
+        var add = t.Call("update_block_list", Args("""{"list":"الدراسة","add_sites":["x.com"]}"""));
         Assert.False(add.IsError, add.Text);
         Assert.Contains("x.com", engine.Blocks[0].Sites);
-        Assert.True(t.NeedsConfirmation("update_block_list", Args("""{"list":"السكربتات","lock":{"kind":"delay"}}""")));
-        Assert.True(t.NeedsConfirmation("set_block_enabled", Args("""{"list":"السكربتات","enabled":false}""")));
+        Assert.True(t.NeedsConfirmation("update_block_list", Args("""{"list":"الدراسة","lock":{"kind":"delay"}}""")));
+        Assert.True(t.NeedsConfirmation("set_block_enabled", Args("""{"list":"الدراسة","enabled":false}""")));
     }
 
     [Fact]

@@ -170,7 +170,7 @@ public class TaskTests
     {
         var dir = Path.Combine(Path.GetTempPath(), "waqti-test-" + Guid.NewGuid().ToString("N"));
         var store = new TaskStore(dir);
-        var id = store.Add("سكربت", TaskTemplate.All[0]);
+        var id = store.Add("قراءة", TaskTemplate.All[0]);
         store.Update(id, t => { t.Status = TaskItemStatus.Done; t.Due = new DateTime(2001, 1, 2, 0, 0, 0, DateTimeKind.Utc).ToLocalTime(); });
         var json = File.ReadAllText(Path.Combine(dir, "tasks.json"));
         using var doc = JsonDocument.Parse(json);
@@ -187,7 +187,7 @@ public class TaskTests
 
         var again = new TaskStore(dir);
         Assert.Equal(TaskItemStatus.Done, again.Get(id)!.Status);
-        Assert.Equal(5, again.Get(id)!.Blocks.Count);
+        Assert.Equal(4, again.Get(id)!.Blocks.Count);
     }
 
     [Fact]
@@ -196,14 +196,14 @@ public class TaskTests
         var tasks = new List<TaskItem>
         {
             new() { Title = "b", Status = TaskItemStatus.Done, CreatedAt = DateTime.Now.AddMinutes(-3) },
-            new() { Title = "a", Status = TaskItemStatus.NotStarted, Due = DateTime.Today, CreatedAt = DateTime.Now.AddMinutes(-2), Project = "VSL" },
+            new() { Title = "a", Status = TaskItemStatus.NotStarted, Due = DateTime.Today, CreatedAt = DateTime.Now.AddMinutes(-2), Project = "العمل" },
             new() { Title = "c", Status = TaskItemStatus.InProgress, Due = DateTime.Today.AddDays(-3), CreatedAt = DateTime.Now.AddMinutes(-1), Blocks = { new TaskBlock { Text = "إبرة" } } },
         };
         var open = new TaskViewConfig { Statuses = new() { TaskItemStatus.NotStarted, TaskItemStatus.InProgress } };
         Assert.Equal(new[] { "c", "a" }, open.Apply(tasks, "").Select(t => t.Title));   // newest first
         Assert.Equal(new[] { "c" }, new TaskViewConfig { Due = DueFilter.Overdue }.Apply(tasks, "").Select(t => t.Title));
         Assert.Equal(new[] { "a" }, new TaskViewConfig { Due = DueFilter.Today }.Apply(tasks, "").Select(t => t.Title));
-        Assert.Equal(new[] { "a" }, new TaskViewConfig { Project = "VSL" }.Apply(tasks, "").Select(t => t.Title));
+        Assert.Equal(new[] { "a" }, new TaskViewConfig { Project = "العمل" }.Apply(tasks, "").Select(t => t.Title));
         Assert.Equal(new[] { "c" }, new TaskViewConfig().Apply(tasks, "إبرة").Select(t => t.Title));
         Assert.Equal(new[] { "a", "b", "c" }, new TaskViewConfig { Sort = SortKey.Title, Ascending = true }.Apply(tasks, "").Select(t => t.Title));
     }
@@ -280,14 +280,14 @@ public class TrackingTests
         var t = DateTime.Today.AddHours(9);
         var s = new FocusSession
         {
-            Title = "VSL", Start = t, PlannedEnd = t.AddHours(1),
-            WorkApps = { new BlockedApp { BundleId = "premiere.exe" } }, Keywords = { "العميل" }, WorkSites = { "instagram.com" },
+            Title = "العمل", Start = t, PlannedEnd = t.AddHours(1),
+            WorkApps = { new BlockedApp { BundleId = "writer.exe" } }, Keywords = { "التقرير" }, WorkSites = { "instagram.com" },
             ExcludedSites = new() { "instagram.com/reels" },
         };
         var evs = new List<ActivityEvent>
         {
-            Ev("premiere.exe", t, 20, title: "العميل.prproj"),
-            Ev("premiere.exe", t.AddMinutes(20), 10, title: "other.prproj"),
+            Ev("writer.exe", t, 20, title: "التقرير.docx"),
+            Ev("writer.exe", t.AddMinutes(20), 10, title: "other.prproj"),
             Ev("chrome.exe", t.AddMinutes(30), 5, "https://www.instagram.com/someone"),
             Ev("chrome.exe", t.AddMinutes(35), 5, "https://www.instagram.com/reels/abc"),
         };

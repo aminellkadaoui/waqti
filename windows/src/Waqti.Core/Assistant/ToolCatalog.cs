@@ -125,7 +125,7 @@ public static class ToolCatalog
 
     private static (string, JsonNode)[] BlockFields() => new (string, JsonNode)[]
     {
-        ("name", Str("List name, e.g. «السكربتات»")),
+        ("name", Str("List name, e.g. «الدراسة»")),
         ("sites", Strings("Replace the blocked sites/pages, e.g. instagram.com, youtube.com/shorts")),
         ("add_sites", Strings("Sites or pages to add to the block")),
         ("remove_sites", Strings("Sites to remove (refused while locked)")),

@@ -84,7 +84,7 @@ public static class FeatureAudit
             I("blocking_service", f.BlockingServiceInstalled, "خدمة حظر المواقع", "Website-blocking service",
                 "الحظر › «تثبيت خدمة الحظر» (موافقة المسؤول مرة واحدة) لتُحظر المواقع في كل المتصفحات.", "Blocks › «Install the blocking service» (administrator approval once) so sites are blocked in every browser."),
             I("extension", f.ExtensionConnected, "إضافة المتصفح", "Browser extension",
-                "الحظر › «إضافة المتصفح»: حمّلها في Brave/Chrome/Edge لحظر أجزاء من المواقع مثل Reels وShorts.", "Blocks › «Browser extension»: load it in Brave/Chrome/Edge to block parts of sites like Reels and Shorts."),
+                "الحظر › «إضافة المتصفح»: حمّلها في Chrome/Edge/Brave لحظر أجزاء من المواقع مثل Reels وShorts.", "Blocks › «Browser extension»: load it in Chrome/Edge/Brave to block parts of sites like Reels and Shorts."),
             I("block_lists", f.BlockLists > 0, "قوائم الحظر", "Block lists",
                 "الحظر › «حظر جديد»: أضف المواقع والتطبيقات، واختر جدولًا وقفلًا.", "Blocks › «New block»: add sites and apps, pick a schedule and a lock."),
             I("locks", f.LockedLists > 0, "أقفال الحظر", "Block locks",

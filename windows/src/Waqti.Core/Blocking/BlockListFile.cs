@@ -44,7 +44,7 @@ public static class BlockListFile
         public Failure(string message) : base(message) { }
         public static Failure NotJson => new(L.T("الملف ليس JSON صالحًا. اطلب من الذكاء الاصطناعي أن يعطيك الملف فقط، دون أي كلام قبله أو بعده."));
         public static Failure WrongFormat => new(L.T("هذا ليس ملف قائمة حظر من وقتي: يجب أن يحتوي على \"format\": \"waqti-block-list\"."));
-        public static Failure NoName => new(L.T("الملف بلا اسم: أضف \"name\" مثل \"السكربتات\"."));
+        public static Failure NoName => new(L.T("الملف بلا اسم: أضف \"name\" مثل \"الدراسة\"."));
         public static Failure Empty => new(L.T("القائمة فارغة: لا مواقع ولا قواعد ولا تطبيقات."));
     }
 
@@ -169,7 +169,7 @@ public static class BlockListFile
         You will help me build a website/app block list for my focus app «وقتي» (Waqti). Talk to me in {{lang}}, short and friendly, one question at a time.
 
         1. Interview me first. Ask, one by one:
-           - What task will I do in the focus sessions that use this list? (This becomes the list's name, e.g. «السكربتات» or «البحث».)
+           - What task will I do in the focus sessions that use this list? (This becomes the list's name, e.g. «الدراسة» or «البحث».)
            - Which websites do I NEED for this task, and which exact parts of them? (e.g. Instagram profiles of creators for research, a YouTube video someone sent me.)
            - Which websites or parts distract me? (e.g. the Instagram feed and Reels tab, YouTube home, Shorts, recommendations.)
            - Which Windows programs distract me during this task? (e.g. Discord, WhatsApp, Telegram, games.)
