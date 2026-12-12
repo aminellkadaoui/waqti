@@ -196,14 +196,16 @@ public sealed class PeriodReportView : Screen
             Ui.IconBtn("chevron.back", () => { _anchor = Move(_period, _anchor, -1); Render(); }, null, 16),
             new TextBlock { Text = IntervalTitle(r), MinWidth = 150, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             next);
-        var header = Ui.Bar(new Control[] { Ui.ScreenTitle(L.T("التقارير")) },
-            new Control[]
-            {
-                Ui.Segmented(Enum.GetValues<Period>().Select(PeriodTitle).ToList(), (int)_period, i => { _period = (Period)i; Render(); }, 360),
-                nav,
-                Ui.Btn(L.T("تصدير…"), () => _ = Export(now)),
-                Ui.Btn(L.T("تقرير مخصص…"), () => Main.ShowPopup(new CustomReportView(), 980)),
-            }, 10);
+        // Two rows, so nothing is cut off at the window's minimum width.
+        var header = Ui.V(10,
+            Ui.Bar(new Control[] { Ui.ScreenTitle(L.T("التقارير")) },
+                new Control[]
+                {
+                    Ui.Btn(L.T("تصدير…"), () => _ = Export(now)),
+                    Ui.Btn(L.T("تقرير مخصص…"), () => Main.ShowPopup(new CustomReportView(), 980)),
+                }, 10),
+            Ui.Bar(new Control[] { Ui.Segmented(Enum.GetValues<Period>().Select(PeriodTitle).ToList(), (int)_period, i => { _period = (Period)i; Render(); }, 360) },
+                new Control[] { nav }, 10));
 
         var v = Ui.V(16, header);
         if (_message != null) v.Children.Add(Ui.Sec(_message, 12));

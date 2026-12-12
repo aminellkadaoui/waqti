@@ -40,7 +40,16 @@ public static class AppleJson
         try
         {
             if (!System.IO.File.Exists(path)) return null;
-            return JsonSerializer.Deserialize<T>(System.IO.File.ReadAllText(path), Options);
+            var text = System.IO.File.ReadAllText(path);
+            if (string.IsNullOrWhiteSpace(text)) return null;
+            try { return JsonSerializer.Deserialize<T>(text, Options); }
+            catch (JsonException)
+            {
+                // Damaged, or written by a newer app in a shape this one can't read: keep it aside before the app
+                // writes a fresh file over it, so nothing is lost silently.
+                Focus.Backup.KeepDamaged(path);
+                return null;
+            }
         }
         catch { return null; }
     }

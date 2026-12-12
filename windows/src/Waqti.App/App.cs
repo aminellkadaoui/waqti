@@ -148,6 +148,9 @@ public sealed class App : Application
                 SetupTray(state);
             };
             menu.Items.Add(block);
+            var warn = new NativeMenuItem { Header = L.T("تنبيهات التشتت"), ToggleType = NativeMenuItemToggleType.CheckBox, IsChecked = state.Settings.DistractionWarnings };
+            warn.Click += (_, _) => { state.Settings.DistractionWarnings = !state.Settings.DistractionWarnings; state.Settings.Save(); SetupTray(state); };
+            menu.Items.Add(warn);
             if (s.IsPaused)
             {
                 var resume = new NativeMenuItem { Header = L.T("استئناف") };

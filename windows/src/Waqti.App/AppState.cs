@@ -166,6 +166,7 @@ public sealed class AppState
         PrayerAlerts(now);
         Nag.Tick();
         PauseQuickFocusForPrayer(now);
+        if (_ticks % 15 == 0) WarnIfDistracted();
         OfferResumeIfReady();
         ExtensionBridge.Update(this);
         TrackingHost.Tick(this);
@@ -174,6 +175,22 @@ public sealed class AppState
         if (_ticks % 5400 == 0) { _ = AutoRefreshPrayers(); }            // every 3 hours
         if (_ticks % 5 == 0) Task.Run(RefreshServiceState);
         Pulse?.Invoke();
+    }
+
+    private DateTime _warnedAt = DateTime.MinValue;
+
+    /// <summary>3 minutes in a row on something that is not this session's work → one gentle warning (every 10 min at most).</summary>
+    private void WarnIfDistracted()
+    {
+        if (Snapshot.Running || !Settings.DistractionWarnings || Focus.Running is not { IsPaused: false } s) return;
+        var now = DateTime.Now;
+        var evs = Events(now.AddSeconds(-180), now);
+        if (evs.Count == 0) return;
+        var off = evs.Where(e => !FocusRules.IsOnTask(e, s)).Sum(e => e.Seconds);
+        if (off < 170 || (now - _warnedAt).TotalMinutes < 10) return;
+        _warnedAt = now;
+        var last = evs[^1];
+        Notifier.Show(L.T("انتبه: أنت خارج «%@»", s.Title), L.T("%@ ليس من عمل هذه الجلسة. عُد إلى ما خطّطت له.", last.Domain ?? last.AppName), NotifyKind.Distraction);
     }
 
     // MARK: «الصلاة أولًا»: resume a session or quick focus after the prayer

@@ -89,6 +89,7 @@ public static class TasksHost
                 var evs = _s.Calendar.Events(now.AddMinutes(-1), now.AddMinutes(1), includeHidden: true);
                 if (EventWork.SessionToStart(evs, _s.Focus.Running != null, now) is FocusSession session)
                 {
+                    session.PresetId = _s.Settings.RememberedPreset(session.Title);
                     _s.Focus.Start(session);
                     Notifier.Show(L.T("بدأت جلسة: %@", session.Title), L.T("حسب ما حددته لهذا الحدث في التقويم."), NotifyKind.Session);
                 }

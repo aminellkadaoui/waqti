@@ -96,22 +96,35 @@ changed in Settings and applies at once (the window rebuilds and flips direction
 | Updates | Settings › «التحديثات» and a sidebar card: checks GitHub releases at start and every 6 hours, shows the categorized notes, «تحديث الآن» downloads `Waqti-Windows-x64.zip`, swaps `Waqti.exe` (old copy renamed `Waqti.old.exe`, deleted at the next start) and restarts; offers «حدّث خدمة الحظر» when the service copy is older (`Platform/Updater.cs`). The exe's version comes from the repository's `VERSION` file |
 | Reports | Day / week / month / quarter / year with previous/next, KPIs with change vs the previous period, device vs focus chart, top apps / sites / projects, export CSV (Excel-friendly) or HTML |
 
+## Added for parity with the Mac (this round)
+
+| Area | Windows |
+|---|---|
+| Blocking | Cards with a live status and chips, stats strip, the 4-step editor (ماذا تحظر · متى · الاستراحة · القفل, with «يبدأ بعد وقت معيّن»), Instagram/YouTube rule chips, «القوالب» (template cards: «ابدأ 50 د», «تعديل», «نسخة»), AI block-list file import / export (`docs/block-list-format.md`), installed-programs picker (Uninstall registry keys + Start-menu shortcuts) |
+| Locks | All 12 Mac locks: math, another person's password (PBKDF2-SHA256), USB key (SetupAPI device serial), reason (+ `unlock-reasons.json`, «أسبابك السابقة»), until the next prayer; a met challenge opens the block for 15 minutes; locked blocks only get stricter (`LockGuard.Loosenings`) |
+| Browser extension | Read-only listener on `127.0.0.1:47615` (`GET /v1/rules`, `/v1/blocked`, same payload as `ExtensionBridge.swift`); the extension's files are embedded in the exe and written to `%APPDATA%\Waqt\browser-extension`; sites with allow rules stay out of the hosts file |
+| Focus | Block list per session (`presetID`, remembered per title), prayer pause at the get-ready time (`pauses`, excluded from stats), «ستقاطعها صلاة…» warning with «اجعلها تنتهي قبل الصلاة», resume card after the prayer, quick focus pauses for prayer too, distraction warnings |
+| Assistant | In-app chat (Claude, ChatGPT, Gemini, Ollama), the same tools as the Mac, `Waqti.exe --mcp` (stdio), Settings › «المساعد الذكي» › «اربط بـ Claude Desktop» |
+| Prayer | MUIS, JAKIM, Aladhan and manual sources with the guided monthly file, auto refresh, red banner, late marks, reminder card |
+| Tracking / reports | Hand labels (`activity-labels.json`), away entries with several activities, Wellbeing card, chart hover cards inside the plot, custom report, progress score and trends, end-of-day report, plan slips |
+| Tasks / sync | Sub-tasks, task ↔ event link, work presets, work per calendar event (+ sessions started by events), iPhone sync folder, «ما الجديد» |
+
+Files written by a newer app keep their unknown keys (`[JsonExtensionData]`), and a data file that can't be read is
+copied to `<name>.damaged-<time>` before anything new is written.
+
 ## Not done yet (known gaps)
 
-- **Calendar write / two-way sync** (Google Calendar API with OAuth): events cannot be created or edited here, and
-  prayer times are not written into a calendar. EventKit-only Mac features that depend on it are missing:
-  «ما الذي تستخدمه في هذا الحدث؟» (work defined per calendar event) and sessions started by calendar events.
-- **Path rules and exceptions** (`youtube.com/shorts`, exceptions list) need a browser extension, as on the Mac;
-  the hosts file only blocks whole hosts.
-- **Custom report** («تقرير مخصص») and the Mac report's progress score / trend lines; the Stats charts are simpler
-  (hover shows values, no axis labels).
+- **Calendar write / two-way sync**: iCal links are read-only, so events can't be created or edited here and prayer
+  times are not written into a calendar (`prayer-settings.json` event options).
+- **Wi-Fi sync with the iPhone** (`LANSyncServer`): needs X25519 key agreement, a QR-code image and Bonjour, which
+  .NET 8 doesn't ship. So the «رمز QR في غرفة أخرى» lock can't be chosen on Windows; a block locked that way (a
+  blocks.json copied from the Mac) stays locked here.
 - **Board drag-and-drop**: cards move between columns with right-click › status.
 - **Notifications** are Waqti's own small windows in the screen corner, not Windows toast notifications
   (those need a packaged app identity).
 - **Freeze** covers every screen and keeps itself on top, but Ctrl+Alt+Del / the Windows key can still reach
   the system — Windows does not let a normal app block them.
 - **Icons**: line icons drawn in the app (`Sym.cs`, Lucide shapes, ISC) stand in for SF Symbols; program icons and favicons are real.
-- Work presets (`work-presets.json`) and iCloud sync of the Mac app are not ported.
 - Not code-signed; no installer (a single exe in a zip).
 - The adhan file needs Windows Media Player's engine (missing on Windows “N” editions unless the Media Feature Pack is installed); Windows sounds play without it.
 

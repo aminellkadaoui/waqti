@@ -565,7 +565,9 @@ public sealed class BlockEditor : UserControl
                 var levels = Ui.Segmented(new[] { BlockLock.MathTitle(MathLevel.Easy), BlockLock.MathTitle(MathLevel.Medium), BlockLock.MathTitle(MathLevel.Hard) }, (int)l.Math,
                     i => { if (!_locked || i >= (int)o.Math) { l.MathLevel = (MathLevel)i; Render(); } }, 320);
                 var example = l.Math switch { MathLevel.Easy => "47 + 38", MathLevel.Medium => "47 × 38", _ => "(47 × 38) − 129" };
-                return Ui.V(8, levels, Ui.Sec(L.T("مثال: %@", example)),
+                var ex = Ui.Sec(example);
+                ex.FlowDirection = FlowDirection.LeftToRight;   // keeps "(47 × 38) − 129" in reading order
+                return Ui.V(8, levels, Ui.H(6, Ui.Sec(L.T("مثال: %@", "").Trim()), ex),
                     Ui.Stepper(() => L.T("%lld مسائل", l.MathProblems), l.MathProblems, _locked ? o.MathProblems : 1, 30, 1, n => l.MathCount = n),
                     Ui.Sec(L.T("أي خطأ يعيدك إلى البداية بمسائل جديدة، والنسخ واللصق ممنوعان."), 13, wrap: true));
             }

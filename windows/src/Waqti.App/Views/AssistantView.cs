@@ -100,7 +100,7 @@ public sealed class AssistantView : Screen
         if (Store.Items.Count == 0) v.Children.Add(Welcome());
         foreach (var it in Store.Items) v.Children.Add(Row(it));
         if (Store.Busy && Store.Waiting == null) v.Children.Add(new ProgressBar { IsIndeterminate = true, Width = 80, Height = 4, HorizontalAlignment = HorizontalAlignment.Left });
-        var holder = new Border { Child = v, HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 800 };
+        var holder = new Border { Child = v, HorizontalAlignment = HorizontalAlignment.Stretch, MaxWidth = 800 };
         holder.Width = double.NaN;
         _chat.Content = new Grid { Children = { holder } };
         Dispatcher.UIThread.Post(() => _scroll?.ScrollToEnd(), DispatcherPriority.Background);
