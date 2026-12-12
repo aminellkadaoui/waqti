@@ -92,6 +92,7 @@ struct StartSessionSheet: View {
 
     private func load() {
         title = focus.startTitle
+        if let m = focus.startMinutes { minutes = m; durationMode = 0 }
         let since = Calendar.current.date(byAdding: .day, value: -7, to: .now)!
         let evs = (try? tracker.db?.events(from: since, to: .now)) ?? []
         recentApps = Array(ActivitySummary.applications(evs).prefix(14))
@@ -117,7 +118,7 @@ struct StartSessionSheet: View {
         let s = FocusSession(title: title, taskID: focus.startTaskID, start: Date(), plannedEnd: durationMode == 1 ? max(endAt, Date().addingTimeInterval(300)) : Date().addingTimeInterval(TimeInterval(max(5, minutes) * 60)),
                              workApps: apps, workSites: pickedSites, keywords: kw, excludedSites: pickedExcluded, blockDistractions: blockDistractions)
         focus.start(s)
-        focus.startTitle = ""; focus.startTaskID = nil
+        focus.startTitle = ""; focus.startTaskID = nil; focus.startMinutes = nil
         dismiss()
     }
 }
@@ -209,11 +210,18 @@ struct SessionsView: View {
     @Environment(FocusStore.self) private var focus
     @Environment(ActivityTracker.self) private var tracker
     @Environment(PlanSlipStore.self) private var planSlips
+    @Environment(BlockEngine.self) private var blocks
+    @AppStorage("focusScreenMinutes") private var minutes = 25
+
+    private var todaySessions: [FocusSession] { focus.sessions.filter { Calendar.current.isDateInToday($0.start) } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
                 Text("جلسات التركيز").screenTitle()
+                Text("اليوم · \(todaySessions.count)").font(.callout).foregroundStyle(.secondary)
+                    .padding(.horizontal, 8).padding(.vertical, 2)
+                    .background(.quaternary.opacity(0.6), in: Capsule())
                 Spacer()
                 if let r = focus.running {
                     Text("جارية: \(r.title) · تنتهي \(clockFormatter.string(from: r.plannedEnd))").foregroundStyle(.green)
@@ -223,6 +231,12 @@ struct SessionsView: View {
                 }
             }
             .padding(20)
+            HStack(alignment: .top, spacing: 14) {
+                startCard
+                detailsCard
+            }
+            .frame(height: 320)
+            .padding(.horizontal, 20).padding(.bottom, 12)
             Text("في كل جلسة تحدد بنفسك ما يُعدّ عملًا وما يُعدّ تشتتًا، فيُقاس تركيزك على ما يجب أن تعمل عليه، لا على التطبيق المفتوح فقط.")
                 .foregroundStyle(.secondary).padding(.horizontal, 20).padding(.bottom, 10)
             if !planSlips.slips.isEmpty {
@@ -268,6 +282,109 @@ struct SessionsView: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - Focus screen cards (same order as the landing-page demo)
+
+extension SessionsView {
+    /// «ماذا ستنجز؟»: the title, a ring timer, the duration and the start button.
+    var startCard: some View {
+        VStack(spacing: 12) {
+            Text("ماذا ستنجز؟").font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            if let r = focus.running {
+                Text(r.title).font(.headline).lineLimit(1)
+            } else {
+                @Bindable var focus = focus
+                TextField("على ماذا ستعمل؟", text: $focus.startTitle).textFieldStyle(.roundedBorder).multilineTextAlignment(.center)
+            }
+            TimelineView(.periodic(from: .now, by: 1)) { ctx in ring(now: ctx.date) }
+                .frame(width: 150, height: 150)
+            if focus.running == nil {
+                Picker("المدة", selection: $minutes) {
+                    ForEach([25, 50, 90], id: \.self) { Text("\($0) د").tag($0) }
+                }
+                .pickerStyle(.segmented).labelsHidden().frame(width: 200)
+                Button { focus.startMinutes = minutes; focus.showStart = true } label: { Text("ابدأ الجلسة").padding(.horizontal, 10) }
+                    .buttonStyle(.borderedProminent)
+            } else if let r = focus.running {
+                Button("إنهاء الجلسة") { focus.finish(r.id) }
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    @ViewBuilder private func ring(now: Date) -> some View {
+        let r = focus.running
+        let total = r.map { $0.plannedEnd.timeIntervalSince($0.start) } ?? TimeInterval(minutes * 60)
+        let left = r.map { max(0, $0.plannedEnd.timeIntervalSince(now)) } ?? total
+        let progress = r == nil ? 0 : 1 - left / max(1, total)
+        ZStack {
+            Circle().stroke(.quaternary, lineWidth: 9)
+            Circle().trim(from: 0, to: progress).stroke(.purple, style: StrokeStyle(lineWidth: 9, lineCap: .round)).rotationEffect(.degrees(-90))
+            VStack(spacing: 2) {
+                Text(verbatim: String(format: "%d:%02d", Int(left) / 60, Int(left) % 60)).font(.system(size: 30, weight: .medium)).monospacedDigit()
+                Text(r == nil ? "جاهز" : "جارية").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(5)
+        .environment(\.layoutDirection, .leftToRight)
+    }
+
+    /// Work apps, what gets blocked, and today's sessions.
+    var detailsCard: some View {
+        let ref = focus.running ?? focus.sessions.last
+        let workSites = Set(ref?.workSites ?? [])
+        let workApps = Set((ref?.workApps ?? []).map(\.bundleID))
+        let lists = blocks.blocks.filter { !BlockList.isQuickFocus($0) }
+        let blockedSites = Array(Set(lists.flatMap(\.sites)).subtracting(workSites)).sorted().prefix(8)
+        let blockedApps = Array(Dictionary(lists.flatMap(\.apps).filter { !workApps.contains($0.bundleID) }.map { ($0.bundleID, $0) }, uniquingKeysWith: { a, _ in a }).values).sorted { $0.name < $1.name }.prefix(6)
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("تطبيقات العمل").font(.caption).foregroundStyle(.secondary)
+            if (ref?.workApps ?? []).isEmpty && workSites.isEmpty {
+                Text("تختارها عند بدء الجلسة.").font(.callout).foregroundStyle(.secondary)
+            } else {
+                FlowLayout(spacing: 6) {
+                    ForEach(ref?.workApps ?? []) { a in chip { AppIcon(bundleID: a.bundleID, size: 14) } text: { Text(a.name) } }
+                    ForEach(ref?.workSites ?? [], id: \.self) { s in chip { SiteIcon(domain: s, size: 14) } text: { Text(s) } }
+                }
+            }
+            Text("محظور أثناء الجلسة").font(.caption).foregroundStyle(.secondary).padding(.top, 2)
+            if blockedSites.isEmpty && blockedApps.isEmpty {
+                Text("لا توجد قوائم حظر بعد.").font(.callout).foregroundStyle(.secondary)
+            } else {
+                FlowLayout(spacing: 6) {
+                    ForEach(Array(blockedApps)) { a in chip(off: true) { AppIcon(bundleID: a.bundleID, size: 14) } text: { Text(a.name) } }
+                    ForEach(Array(blockedSites), id: \.self) { s in chip(off: true) { SiteIcon(domain: s, size: 14) } text: { Text(s) } }
+                }
+            }
+            Text("جلسات اليوم").font(.caption).foregroundStyle(.secondary).padding(.top, 2)
+            if todaySessions.isEmpty {
+                Text("لا توجد جلسات اليوم بعد.").font(.callout).foregroundStyle(.secondary)
+            }
+            ForEach(todaySessions.suffix(4)) { s in
+                HStack(spacing: 8) {
+                    RoundedRectangle(cornerRadius: 1.5).fill(.purple).frame(width: 3, height: 18)
+                    Text(verbatim: "\(clockFormatter.string(from: s.start))–\(clockFormatter.string(from: s.end))").monospacedDigit()
+                    Spacer()
+                    Text(s.title).foregroundStyle(.secondary).lineLimit(1)
+                }
+                .font(.callout)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func chip<I: View, T: View>(off: Bool = false, @ViewBuilder icon: () -> I, @ViewBuilder text: () -> T) -> some View {
+        HStack(spacing: 5) { icon(); text().lineLimit(1).truncationMode(.middle).frame(maxWidth: 200, alignment: .leading).fixedSize(horizontal: false, vertical: true).strikethrough(off).foregroundStyle(off ? .secondary : .primary) }
+            .font(.callout)
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .background(Color.primary.opacity(0.06), in: Capsule())
     }
 }
 

@@ -92,6 +92,8 @@ final class FocusStore {
     var showStart = false
     var startTitle = ""
     var startTaskID: UUID?
+    /// Duration picked on the Focus screen (25/50/90), used by the start sheet.
+    var startMinutes: Int?
 
     private let url: URL
     private var timer: Timer?

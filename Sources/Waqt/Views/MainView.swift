@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 enum AppSection: String, CaseIterable, Identifiable, Hashable {
@@ -44,7 +45,12 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
 }
 
 struct MainView: View {
-    @State private var selection: AppSection? = .activities
+    /// `--section prayer` (hidden launch argument) opens a screen directly, for screenshots.
+    @State private var selection: AppSection? = {
+        let a = CommandLine.arguments
+        if let i = a.firstIndex(of: "--section"), i + 1 < a.count, let s = AppSection(rawValue: a[i + 1]) { return s }
+        return .activities
+    }()
     @Environment(ProjectModel.self) private var projects
     @Environment(CalendarSync.self) private var calendar
     @Environment(ActivityTracker.self) private var tracker
@@ -73,6 +79,7 @@ struct MainView: View {
                 checkPrayersAtLaunch()
             }
             .onChange(of: showOnboarding) { if !showOnboarding { checkPrayersAtLaunch() } }
+            .task { await Self.snapshotIfAsked() }
             .onReceive(NotificationCenter.default.publisher(for: .showOnboarding)) { _ in showOnboarding = true }
     }
 
@@ -101,6 +108,7 @@ struct MainView: View {
                     row(.settings)
                 }
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) { SidebarPrayerFooter() }
             .navigationSplitViewColumnWidth(min: 200, ideal: 230)
         } detail: {
             VStack(spacing: 0) {
@@ -108,6 +116,18 @@ struct MainView: View {
                 detail
             }
         }
+    }
+
+    /// `--snapshot file.png` (hidden launch argument): saves the window as a picture after a few seconds,
+    /// for checking the layout without screen-recording permission.
+    @MainActor private static func snapshotIfAsked() async {
+        let a = CommandLine.arguments
+        guard let i = a.firstIndex(of: "--snapshot"), i + 1 < a.count else { return }
+        try? await Task.sleep(for: .seconds(4))
+        guard let view = NSApp.windows.first(where: { $0.isVisible && $0.frame.width > 500 })?.contentView?.superview,
+              let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: a[i + 1]))
     }
 
     /// Once per launch, while there are no prayer times for today (and not during onboarding).
@@ -170,6 +190,31 @@ struct MainView: View {
 
     private func row(_ s: AppSection) -> some View {
         Label(s.title, systemImage: s.symbol).tag(s)
+    }
+}
+
+/// Bottom of the sidebar: «العصر بعد 1:14:55» and «الاستعداد عند 14:40».
+struct SidebarPrayerFooter: View {
+    @Environment(PrayerStore.self) private var prayers
+
+    var body: some View {
+        if let next = prayers.next() {
+            TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                let now = ctx.date
+                let n = now < next.date ? next : (prayers.next(after: now) ?? next)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(n.prayer.localizedName) بعد \(countdownSeconds(from: now, to: n.date))")
+                        .font(.callout.weight(.medium)).monospacedDigit()
+                    if BlockEngine.prepMinutes > 0 {
+                        Text("الاستعداد عند \(clockFormatter.string(from: n.date.addingTimeInterval(TimeInterval(-BlockEngine.prepMinutes * 60))))")
+                            .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .overlay(alignment: .top) { Divider() }
+            }
+        }
     }
 }
 

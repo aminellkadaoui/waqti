@@ -11,6 +11,7 @@ struct ActivitiesView: View {
     @Environment(FocusStore.self) private var focus
     @Environment(EventWorkStore.self) private var eventWork
     @Environment(ProjectModel.self) private var projects
+    @Environment(PrayerLogStore.self) private var prayerLog
 
     enum Mode: String, CaseIterable { case unified = "موحّد", category = "حسب الفئة", chronological = "زمني"
         var title: String {
@@ -28,6 +29,7 @@ struct ActivitiesView: View {
     @State private var selection: ClosedRange<Date>?
     @State private var picked: TimelineBand.Picked?
     @State private var editingEvent: EventDraft?
+    @State private var summary = DaySummary()
 
     private var dayEnd: Date { Calendar.current.date(byAdding: .day, value: 1, to: day)! }
     private var isToday: Bool { Calendar.current.isDateInToday(day) }
@@ -44,6 +46,7 @@ struct ActivitiesView: View {
     var body: some View {
         VStack(spacing: 0) {
             if !tracker.hasAccessibility { accessibilityBanner }
+            summaryTiles
             TimelineBand(day: day, events: events, calendarEvents: calendarEvents(), prayers: prayerMarks(), selection: $selection, picked: $picked, onEditEvent: openEvent, isDistraction: distractionCheck())
                 .frame(height: TimelineBand.height(rows: calendarRowsCount))
                 .padding(.horizontal, 12)
@@ -60,6 +63,7 @@ struct ActivitiesView: View {
         .onAppear(perform: reload)
         .onChange(of: day) { selection = nil; picked = nil; reload() }
         .onChange(of: projects.filter) { selection = nil; reload() }
+        .onChange(of: selection) { computeSummary() }
         .onChange(of: picked) {
             if case .event = picked, projects.filter != nil { projects.filter = nil }
         }
@@ -140,6 +144,74 @@ struct ActivitiesView: View {
         } else {
             events = all
         }
+        computeSummary()
+    }
+
+    // MARK: Summary: productive · distractions · prayer (like the landing-page demo)
+
+    struct DaySummary: Equatable {
+        var productive: TimeInterval = 0
+        var distraction: TimeInterval = 0
+        var prayer: TimeInterval = 0
+        /// Apps whose time today was mostly off-task.
+        var distractingApps: Set<String> = []
+    }
+
+    private var summaryTiles: some View {
+        HStack(spacing: 10) {
+            summaryTile("وقت منتج", summary.productive, .blue)
+            summaryTile("مشتتات", summary.distraction, .red)
+            summaryTile("صلاة", summary.prayer, .orange)
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 10)
+    }
+
+    private func summaryTile(_ title: LocalizedStringKey, _ value: TimeInterval, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(durationText(value)).font(.title3.weight(.bold)).monospacedDigit().foregroundStyle(color)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    /// Productive = on-task time inside focus sessions / events with a work definition,
+    /// or, when the day has none, every app time that is not a distraction.
+    /// Prayer = prayer entries added by hand + prayer breaks detected after the adhan.
+    private func computeSummary() {
+        let evs = visible
+        let plans = workPlans()
+        let isBad = distractionCheck(plans)
+        var s = DaySummary()
+        var badByApp: [String: TimeInterval] = [:], allByApp: [String: TimeInterval] = [:]
+        for e in evs {
+            if let k = TimelineBand.kind(of: e, distraction: false) {
+                if k == .prayer { s.prayer += e.duration }
+                continue
+            }
+            allByApp[e.bundleID, default: 0] += e.duration
+            if isBad(e) {
+                s.distraction += e.duration
+                badByApp[e.bundleID, default: 0] += e.duration
+            } else if plans.isEmpty || inside(e, plans) {
+                s.productive += e.duration
+            }
+        }
+        s.distractingApps = Set(badByApp.filter { $0.value * 2 >= (allByApp[$0.key] ?? 0) }.keys)
+        // Prayer breaks detected from leaving the computer after the adhan.
+        let range = selection ?? (day...min(dayEnd, .now))
+        let dayEvents = projects.filter == nil ? events : ((try? tracker.db?.events(from: day, to: min(dayEnd, isToday ? .now : dayEnd))) ?? [])
+        for occ in prayers.occurrences() where occ.date >= range.lowerBound && occ.date < range.upperBound {
+            if case .onTime(_, let away) = prayerLog.check(occ, events: dayEvents).status { s.prayer += away }
+        }
+        if s != summary { summary = s }
+    }
+
+    private func inside(_ e: ActivityEvent, _ plans: [FocusSession]) -> Bool {
+        let mid = e.start.addingTimeInterval(e.duration / 2)
+        return plans.contains { mid >= $0.start && mid < ($0.endedAt ?? $0.plannedEnd) }
     }
 
     private var projectTitle: String {
@@ -220,7 +292,11 @@ struct ActivitiesView: View {
         } else {
             switch mode {
             case .unified:
-                List(ActivitySummary.unified(visible), children: \.children) { ActivityRowView(row: $0) }
+                let rows = ActivitySummary.unified(visible)
+                let longest = rows.map(\.duration).max() ?? 1
+                List(rows, children: \.children) { r in
+                    ActivityRowView(row: r, longest: longest, distracting: r.kind == .app && summary.distractingApps.contains(r.bundleID ?? r.id))
+                }
                     .listStyle(.inset)
             case .category:
                 ScrollView {
@@ -273,7 +349,9 @@ struct ActivitiesView: View {
 
     /// Every focus session and every calendar event that has a work definition on this day:
     /// activity inside them that is not part of the work counts as distraction.
-    private func distractionCheck() -> (ActivityEvent) -> Bool {
+    private func distractionCheck() -> (ActivityEvent) -> Bool { distractionCheck(workPlans()) }
+
+    private func workPlans() -> [FocusSession] {
         var plans = focus.sessions.filter { s in
             (s.endedAt ?? s.plannedEnd) > day && s.start < dayEnd && !(s.workApps.isEmpty && s.workSites.isEmpty && s.keywords.isEmpty)
         }
@@ -283,6 +361,10 @@ struct ActivitiesView: View {
                 if let r = eventWork.rule(for: e) { plans.append(r.session(for: e)) }
             }
         }
+        return plans
+    }
+
+    private func distractionCheck(_ plans: [FocusSession]) -> (ActivityEvent) -> Bool {
         guard !plans.isEmpty else { return { _ in false } }
         return { ev in
             let mid = ev.start.addingTimeInterval(ev.end.timeIntervalSince(ev.start) / 2)
@@ -296,15 +378,36 @@ struct ActivitiesView: View {
     }
 }
 
+/// One row of the app list: icon · name (with a «مشتت» tag) · a thin bar for the share of time · duration.
 struct ActivityRowView: View {
     let row: ActivityRow
+    var longest: TimeInterval = 0
+    var distracting = false
     var body: some View {
         HStack(spacing: 8) {
+            icon
+            Text(row.title).lineLimit(1).foregroundStyle(row.kind == .small ? .secondary : .primary)
+                .frame(minWidth: 80, maxWidth: 220, alignment: .leading)
+            if distracting {
+                Text("مشتت").font(.caption2.weight(.semibold)).foregroundStyle(.red)
+                    .padding(.horizontal, 5).padding(.vertical, 1)
+                    .background(.red.opacity(0.15), in: Capsule())
+            }
+            if row.kind == .app, longest > 0 {
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(.quaternary.opacity(0.6))
+                        Capsule().fill(distracting ? Color.red : Color.accentColor)
+                            .frame(width: max(3, g.size.width * min(1, row.duration / longest)))
+                    }
+                }
+                .frame(height: 5)
+            } else {
+                Spacer(minLength: 0)
+            }
             Text(durationText(row.duration))
                 .monospacedDigit().foregroundStyle(.secondary)
                 .frame(width: 64, alignment: .trailing)
-            icon
-            Text(row.title).lineLimit(1).foregroundStyle(row.kind == .small ? .secondary : .primary)
         }
     }
 

@@ -24,7 +24,10 @@ struct PrayerView: View {
                 }
                 .pickerStyle(.segmented).labelsHidden().frame(width: 260)
                 if tab == 1 { PrayerLogView() }
-                else if prayers.months.isEmpty { emptyState } else { monthTable }
+                else if prayers.months.isEmpty { emptyState } else {
+                    PrayerTodayOverview()
+                    monthTable
+                }
             }
             .padding(24)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -67,15 +70,6 @@ struct PrayerView: View {
                 }
             }
             Spacer()
-            if let next = prayers.next() {
-                TimelineView(.periodic(from: .now, by: 30)) { ctx in
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text("\(next.prayer.localizedName) بعد \(countdown(from: ctx.date, to: next.date))")
-                            .font(.title3.weight(.semibold)).monospacedDigit()
-                        Text(clockFormatter.string(from: next.date)).foregroundStyle(.secondary).monospacedDigit()
-                    }
-                }
-            }
             Menu("المصدر") {
                 Button("تحديث الآن") {
                     PrayerAutoRefresh.run(prayers, force: true)
@@ -211,6 +205,118 @@ struct PrayerView: View {
         }
         monthID = nil
         message = String(localized: "تم استيراد \(done.joined(separator: String(localized: "، "))). راجع المواقيت، ثم زامنها مع التقويم.")
+    }
+}
+
+// MARK: - Today: the next prayer with a live countdown, then today's list (like the landing-page demo)
+
+struct PrayerTodayOverview: View {
+    @Environment(PrayerStore.self) private var prayers
+    @Environment(PrayerLogStore.self) private var log
+    @Environment(ActivityTracker.self) private var tracker
+    @State private var checks: [String: PrayerCheck] = [:]
+
+    private var today: [PrayerStore.Occurrence] {
+        prayers.occurrences(includeSunrise: true).filter { Calendar.current.isDateInToday($0.date) }
+    }
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            HStack(alignment: .top, spacing: 14) {
+                nextCard(now: ctx.date).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                todayList(now: ctx.date).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+        }
+        .frame(height: 280)
+        .onAppear(perform: reload)
+        .onChange(of: tracker.revision) { if tracker.revision % 30 == 0 { reload() } }
+    }
+
+    @ViewBuilder private func nextCard(now: Date) -> some View {
+        if let n = prayers.next(after: now) {
+            let prep = n.date.addingTimeInterval(TimeInterval(-BlockEngine.prepMinutes * 60))
+            VStack(alignment: .leading, spacing: 6) {
+                Text("الصلاة القادمة").font(.callout).foregroundStyle(.orange)
+                Text("\(n.prayer.localizedName) · \(clockFormatter.string(from: n.date))").font(.title2.weight(.bold))
+                Text(verbatim: countdownSeconds(from: now, to: n.date))
+                    .font(.system(size: 34, weight: .medium)).monospacedDigit().padding(.top, 4)
+                if BlockEngine.prepMinutes > 0 {
+                    Text("الاستعداد يبدأ \(clockFormatter.string(from: prep))").font(.callout).foregroundStyle(.orange)
+                    PrepStripes().frame(height: 8).padding(.top, 6)
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .background(.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
+        } else {
+            Text("لا توجد مواقيت قادمة.").foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func todayList(now: Date) -> some View {
+        let next = prayers.next(after: now)
+        return VStack(alignment: .leading, spacing: 3) {
+            Text(relativeDay(Calendar.current.startOfDay(for: now), time: false))
+                .font(.callout).foregroundStyle(.secondary)
+                .padding(.horizontal, 8).padding(.vertical, 2)
+                .background(.quaternary.opacity(0.6), in: Capsule())
+                .padding(.bottom, 4)
+            ForEach(today) { o in row(o, isNext: o.id == next?.id, now: now) }
+        }
+    }
+
+    private func row(_ o: PrayerStore.Occurrence, isNext: Bool, now: Date) -> some View {
+        let sunrise = !o.prayer.isPrayer
+        let c = checks[o.id]
+        let prayed = c?.prayed
+        let onTime: Bool = { if c?.manual == true { return true }; if case .onTime = c?.status, c?.manual == nil { return true }; return false }()
+        return HStack(spacing: 10) {
+            Group {
+                if sunrise { Color.clear }
+                else if prayed == true { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
+                else if prayed == false { Image(systemName: "xmark.circle.fill").foregroundStyle(.red) }
+                else { Image(systemName: "circle").foregroundStyle(.tertiary) }
+            }
+            .frame(width: 18)
+            Text(o.prayer.localizedName).fontWeight(sunrise ? .regular : .medium)
+            Text(clockFormatter.string(from: o.date)).monospacedDigit()
+            Spacer()
+            if isNext {
+                Text("بعد \(countdownSeconds(from: now, to: o.date))").font(.callout.weight(.medium)).monospacedDigit().foregroundStyle(.orange)
+            } else if !sunrise, prayed == true, onTime {
+                Text("في وقتها").font(.callout).foregroundStyle(.green)
+            } else if !sunrise, o.date <= now, prayed == nil {
+                Button("صلّيت") { log.set(o, prayed: true); reload() }.buttonStyle(.borderless)
+            }
+        }
+        .foregroundStyle(sunrise ? .secondary : .primary)
+        .padding(.horizontal, 10).frame(height: 34)
+        .background(isNext ? Color.orange.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func reload() {
+        let day = Calendar.current.startOfDay(for: .now)
+        let evs = (try? tracker.db?.events(from: day.addingTimeInterval(-3600), to: .now)) ?? []
+        var m: [String: PrayerCheck] = [:]
+        for o in today where o.prayer.isPrayer { m[o.id] = log.check(o, events: evs) }
+        checks = m
+    }
+}
+
+/// Diagonal stripes for the get-ready slot before the adhan.
+struct PrepStripes: View {
+    var body: some View {
+        Canvas { ctx, size in
+            ctx.fill(Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 4), with: .color(.orange.opacity(0.15)))
+            ctx.clip(to: Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 4))
+            var x: CGFloat = -size.height
+            while x < size.width {
+                var p = Path()
+                p.move(to: CGPoint(x: x, y: size.height)); p.addLine(to: CGPoint(x: x + size.height, y: 0))
+                ctx.stroke(p, with: .color(.orange.opacity(0.5)), lineWidth: 3)
+                x += 7
+            }
+        }
     }
 }
 

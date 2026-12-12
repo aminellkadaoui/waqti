@@ -782,6 +782,32 @@
 "كل المهام الفرعية أُنجزت · أنجز المهمة الرئيسية؟" = "Toutes les sous-tâches sont terminées · Terminer la tâche parente ?";
 "إنجاز" = "Terminer";
 "بند" = "Élément";
+"تقويم جديد…" = "Nouveau calendrier…";
+"تقويم جديد" = "Nouveau calendrier";
+"الاسم" = "Nom";
+"مثال: الدراسة" = "ex. : Études";
+"اللون" = "Couleur";
+"الحساب" = "Compte";
+"إنشاء" = "Créer";
+"تعذّر إنشاء التقويم في هذا الحساب. جرّب حسابًا آخر." = "Impossible de créer le calendrier dans ce compte. Essaie un autre compte.";
+"وقت منتج" = "Temps productif";
+"مشتتات" = "Distractions";
+"مشتت" = "distraction";
+"اليوم · %lld" = "Aujourd’hui · %lld";
+"ماذا ستنجز؟" = "Que vas-tu terminer ?";
+"جاهز" = "Prêt";
+"جارية" = "En cours";
+"تطبيقات العمل" = "Apps de travail";
+"تختارها عند بدء الجلسة." = "Tu les choisis au début de la séance.";
+"محظور أثناء الجلسة" = "Bloqué pendant la séance";
+"لا توجد قوائم حظر بعد." = "Pas encore de listes de blocage.";
+"جلسات اليوم" = "Séances du jour";
+"لا توجد جلسات اليوم بعد." = "Pas encore de séance aujourd’hui.";
+"الاستعداد عند %@" = "Préparation à %@";
+"الصلاة القادمة" = "Prochaine prière";
+"الاستعداد يبدأ %@" = "Préparation dès %@";
+"لا توجد مواقيت قادمة." = "Aucun horaire à venir.";
+"بعد %@" = "dans %@";
 
 /* iPhone app (ios/scripts/ios_strings.py) */
 "%@ · %@" = "%1$@ · %2$@";

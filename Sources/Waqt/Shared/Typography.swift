@@ -24,6 +24,12 @@ func countdown(from now: Date, to target: Date) -> String {
     return String(format: "%d:%02d", mins / 60, mins % 60)
 }
 
+/// "1:14:55": hours, minutes and seconds left (live countdowns).
+func countdownSeconds(from now: Date, to target: Date) -> String {
+    let secs = max(0, Int(target.timeIntervalSince(now)))
+    return String(format: "%d:%02d:%02d", secs / 3600, secs % 3600 / 60, secs % 60)
+}
+
 let clockFormatter: DateFormatter = {
     let f = DateFormatter()
     f.dateFormat = "HH:mm"
