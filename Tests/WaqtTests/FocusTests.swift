@@ -7,12 +7,12 @@ final class FocusTests: XCTestCase {
     }
 
     func testKeywordsDecideFocusInsideAnApp() {
-        let s = FocusSession(title: "VSL", start: Date(timeIntervalSince1970: 0), plannedEnd: Date(timeIntervalSince1970: 3600),
-                             workApps: [BlockedApp(bundleID: "premiere", name: "Premiere")], workSites: ["instagram.com"], keywords: ["العميل"])
-        XCTAssertTrue(FocusRules.isOnTask(ev(0, 60, "premiere", "العميل VSL.prproj"), s))
-        XCTAssertFalse(FocusRules.isOnTask(ev(0, 60, "premiere", "client B.prproj"), s))       // same app, other project
-        XCTAssertTrue(FocusRules.isOnTask(ev(0, 60, "brave", "", url: "https://www.instagram.com/x"), s)) // research allowed
-        XCTAssertFalse(FocusRules.isOnTask(ev(0, 60, "brave", "", url: "https://youtube.com/watch"), s))
+        let s = FocusSession(title: "التقرير", start: Date(timeIntervalSince1970: 0), plannedEnd: Date(timeIntervalSince1970: 3600),
+                             workApps: [BlockedApp(bundleID: "pages", name: "Pages")], workSites: ["instagram.com"], keywords: ["التقرير"])
+        XCTAssertTrue(FocusRules.isOnTask(ev(0, 60, "pages", "التقرير النهائي.pages"), s))
+        XCTAssertFalse(FocusRules.isOnTask(ev(0, 60, "pages", "other project.pages"), s))       // same app, other project
+        XCTAssertTrue(FocusRules.isOnTask(ev(0, 60, "browser", "", url: "https://www.instagram.com/x"), s)) // research allowed
+        XCTAssertFalse(FocusRules.isOnTask(ev(0, 60, "browser", "", url: "https://youtube.com/watch"), s))
     }
 
     func testReportPercent() {
@@ -28,7 +28,7 @@ final class SiteFeatureTests: XCTestCase {
     func testInstagramReelsAndFeedAreNotWork() {
         let s = FocusSession(title: "script", start: Date(), plannedEnd: Date(), workSites: ["instagram.com"],
                              excludedSites: ["instagram.com/reels", "instagram.com/$"])
-        func ev(_ url: String) -> ActivityEvent { ActivityEvent(id: 0, start: Date(), end: Date(), bundleID: "brave", appName: "Brave", title: "", url: url) }
+        func ev(_ url: String) -> ActivityEvent { ActivityEvent(id: 0, start: Date(), end: Date(), bundleID: "browser", appName: "Browser", title: "", url: url) }
         XCTAssertTrue(FocusRules.isOnTask(ev("https://www.instagram.com/some.creator/"), s))
         XCTAssertTrue(FocusRules.isOnTask(ev("https://www.instagram.com/explore/search/"), s))
         XCTAssertFalse(FocusRules.isOnTask(ev("https://www.instagram.com/reels/abc"), s))

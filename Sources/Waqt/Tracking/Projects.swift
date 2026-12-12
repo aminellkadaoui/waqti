@@ -21,7 +21,7 @@ final class ProjectModel {
         didSet { UserDefaults.standard.set(calendarsShown, forKey: "projectCalendars") }
     }
 
-    /// Calendars that hold your own plans. Calendars with the same name (e.g. «البكلوريا» in iCloud
+    /// Calendars that hold your own plans. Calendars with the same name (e.g. «الدراسة» in iCloud
     /// and in Google) become ONE project; holidays, birthdays and subscriptions are left out.
     func usableCalendars(_ cal: CalendarSync) -> [EKCalendar] {
         guard cal.authorized else { return [] }

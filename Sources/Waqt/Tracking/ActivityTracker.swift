@@ -143,7 +143,7 @@ final class ActivityTracker {
 }
 
 /// Current page of the frontmost browser window, through the browser's own AppleScript dictionary.
-/// macOS asks once per browser ("Waqt wants to control Brave Browser").
+/// macOS asks once per browser ("Waqt wants to control <your browser>").
 enum BrowserURL {
     static let chromium: [String: String] = [
         "com.brave.Browser": "Brave Browser",

@@ -51,7 +51,7 @@ struct WorkPicker: View {
             }
             if let site = openSite, sites.contains(site) { featurePanel(site) }
             HStack {
-                TextField("أضف تطبيقًا أو موقعًا", text: $link, prompt: Text("Premiere أو instagram.com أو youtube.com/@channel")).onSubmit(addLink)
+                TextField("أضف تطبيقًا أو موقعًا", text: $link, prompt: Text("Pages أو instagram.com أو youtube.com/@channel")).onSubmit(addLink)
                 Button("إضافة", action: addLink)
                 Button("اختر تطبيقًا…", action: pickApps)
             }
@@ -111,7 +111,7 @@ struct WorkPicker: View {
         .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
     }
 
-    /// Saved selections («كتابة السكربت»، «مونتاج الفيديو») to reuse.
+    /// Saved selections («الكتابة»، «البحث») to reuse.
     private var presetBar: some View {
         HStack(spacing: 8) {
             Menu {
@@ -130,7 +130,7 @@ struct WorkPicker: View {
             } label: { Label("القوالب", systemImage: "square.stack") }
             .fixedSize()
             if naming {
-                TextField("اسم القالب", text: $presetName, prompt: Text("مثال: كتابة السكربت")).frame(maxWidth: 220).onSubmit(savePreset)
+                TextField("اسم القالب", text: $presetName, prompt: Text("مثال: الكتابة")).frame(maxWidth: 220).onSubmit(savePreset)
                 Button("حفظ", action: savePreset).disabled(presetName.trimmingCharacters(in: .whitespaces).isEmpty)
                 Button("إلغاء") { naming = false }
             } else {
@@ -212,7 +212,7 @@ struct WorkPicker: View {
         tabs = BrowserURL.openTabs(bundleID: b)
     }
 
-    /// A name without a dot is an app ("Premiere", "Notion"); anything with a dot is a site or link.
+    /// A name without a dot is an app ("Pages", "Notes"); anything with a dot is a site or link.
     private func addLink() {
         let text = link.trimmingCharacters(in: .whitespaces)
         defer { link = "" }

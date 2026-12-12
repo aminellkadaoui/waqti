@@ -76,7 +76,7 @@ struct AppIcon: View {
     }
 }
 
-/// "YouTube - Brave" → "YouTube": drop the browser's name from tab titles.
+/// "YouTube - Google Chrome" → "YouTube": drop the browser's name from tab titles.
 func cleanWindowTitle(_ t: String, app: String) -> String {
     for sep in [" - ", " — ", " – "] {
         for suffix in [app, "Brave", "Google Chrome", "Safari", "Microsoft Edge", "Arc"] where t.hasSuffix(sep + suffix) {

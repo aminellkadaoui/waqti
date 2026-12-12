@@ -102,8 +102,8 @@ final class UnlockLockTests: XCTestCase {
     // MARK: Reason
 
     func testWordCount() {
-        XCTAssertEqual(ReasonCheck.words("أريد أن أرد على رسالة مهمة من العميل"), 8)
-        XCTAssertEqual(ReasonCheck.words("I need to answer one client, now."), 6, "«I» is one letter")
+        XCTAssertEqual(ReasonCheck.words("أريد أن أرد على رسالة مهمة من الفريق"), 8)
+        XCTAssertEqual(ReasonCheck.words("I need to answer one friend, now."), 6, "«I» is one letter")
         XCTAssertEqual(ReasonCheck.words("a a a 1 2 3 ... !!"), 0, "single letters and numbers don't count")
         XCTAssertEqual(ReasonCheck.words("  "), 0)
         XCTAssertEqual(ReasonCheck.words("مرحبا،كيف\nالحال"), 3)

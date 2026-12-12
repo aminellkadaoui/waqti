@@ -53,7 +53,7 @@ final class AssistantStore {
 
     static var chips: [String] {
         [String(localized: "هل أستخدم كل قوة التطبيق؟"), String(localized: "كيف أبدأ جلسة تركيز؟"),
-         String(localized: "لخّص أسبوعي"), String(localized: "سوّ لي قائمة حظر للسكربتات")]
+         String(localized: "لخّص أسبوعي"), String(localized: "سوّ لي قائمة حظر للدراسة")]
     }
 
     // MARK: Chat
@@ -192,7 +192,7 @@ final class AssistantStore {
         - A locked block list can only get stricter. Never try to remove, loosen or switch off a locked list; explain that only the user can unlock it in Waqti › Blocks.
         - For «how do I…» questions use the guide below (or app_guide) and say where the button is.
         - «هل أستخدم كل قوة التطبيق؟» → call feature_usage_audit and list what's unused with one how-to line each.
-        - A block list for a kind of work (e.g. «السكربتات» for script writing): block distracting sites and apps, allow what the work needs; don't lock unless asked.
+        - A block list for a kind of work (e.g. «الدراسة» for studying): block distracting sites and apps, allow what the work needs; don't lock unless asked.
         Waqti guide:
         \(AppGuide.compact())
         """
@@ -203,12 +203,12 @@ final class AssistantStore {
     /// `--fake-chat` (hidden, with --snapshot): a sample conversation to check the layout.
     func loadSample() {
         items = [
-            Item(kind: .user, text: String(localized: "سوّ لي قائمة حظر للسكربتات")),
+            Item(kind: .user, text: String(localized: "سوّ لي قائمة حظر للدراسة")),
             Item(kind: .action(isError: false), text: String(localized: "قرأ القوائم الجاهزة")),
-            Item(kind: .action(isError: false), text: "أنشأ قائمة الحظر «السكربتات»"),
-            Item(kind: .assistant, text: "أنشأت قائمة «السكربتات»: تحظر instagram.com وtiktok.com وyoutube.com/shorts، وتسمح بـ docs.google.com. هل تريد أن أبدأ جلسة تركيز 50 دقيقة بها؟"),
+            Item(kind: .action(isError: false), text: "أنشأ قائمة الحظر «الدراسة»"),
+            Item(kind: .assistant, text: "أنشأت قائمة «الدراسة»: تحظر instagram.com وtiktok.com وyoutube.com/shorts، وتسمح بـ wikipedia.org. هل تريد أن أبدأ جلسة تركيز 50 دقيقة بها؟"),
             Item(kind: .user, text: "نعم، واقفلها ساعة"),
         ]
-        pending = Pending(call: ToolCall(id: "x", name: "update_block_list", args: [:]), text: "قفل قائمة الحظر «السكربتات»: مقفل حتى 18:00", locking: true)
+        pending = Pending(call: ToolCall(id: "x", name: "update_block_list", args: [:]), text: "قفل قائمة الحظر «الدراسة»: مقفل حتى 18:00", locking: true)
     }
 }

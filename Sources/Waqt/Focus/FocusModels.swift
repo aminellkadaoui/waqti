@@ -2,8 +2,8 @@ import Foundation
 import Observation
 
 /// A focus session: a stretch of time for one piece of work. The person decides, for THIS session,
-/// what is work and what is a distraction (Instagram can be research while writing a script),
-/// and optionally keywords of the project (e.g. «العميل»), so Premiere open on another project
+/// what is work and what is a distraction (Instagram can be research while writing a report),
+/// and optionally keywords of the project (e.g. «التقرير»), so the same app open on another project
 /// does not count as focus. At the end they review the session.
 struct FocusSession: Codable, Identifiable, Hashable {
     var id = UUID()
@@ -247,7 +247,7 @@ final class FocusStore {
     var startPresetID: UUID?
     var startPresetPicked = false
 
-    /// The block list used last for a session with this title (a calendar event's title, e.g. «السكربتات»).
+    /// The block list used last for a session with this title (a calendar event's title, e.g. «الدراسة»).
     static func rememberedPreset(for title: String) -> UUID? {
         let t = title.trimmingCharacters(in: .whitespaces)
         guard !t.isEmpty, let d = UserDefaults.standard.dictionary(forKey: "presetForTitle") as? [String: String] else { return nil }

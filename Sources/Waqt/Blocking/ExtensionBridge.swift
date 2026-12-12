@@ -64,7 +64,7 @@ final class ExtensionBridge {
         var app = "waqti"
         var version = 1
         var active: Bool
-        /// The block list's name, shown on the blocked page («هذا القسم محظور أثناء التركيز · السكربتات»).
+        /// The block list's name, shown on the blocked page («هذا القسم محظور أثناء التركيز · الدراسة»).
         var name: String?
         /// Unix seconds; nil when the block has no end (a list that is always on).
         var endsAt: Double?

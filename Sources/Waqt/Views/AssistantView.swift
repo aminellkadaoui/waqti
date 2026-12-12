@@ -135,7 +135,7 @@ struct AssistantView: View {
 
     private var input: some View {
         HStack(alignment: .bottom, spacing: 8) {
-            TextField("اكتب طلبك… مثل: ابدأ جلسة سكربتات 50 دقيقة", text: $store.draft, axis: .vertical)
+            TextField("اكتب طلبك… مثل: ابدأ جلسة مذاكرة 50 دقيقة", text: $store.draft, axis: .vertical)
                 .textFieldStyle(.plain)
                 .lineLimit(1...6)
                 .padding(10)
@@ -233,7 +233,7 @@ struct AssistantSettings: View {
         AssistantSetupCard()
         VStack(alignment: .leading, spacing: 8) {
             Text("التحكم بوقتي من Claude").font(.headline)
-            Text("خادم MCP محلي: يتكلم Claude مع وقتي على جهازك فقط. اطلب منه مثلًا: «ابدأ جلسة سكربتات 50 دقيقة واحظر إنستغرام».")
+            Text("خادم MCP محلي: يتكلم Claude مع وقتي على جهازك فقط. اطلب منه مثلًا: «ابدأ جلسة مذاكرة 50 دقيقة واحظر إنستغرام».")
                 .foregroundStyle(.secondary)
             HStack {
                 Button(desktopLinked ? "أعد الربط بـ Claude Desktop" : "اربط بـ Claude Desktop") { confirmDesktop = true }

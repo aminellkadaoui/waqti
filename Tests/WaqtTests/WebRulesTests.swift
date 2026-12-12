@@ -66,7 +66,7 @@ final class WebRulesTests: XCTestCase {
     }
 
     func testSystemBlockerLeavesSitesWithAllowRules() {
-        var b = BlockList.new("السكربتات")
+        var b = BlockList.new("الدراسة")
         b.sites = ["instagram.com", "instagram.com/reels", "tiktok.com", "youtube.com"]
         b.exceptions = ["instagram.com/*"]
         b.allowFromOutside = ["youtube.com/watch"]
@@ -101,7 +101,7 @@ final class WebRulesTests: XCTestCase {
         Here is your file:
         ```json
         {
-          "format": "waqti-block-list", "version": 1, "name": "السكربتات",
+          "format": "waqti-block-list", "version": 1, "name": "الدراسة",
           "block": ["https://www.instagram.com/reels/", "instagram.com/$", "youtube.com/shorts", "bad site"],
           "allow": ["instagram.com/*"],
           "allow_from_outside": ["youtube.com/watch"],
@@ -111,7 +111,7 @@ final class WebRulesTests: XCTestCase {
         ```
         """
         let p = try BlockListFile.parse(reply) { $0 == "WhatsApp" ? "net.whatsapp.WhatsApp" : nil }
-        XCTAssertEqual(p.list.name, "السكربتات")
+        XCTAssertEqual(p.list.name, "الدراسة")
         XCTAssertEqual(p.list.sites, ["instagram.com/reels", "instagram.com/$", "youtube.com/shorts"])
         XCTAssertEqual(p.list.exceptions, ["instagram.com/*"])
         XCTAssertEqual(p.list.allowFromOutside, ["youtube.com/watch"])
@@ -167,10 +167,10 @@ final class WebRulesTests: XCTestCase {
         XCTAssertEqual(ExtensionBridge.handle(method: "GET", path: "/v1/rules", headers: ["host": "127.0.0.1:47615", "origin": "https://evil.example"], payload: pay).0, 403)
         XCTAssertEqual(ExtensionBridge.handle(method: "GET", path: "/v1/rules", headers: ["host": "evil.example:47615"], payload: pay).0, 403)
         XCTAssertEqual(ExtensionBridge.handle(method: "POST", path: "/v1/rules", headers: ok, payload: pay).0, 404)
-        var b = BlockList.new("السكربتات"); b.sites = ["instagram.com/reels"]
+        var b = BlockList.new("الدراسة"); b.sites = ["instagram.com/reels"]
         let p = ExtensionBridge.payload(active: [b], sessionEndsAt: Date(timeIntervalSince1970: 100))
         XCTAssertTrue(p.active)
-        XCTAssertEqual(p.name, "السكربتات")
+        XCTAssertEqual(p.name, "الدراسة")
         XCTAssertEqual(p.endsAt, 100)
     }
 }

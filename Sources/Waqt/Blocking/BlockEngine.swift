@@ -463,10 +463,10 @@ final class BlockEngine {
         startQuickFocus(minutes: max(1, Int((q.remaining / 60).rounded(.up))), preset: preset)
     }
 
-    /// `--demo-preset` (hidden, snapshot runs only; never saved): a sample list «السكربتات» for screenshots.
+    /// `--demo-preset` (hidden, snapshot runs only; never saved): a sample list «الكتابة» for screenshots.
     func addDemoPreset() {
-        guard AppDelegate.snapshotRun, !blocks.contains(where: { $0.name == "السكربتات" }) else { return }
-        var b = BlockList.new("السكربتات")
+        guard AppDelegate.snapshotRun, !blocks.contains(where: { $0.name == "الكتابة" }) else { return }
+        var b = BlockList.new("الكتابة")
         for site in SiteRuleChips.all { for c in SiteRuleChips.defaults(site) { b.set(c, on: true) } }
         b.sites.append("tiktok.com")
         b.exceptions.append("instagram.com/natgeo")

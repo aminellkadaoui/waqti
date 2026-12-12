@@ -6,7 +6,7 @@ Used by «أنشئ قائمة بمساعدة الذكاء الاصطناعي» (
 {
   "format": "waqti-block-list",
   "version": 1,
-  "name": "السكربتات",
+  "name": "الدراسة",
   "block": ["instagram.com/$", "instagram.com/reels", "youtube.com/shorts", "tiktok.com"],
   "allow": ["instagram.com/*", "instagram.com/p/*"],
   "allow_from_outside": ["youtube.com/watch"],

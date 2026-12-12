@@ -99,7 +99,7 @@ struct PermissionsView: View {
     }
 }
 
-/// Automation permission for reading the browser's page (macOS "wants to control Brave").
+/// Automation permission for reading the browser's page (macOS "wants to control <your browser>").
 enum BrowserPermission {
     enum State { case granted, denied, notAsked, unknown }
     static let browsers = ["com.brave.Browser", "com.google.Chrome", "com.apple.Safari", "com.microsoft.edgemac", "company.thebrowser.Browser"]

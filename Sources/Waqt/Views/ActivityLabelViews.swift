@@ -76,7 +76,7 @@ struct LabelNoteEditor: View {
                 Text("عمل").tag(ActivityLabel.Kind.work)
             }
             .pickerStyle(.segmented)
-            TextField("الملاحظة", text: $note, prompt: Text("مثلًا: بحث للسكربت، أو تصفّح بلا هدف"))
+            TextField("الملاحظة", text: $note, prompt: Text("مثلًا: بحث للتقرير، أو تصفّح بلا هدف"))
                 .textFieldStyle(.roundedBorder)
                 .onSubmit(save)
             HStack {

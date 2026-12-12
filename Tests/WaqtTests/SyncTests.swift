@@ -94,11 +94,11 @@ final class SyncTests: XCTestCase {
     }
 
     func testTaskFileProjectsAndViews() {
-        let l = TaskStore.File(tasks: [], projects: ["VSL", "Mac only"], views: [TaskViewConfig(name: "Mac view")])
-        let r = TaskStore.File(tasks: [], projects: ["VSL", "iPhone only"], views: [TaskViewConfig(name: "iPhone view")])
+        let l = TaskStore.File(tasks: [], projects: ["Work", "Mac only"], views: [TaskViewConfig(name: "Mac view")])
+        let r = TaskStore.File(tasks: [], projects: ["Work", "iPhone only"], views: [TaskViewConfig(name: "iPhone view")])
         let out = SyncMerge.mergeTasks(local: l, localDate: local, remote: r, remoteDate: remote, base: [:], deletedHere: [])
         XCTAssertEqual(out.views.map(\.name), ["iPhone view"])                       // folder changed last
-        XCTAssertEqual(Set(out.projects), ["VSL", "Mac only", "iPhone only"])      // no project lost
+        XCTAssertEqual(Set(out.projects), ["Work", "Mac only", "iPhone only"])      // no project lost
         let out2 = SyncMerge.mergeTasks(local: l, localDate: remote, remote: r, remoteDate: local, base: [:], deletedHere: [])
         XCTAssertEqual(out2.views.map(\.name), ["Mac view"])
     }

@@ -55,7 +55,7 @@ enum ToolCatalog {
     private static func strings(_ d: String) -> JSONValue { ["type": "array", "description": .string(d), "items": ["type": "string"]] }
 
     static let blockFields: [String: JSONValue] = [
-        "name": str("List name, e.g. «السكربتات»"),
+        "name": str("List name, e.g. «الدراسة»"),
         "sites": strings("Replace the blocked sites/pages, e.g. instagram.com, youtube.com/shorts"),
         "add_sites": strings("Sites or pages to add to the block"),
         "remove_sites": strings("Sites to remove (refused while locked)"),

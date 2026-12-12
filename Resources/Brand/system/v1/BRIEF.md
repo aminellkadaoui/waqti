@@ -4,7 +4,7 @@
 
 **Positioning.** «وقتي» means "my time". It is a free, open-source macOS app that puts tasks, the user's real calendar, automatic time tracking, focus sessions with blocking, and official prayer times in one place. The promise is calm control over the day: you see your time, you own it, and nothing pulls you away from it.
 
-**Audience.** Arabic-speaking creators, students and editors first, with global Mac users as a second group. They live in pro tools (Premiere, Figma, Notion) and judge an app by its icon in the Dock.
+**Audience.** Arabic-speaking students, writers and knowledge workers first, with global Mac users as a second group. They live in everyday Mac apps (Notes, Safari, Pages) and judge an app by its icon in the Dock.
 
 **Personality.** Calm, disciplined, warm, clear. Calm does not mean sleepy, disciplined does not mean strict, and warm does not mean playful.
 
@@ -76,7 +76,7 @@ Wordmark: «وقتي» in **Thmanyah Sans Bold**, and "WAQTI" in SF Pro Semibold
 
 - **A · الواو.** The first letter of «وقتي» is drawn as one amber calligraphic stroke whose round head is a clock dial (ivory hands). It is Arabic, it is time, and it is one shape. Risk: Latin readers may first see a "9". The hands and the tapered tail reduce this, and in context the lockup settles it.
 - **B · قوس اليوم.** The sun's path from sunrise to sunset over an ivory horizon. Four prayer marks sit on the arc, the travelled part glows amber, and the sun is *now*. It shows the faith-aware side with no religious symbol and reads as "my day". Risk: the 18 px glyph is the least crisp of the three (it can look like a desk bell).
-- **C · الآن.** The day as rounded blocks (tasks, a dimmed past block, and an amber focus block), with an ivory playhead standing on the current moment. It speaks directly to editors and to the Timing-like tracking. It is the most "pro tool" of the three, but has the weakest Arabic identity, which the wordmark has to carry.
+- **C · الآن.** The day as rounded blocks (tasks, a dimmed past block, and an amber focus block), with an ivory playhead standing on the current moment. It speaks directly to the day timeline and to the Timing-like tracking. It is the most "pro tool" of the three, but has the weakest Arabic identity, which the wordmark has to carry.
 
 ## 5. Recommendation
 

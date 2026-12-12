@@ -7,7 +7,7 @@ enum DemoCalendar {
     static let calendars: [CalInfo] = [
         CalInfo(id: "work", title: String(localized: "العمل"), source: "iCloud", color: Color(red: 0.11, green: 0.50, blue: 0.95), editable: true),
         CalInfo(id: "home", title: String(localized: "شخصي"), source: "iCloud", color: Color(red: 0.20, green: 0.75, blue: 0.35), editable: true),
-        CalInfo(id: "clients", title: String(localized: "العملاء"), source: "Gmail", color: Color(red: 0.62, green: 0.35, blue: 0.90), editable: true),
+        CalInfo(id: "family", title: String(localized: "العائلة"), source: "iCloud", color: Color(red: 0.62, green: 0.35, blue: 0.90), editable: true),
         CalInfo(id: "study", title: String(localized: "الدراسة"), source: "Gmail", color: Color(red: 0.95, green: 0.75, blue: 0.10), editable: true),
         CalInfo(id: "birthdays", title: String(localized: "أعياد الميلاد"), source: String(localized: "أخرى"), color: Color(red: 0.55, green: 0.55, blue: 0.60), editable: false),
     ]
@@ -27,16 +27,16 @@ enum DemoCalendar {
         }
         for day in -45...45 {
             let wd = cal.component(.weekday, from: cal.date(byAdding: .day, value: day, to: today)!)
-            if wd != 6 && wd != 7 { add(day, 10, 2.5, String(localized: "مونتاج فيديو العميل"), 0) }
-            if day % 3 == 0 { add(day, 14.5, 0.75, String(localized: "مكالمة مع العميل"), 2, place: "Google Meet") }
+            if wd != 6 && wd != 7 { add(day, 10, 2.5, String(localized: "العمل العميق"), 0) }
+            if day % 3 == 0 { add(day, 14.5, 0.75, String(localized: "قراءة"), 1) }
             if day % 2 == 0 { add(day, 17.25, 1, String(localized: "رياضة"), 1, place: String(localized: "النادي")) }
-            if day % 4 == 1 { add(day, 20.5, 1.5, String(localized: "مراجعة البكالوريا"), 3) }
+            if day % 4 == 1 { add(day, 20.5, 1.5, String(localized: "مذاكرة"), 3) }
         }
-        add(0, 11, 1, String(localized: "اجتماع الفريق"), 2)
-        add(0, 8, 0.5, String(localized: "فطور مع العائلة"), 1)
-        add(0, 0, 1, String(localized: "تسليم مشروع الإعلان"), 0, allDay: true)
+        add(0, 11, 1, String(localized: "اجتماع الفريق"), 0, place: "Google Meet")
+        add(0, 8, 0.5, String(localized: "فطور مع العائلة"), 2)
+        add(0, 0, 1, String(localized: "تسليم التقرير"), 0, allDay: true)
         add(2, 0, 1, String(localized: "عيد ميلاد أحمد"), 4, allDay: true)
-        add(5, 0, 3, String(localized: "سفر إلى مراكش"), 1, allDay: true)
+        add(5, 0, 3, String(localized: "سفر"), 1, allDay: true)
         add(1, 9, 1, String(localized: "طبيب الأسنان"), 1, place: String(localized: "عيادة النور"))
         return out
     }
@@ -55,7 +55,7 @@ enum DemoCalendar {
                                               .maghrib: ClockTime(hour: 18, minute: 30), .isha: ClockTime(hour: 19, minute: 52)]
                 return PrayerDay(date: cal.dateComponents([.year, .month, .day], from: d), times: t)
             }
-            return PrayerMonth(city: "Casablanca", source: "demo", timeZoneID: TimeZone.current.identifier, days: days, importedAt: .now)
+            return PrayerMonth(city: "مكة المكرمة", source: "demo", timeZoneID: TimeZone.current.identifier, days: days, importedAt: .now)
         }
     }
 

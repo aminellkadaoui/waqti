@@ -360,7 +360,7 @@ enum BlockListExport {
 
 // MARK: - Templates
 
-/// Ready-made lists («السكربتات», «المونتاج», «البحث», «الدراسة»). Using one adds it as a normal list.
+/// Ready-made lists («الكتابة», «العمل العميق», «البحث», «الدراسة»). Using one adds it as a normal list.
 enum BlockTemplates {
     struct Template: Identifiable {
         var id: String { name }
@@ -384,10 +384,10 @@ enum BlockTemplates {
         }
         let social = ["tiktok.com", "x.com", "facebook.com", "snapchat.com", "reddit.com", "threads.net"]
         return [
-            make(String(localized: "السكربتات"), "doc.text") { b in
+            make(String(localized: "الكتابة"), "doc.text") { b in
                 pageRules(&b); b.sites += social
             },
-            make(String(localized: "المونتاج"), "film") { b in
+            make(String(localized: "العمل العميق"), "brain.head.profile") { b in
                 pageRules(&b); b.sites += social + ["netflix.com", "twitch.tv"]; b.apps = chat
             },
             make(String(localized: "البحث"), "magnifyingglass") { b in

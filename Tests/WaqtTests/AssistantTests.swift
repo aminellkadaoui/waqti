@@ -177,7 +177,7 @@ final class AssistantTests: XCTestCase {
     func testCreateBlockListWithScheduleAndLock() {
         let now = Date()
         let (t, lists) = toolbox(now: now)
-        let r = t.call("create_block_list", ["name": "السكربتات", "sites": ["https://www.Instagram.com/reels/", "tiktok.com"],
+        let r = t.call("create_block_list", ["name": "الدراسة", "sites": ["https://www.Instagram.com/reels/", "tiktok.com"],
                                              "exceptions": ["instagram.com/natgeo"], "apps": ["com.apple.Music"],
                                              "schedule": ["slots": [["days": ["sun", "mon"], "start": "09:00", "end": "12:30"]]],
                                              "lock": ["kind": "timer", "minutes": 60], "enabled": true])
@@ -190,7 +190,7 @@ final class AssistantTests: XCTestCase {
         XCTAssertEqual(b.lock.kind, .timer)
         XCTAssertEqual(b.lock.until!.timeIntervalSince(now), 3600, accuracy: 1)
         XCTAssertTrue(b.enabled)
-        XCTAssertTrue(t.call("create_block_list", ["name": "السكربتات"]).isError)   // duplicate name
+        XCTAssertTrue(t.call("create_block_list", ["name": "الدراسة"]).isError)   // duplicate name
         XCTAssertTrue(t.call("create_block_list", ["name": "x", "sites": ["not a site"]]).isError)
     }
 
@@ -207,20 +207,20 @@ final class AssistantTests: XCTestCase {
 
     func testTasks() {
         let (t, _) = toolbox()
-        XCTAssertFalse(t.call("add_task", ["title": "Script VSL", "due": "2026-12-20", "project": "VSL", "notes": "hook first"]).isError)
+        XCTAssertFalse(t.call("add_task", ["title": "Weekly report", "due": "2026-12-20", "project": "Work", "notes": "intro first"]).isError)
         let list = t.call("list_tasks", [:])
         XCTAssertEqual(list.value["count"]?.int, 1)
         XCTAssertEqual(list.value["tasks"]?.array?.first?["due"]?.string, "2026-12-20")
-        XCTAssertFalse(t.call("complete_task", ["task": "script vsl"]).isError)
+        XCTAssertFalse(t.call("complete_task", ["task": "weekly report"]).isError)
         XCTAssertEqual(t.tasks.tasks.first?.status, .done)
         XCTAssertNotNil(t.tasks.tasks.first?.completedAt)
         XCTAssertTrue(t.call("complete_task", ["task": "nothing like this"]).isError)
     }
 
     func testFocusSessionLifecycle() {
-        var b = BlockList.new("السكربتات"); b.sites = ["x.com"]
+        var b = BlockList.new("الدراسة"); b.sites = ["x.com"]
         let (t, _) = toolbox(blocks: [b])
-        XCTAssertFalse(t.call("start_focus_session", ["title": "سكربت", "minutes": 50, "block_list": "السكربتات"]).isError)
+        XCTAssertFalse(t.call("start_focus_session", ["title": "مذاكرة", "minutes": 50, "block_list": "الدراسة"]).isError)
         XCTAssertEqual(t.focus.running?.presetID, b.id)
         XCTAssertFalse(t.call("pause_focus_session", [:]).isError)
         XCTAssertTrue(t.focus.running?.isPaused ?? false)
@@ -312,13 +312,13 @@ final class AssistantTests: XCTestCase {
                   #"data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"حسنًا"}}"#,
                   #"data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"tu_1","name":"add_task","input":{}}}"#,
                   #"data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"title\":"}}"#,
-                  #"data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\"سكربت\"}"}}"#,
+                  #"data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\"مذاكرة\"}"}}"#,
                   #"data: {"type":"content_block_stop","index":1}"#] {
             text += try p.feed(l).joined()
         }
         let calls = p.finish()
         XCTAssertEqual(text, "حسنًا")
-        XCTAssertEqual(calls, [ToolCall(id: "tu_1", name: "add_task", args: ["title": "سكربت"])])
+        XCTAssertEqual(calls, [ToolCall(id: "tu_1", name: "add_task", args: ["title": "مذاكرة"])])
         var e = StreamParser(provider: .claude)
         XCTAssertThrowsError(try e.feed(#"data: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"#))
     }

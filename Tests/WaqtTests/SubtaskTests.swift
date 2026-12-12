@@ -19,10 +19,10 @@ final class SubtaskTests: XCTestCase {
     func testAddSubtaskInheritsProjectAndKeepsOrder() {
         let s = store()
         let p = s.add(title: "Parent")
-        s.update(p) { $0.project = "VSL" }
+        s.update(p) { $0.project = "Work" }
         let a = s.addSubtask(to: p, title: "A")!, b = s.addSubtask(to: p, title: "B")!
         XCTAssertEqual(s.subtasks(of: p).map(\.title), ["A", "B"])
-        XCTAssertEqual(s.tasks.first { $0.id == a }?.project, "VSL")
+        XCTAssertEqual(s.tasks.first { $0.id == a }?.project, "Work")
         XCTAssertEqual(s.tasks.first { $0.id == b }?.parentID, p)
         s.moveSubtask(b, to: 0)
         XCTAssertEqual(s.subtasks(of: p).map(\.title), ["B", "A"])
@@ -138,7 +138,7 @@ final class SubtaskTests: XCTestCase {
     func testOldJSONWithoutParentStillDecodes() throws {
         let json = """
         {"tasks":[{"id":"6F1C2C4E-1111-4A4A-9C9C-000000000001","title":"Old","status":"notStarted","dueHasTime":false,
-        "blocks":[],"createdAt":700000000}],"projects":["VSL"],"views":[]}
+        "blocks":[],"createdAt":700000000}],"projects":["Work"],"views":[]}
         """
         let f = try JSONDecoder().decode(TaskStore.File.self, from: Data(json.utf8))
         XCTAssertEqual(f.tasks.first?.title, "Old")

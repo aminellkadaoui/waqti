@@ -34,7 +34,7 @@ struct StartSessionSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("جلسة تركيز جديدة").font(Typo.heading(22))
             Form {
-                TextField("على ماذا ستعمل؟", text: $title, prompt: Text("مثال: سكربت فيديو للعميل"))
+                TextField("على ماذا ستعمل؟", text: $title, prompt: Text("مثال: مذاكرة الفصل الثالث"))
                 Picker("المدة", selection: $durationMode) {
                     Text("مدة محددة").tag(0)
                     Text("حتى ساعة معينة").tag(1)
@@ -63,14 +63,14 @@ struct StartSessionSheet: View {
                     }
                 }
                 Section {
-                    TextField("كلمات المشروع", text: $keywords, prompt: Text("مثال: اسم المشروع، VSL"))
-                    Text("اكتب كلمات تظهر في اسم الملف أو المجلد أو عنوان الصفحة. هكذا يُحسب وقتك في Premiere على هذا المشروع فقط، لا على أي مشروع آخر.")
+                    TextField("كلمات المشروع", text: $keywords, prompt: Text("مثال: اسم المشروع، التقرير"))
+                    Text("اكتب كلمات تظهر في اسم الملف أو المجلد أو عنوان الصفحة. هكذا يُحسب وقتك في التطبيق على هذا المشروع فقط، لا على أي مشروع آخر.")
                         .font(.caption).foregroundStyle(.secondary)
                 } header: { Text("ما المشروع؟") }
                 Section {
                     WorkPicker(apps: $pickedApps, sites: $pickedSites, excluded: $pickedExcluded, keywords: $keywords)
                 } header: { Text("ما الذي يُعدّ عملًا في هذه الجلسة؟") } footer: {
-                    Text("كل شيء آخر يُحسب تشتتًا. مثلًا: إن كنت تكتب سكربتًا وتحتاج Instagram للبحث، اختره هنا.").font(.caption)
+                    Text("كل شيء آخر يُحسب تشتتًا. مثلًا: إن كنت تكتب تقريرًا وتحتاج Instagram للبحث، اختره هنا.").font(.caption)
                 }
             }
             .formStyle(.grouped)
@@ -116,7 +116,7 @@ struct StartSessionSheet: View {
         if let m = focus.startMinutes { minutes = m; durationMode = 0 }
         endBeforePrayer = focus.startEndBeforePrayer; focus.startEndBeforePrayer = false
         if AppDelegate.snapshotRun, CommandLine.arguments.contains("--demo-preset") {
-            engine.addDemoPreset(); focus.startPresetID = engine.presets.first { $0.name == "السكربتات" }?.id; focus.startPresetPicked = true
+            engine.addDemoPreset(); focus.startPresetID = engine.presets.first { $0.name == "الكتابة" }?.id; focus.startPresetPicked = true
         }
         if focus.startPresetPicked { preset = focus.startPresetID; presetTouched = true }
         else if let p = FocusStore.rememberedPreset(for: title), engine.presets.contains(where: { $0.id == p }) { preset = p }

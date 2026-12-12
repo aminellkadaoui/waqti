@@ -112,7 +112,7 @@
 "اعرض العناصر الأقل من 5 د" = "Show items under 5 min";
 "اعرضه كـ%@" = "Show as %@";
 "اكتب النص كما هو تمامًا لفتح القفل" = "Type the text exactly to unlock";
-"اكتب كلمات تظهر في اسم الملف أو المجلد أو عنوان الصفحة. هكذا يُحسب وقتك في Premiere على هذا المشروع فقط، لا على أي مشروع آخر." = "Type words that appear in the file name, folder or page title. That way your time in Premiere counts for this project only, not for any other project.";
+"اكتب كلمات تظهر في اسم الملف أو المجلد أو عنوان الصفحة. هكذا يُحسب وقتك في التطبيق على هذا المشروع فقط، لا على أي مشروع آخر." = "Type words that appear in the file name, folder or page title. That way your time in the app counts for this project only, not for any other project.";
 "اكتب ملاحظة…" = "Write a note…";
 "اكتب موقعًا واضغط Enter، مثل instagram.com أو youtube.com/shorts" = "Type a site and press Enter, e.g. instagram.com or youtube.com/shorts";
 "الآن" = "Now";
@@ -384,7 +384,7 @@
 "كل النشاطات" = "All activities";
 "كل النشاطات الخام" = "All raw activities";
 "كل بياناتك محفوظة على جهازك فقط في ~/Library/Application Support/Waqt. لا يوجد خادم ولا حساب." = "All your data is stored only on your Mac, in ~/Library/Application Support/Waqt. There’s no server and no account.";
-"كل شيء آخر يُحسب تشتتًا. مثلًا: إن كنت تكتب سكربتًا وتحتاج Instagram للبحث، اختره هنا." = "Everything else counts as distraction. For example, if you’re writing a script and need Instagram for research, choose it here.";
+"كل شيء آخر يُحسب تشتتًا. مثلًا: إن كنت تكتب تقريرًا وتحتاج Instagram للبحث، اختره هنا." = "Everything else counts as distraction. For example, if you’re writing a report and need Instagram for research, choose it here.";
 "كل يوم" = "Every day";
 "كلمات المشروع" = "Project keywords";
 "كنت بعيدًا %@. سجّل ذلك ليظهر في يومك." = "You were away for %@. Log it so it shows up in your day.";
@@ -442,8 +442,8 @@
 "متوسط التركيز" = "Average focus";
 "متوسط القيام بعد %lld د" = "On average, up after %lld min";
 "متى يعمل حظر «%@»؟" = "When does “%@” run?";
-"مثال: اسم المشروع، VSL" = "e.g. project name, VSL";
-"مثال: سكربت فيديو للعميل" = "e.g. client video script";
+"مثال: اسم المشروع، التقرير" = "e.g. project name, report";
+"مثال: مذاكرة الفصل الثالث" = "e.g. study chapter three";
 "مثلًا: صلاة، اجتماع، استراحة" = "e.g. prayer, meeting, break";
 "مجمّد حتى %@" = "Frozen until %@";
 "محاولات فتح المحظور اليوم: %lld" = "Attempts to open blocked items today: %lld";
@@ -568,7 +568,7 @@
 "مثال: Instagram محظور" = "Example: Instagram is blocked";
 "بواسطة «دراسة». ركّز، وعُد إليه لاحقًا." = "By “Study”. Focus, and come back to it later.";
 "أضف تطبيقًا أو موقعًا" = "Add an app or site";
-"Premiere أو instagram.com أو youtube.com/@channel" = "Premiere, instagram.com or youtube.com/@channel";
+"Pages أو instagram.com أو youtube.com/@channel" = "Pages, instagram.com or youtube.com/@channel";
 "اختر تطبيقًا…" = "Choose an app…";
 "اختر الأجزاء التي تستخدمها من هذا الموقع" = "Choose the parts of this site you use";
 "اسم القالب" = "Template name";
@@ -587,7 +587,7 @@
 "لا توجد قوالب بعد" = "No templates yet";
 "لك (For You)" = "For You";
 "ما الذي تستخدمه من %@؟" = "What do you use on %@?";
-"مثال: كتابة السكربت" = "e.g. Script writing";
+"مثال: الكتابة" = "e.g. Writing";
 "%@ ليس من عمل هذه الجلسة. عُد إلى ما خطّطت له." = "%@ isn’t part of this session’s work. Get back to what you planned.";
 "استعد لصلاة %@" = "Get ready for %@";
 "الأذان بعد %lld دقائق: وقت الوضوء والاستعداد." = "Adhan in %lld minutes: time for wudu and getting ready.";
@@ -855,7 +855,7 @@
 "كل ما استُخدم في هذا الوقت تشتت" = "Everything used in this time is distraction";
 "كل ما استُخدم في هذا الوقت عمل" = "Everything used in this time is work";
 "كل هذه الفترة تشتت" = "All of this period is distraction";
-"مثلًا: بحث للسكربت، أو تصفّح بلا هدف" = "e.g. research for the script, or aimless scrolling";
+"مثلًا: بحث للتقرير، أو تصفّح بلا هدف" = "e.g. research for the report, or aimless scrolling";
 "ملاحظة على هذا الوقت" = "Note on this time";
 "ابحث عن جدول الشهر كاملًا لمدينتك: صفحة أو ملف PDF." = "Look for the full month’s table for your city: a page or a PDF.";
 "ابحث عن جدول بلدك" = "Find your country’s timetable";
@@ -1047,7 +1047,7 @@
 "الفيديو فقط إذا فُتح من رابط خارج YouTube" = "Videos only when opened from a link outside YouTube";
 "القائمة فارغة: لا مواقع ولا قواعد ولا تطبيقات." = "The list is empty: no sites, rules or apps.";
 "المسموح يغلب المحظور. يعمل مع إضافة المتصفح." = "Allowed beats blocked. Works with the browser extension.";
-"الملف بلا اسم: أضف \"name\" مثل \"السكربتات\"." = "The file has no name: add \"name\", e.g. \"Scripts\".";
+"الملف بلا اسم: أضف \"name\" مثل \"الدراسة\"." = "The file has no name: add \"name\", e.g. \"Study\".";
 "الملف ليس JSON صالحًا. اطلب من الذكاء الاصطناعي أن يعطيك الملف فقط، دون أي كلام قبله أو بعده." = "The file is not valid JSON. Ask the AI to give you only the file, with no text before or after it.";
 "الموقع وحده يُحظر بكل صفحاته. المسار (مثل youtube.com/shorts) و* (أي اسم) و$ (هذه الصفحة فقط) تحتاج إلى إضافة المتصفح." = "A site alone is blocked with all its pages. A path (like youtube.com/shorts), * (any name) and $ (this page only) need the browser extension.";
 "انسخ البرومبت والصقه في Claude أو ChatGPT أو أي ذكاء اصطناعي. سيسألك عن مهمتك وما تحتاجه وما يشتّتك، ثم يعطيك ملفًا واحدًا ترفعه هنا. لا يتصل وقتي بأي ذكاء اصطناعي." = "Copy the prompt and paste it into Claude, ChatGPT or any AI. It asks about your task, what you need and what distracts you, then gives you one file to upload here. Waqti itself never contacts any AI.";
@@ -1190,11 +1190,11 @@
 "الدراسة" = "Study";
 "الرمز مخفي ما دام الحظر مقفلًا. امسح النسخة التي ألصقتها بتطبيق وقتي في الآيفون." = "The code is hidden while the block is locked. Scan the copy you stuck up with Waqti on the iPhone.";
 "السابق" = "Back";
-"السكربتات" = "Scripts";
+"الكتابة" = "Writing";
 "الكلمتان مختلفتان." = "The two entries are different.";
 "المستوى" = "Level";
 "المفتاح: %@" = "Key: %@";
-"المونتاج" = "Editing";
+"العمل العميق" = "Deep work";
 "امسحه بتطبيق وقتي في الآيفون: «من الماك» › «افتح قفل الحظر»." = "Scan it with Waqti on the iPhone: «From Mac» › «Unlock a block».";
 "بدأ تركيز 50 دقيقة بقائمة «%@»." = "50 minutes of focus started with «%@».";
 "بدون قفل: تستطيع إيقاف الحظر متى شئت." = "No lock: you can turn the block off whenever you like.";
@@ -1283,7 +1283,7 @@
 "اربط بـ Claude Desktop" = "Connect to Claude Desktop";
 "استأنف الجلسة" = "Resumed the session";
 "اطلب من المساعد ما تريد في وقتي" = "Ask the assistant for anything in Waqti";
-"اكتب طلبك… مثل: ابدأ جلسة سكربتات 50 دقيقة" = "Type your request… e.g. start a 50-minute scripts session";
+"اكتب طلبك… مثل: ابدأ جلسة مذاكرة 50 دقيقة" = "Type your request… e.g. start a 50-minute study session";
 "التحكم بوقتي من Claude" = "Control Waqti from Claude";
 "الصق مفتاح API هنا" = "Paste your API key here";
 "المزوّد" = "Provider";
@@ -1306,12 +1306,12 @@
 "تُرسَل المحادثة فقط إلى المزوّد الذي تختاره، أو لا تخرج من جهازك مع Ollama." = "The chat goes only to the provider you choose, or never leaves your Mac with Ollama.";
 "حذف المفتاح" = "Remove key";
 "حُفظ المفتاح." = "Key saved.";
-"خادم MCP محلي: يتكلم Claude مع وقتي على جهازك فقط. اطلب منه مثلًا: «ابدأ جلسة سكربتات 50 دقيقة واحظر إنستغرام»." = "A local MCP server: Claude talks to Waqti on your Mac only. Ask it, for example: «Start a 50-minute scripts session and block Instagram».";
+"خادم MCP محلي: يتكلم Claude مع وقتي على جهازك فقط. اطلب منه مثلًا: «ابدأ جلسة مذاكرة 50 دقيقة واحظر إنستغرام»." = "A local MCP server: Claude talks to Waqti on your Mac only. Ask it, for example: «Start a 50-minute study session and block Instagram».";
 "ربط وقتي بـ Claude Desktop؟" = "Connect Waqti to Claude Desktop?";
 "سجّل أن صلاة %@ فاتت" = "Marked %@ as missed";
 "سجّل صلاة %@ في وقتها" = "Marked %@ as prayed on time";
 "سجّل صلاة %@ متأخرة" = "Marked %@ as prayed late";
-"سوّ لي قائمة حظر للسكربتات" = "Make me a block list for script writing";
+"سوّ لي قائمة حظر للدراسة" = "Make me a block list for studying";
 "سيضيف وقتي سطر «waqti» إلى ملف إعدادات Claude Desktop (claude_desktop_config.json) ويحتفظ بباقي الإعدادات ونسخة احتياطية." = "Waqti will add a «waqti» entry to Claude Desktop’s settings file (claude_desktop_config.json), keeping your other settings and a backup.";
 "شغّل الحظر «%@»" = "Switched on the block «%@»";
 "عدّل قائمة الحظر «%@»" = "Changed the block list «%@»";
@@ -1347,6 +1347,14 @@
 "هل أستخدم كل قوة التطبيق؟" = "Am I using all of Waqti’s power?";
 "يريد المساعد أن يقوم بهذا:" = "The assistant wants to do this:";
 "يضيف المهام، ويبدأ جلسات التركيز، وينشئ قوائم الحظر، ويقرأ تقاريرك ومواقيت الصلاة. يعرض كل خطوة يقوم بها، ويسألك قبل أي قفل أو إنهاء." = "It adds tasks, starts focus sessions, creates block lists, and reads your reports and prayer times. It shows every step it takes and asks you before any lock or ending.";
+"الدرس" = "Lesson";
+"الفكرة" = "Idea";
+"المسودة" = "Draft";
+"السؤال" = "Question";
+"المصادر" = "Sources";
+"العمل" = "Work";
+"شخصي" = "Personal";
+"مذاكرة" = "Study";
 
 /* iPhone app (ios/scripts/ios_strings.py) */
 "%@ · %@" = "%1$@ · %2$@";
@@ -1375,8 +1383,7 @@
 "التنبيهات مفعّلة" = "Notifications are on";
 "الرقم غير صحيح أو انتهت صلاحيته. افتح «ربط آيفون» على الماك من جديد." = "The code is wrong or has expired. Open “Pair an iPhone” on the Mac again.";
 "السماح بالتنبيهات" = "Allow Notifications";
-"العمل" = "Work";
-"العملاء" = "Clients";
+"العائلة" = "Family";
 "الماك" = "Mac";
 "الماك غير متاح على هذه الشبكة" = "The Mac isn’t available on this network";
 "الماك غير متاح على هذه الشبكة. تأكد أن وقتي مفتوح عليه، ثم امسح مرة أخرى." = "The Mac isn’t reachable on this network. Make sure Waqti is open on it, then scan again.";
@@ -1390,7 +1397,7 @@
 "انتهت جلسة «%@». افتح وقتي لتقييمها." = "“%@” has ended. Open Waqti to review it.";
 "بدون إنترنت ولا حساب: يتصل الهاتف بوقتي على الماك مباشرة عندما يكونان على شبكة Wi-Fi نفسها. المهام والجلسات تُزامَن في الاتجاهين." = "No internet, no account: your phone connects straight to Waqti on the Mac when both are on the same Wi-Fi. Tasks and sessions sync both ways.";
 "بدون تنبيه" = "None";
-"تسليم مشروع الإعلان" = "Ad project delivery";
+"تسليم التقرير" = "Report due";
 "تطبيق مجاني ومفتوح المصدر (MIT)." = "Free and open source (MIT).";
 "تعذّر الوصول إلى المجلد. اختره من جديد." = "Can’t open the folder. Choose it again.";
 "تم استيراد %@." = "Imported %@.";
@@ -1404,8 +1411,7 @@
 "حذف كل الأحداث القادمة" = "Delete All Future Events";
 "حذف هذا الحدث فقط" = "Delete This Event Only";
 "ستُزامَن التعديلات عندما يتصل الماك" = "Your changes will sync when the Mac is reachable";
-"سفر إلى مراكش" = "Trip to Marrakesh";
-"شخصي" = "Personal";
+"سفر" = "Trip";
 "طبيب الأسنان" = "Dentist";
 "طوال اليوم" = "All day";
 "عبر شبكة Wi-Fi" = "Over Wi-Fi";
@@ -1428,6 +1434,7 @@
 "قبل ساعة" = "1 hour before";
 "قبل ساعتين" = "2 hours before";
 "قبل يوم" = "1 day before";
+"قراءة" = "Reading";
 "كل بياناتك محفوظة على هاتفك فقط، وفي مجلد iCloud Drive الذي تختاره للمزامنة. لا يوجد خادم ولا حساب." = "All your data stays on your phone, and in the iCloud Drive folder you choose for sync. No server, no account.";
 "لا أحداث" = "No events";
 "لا ترى حسابًا (Google أو Outlook)؟ أضفه في إعدادات الآيفون › التطبيقات › التقويم › حسابات التقويم، فيظهر هنا." = "Don’t see an account (Google or Outlook)? Add it in iPhone Settings › Apps › Calendar › Calendar Accounts and it shows up here.";
@@ -1438,13 +1445,10 @@
 "لم يتعرّف الماك على هذا الرمز. ربما أنشأت رمزًا جديدًا بعده." = "The Mac doesn’t recognize this code. Maybe you made a new one after it.";
 "لم يُعثر على الماك. تأكد أن الجهازين على شبكة Wi-Fi نفسها وأن «ربط آيفون» مفتوح على الماك." = "The Mac wasn’t found. Make sure both devices are on the same Wi-Fi and “Pair an iPhone” is open on the Mac.";
 "مجانًا وبدون خادم: يكتب وقتي على الماك بياناته في مجلد على iCloud Drive، ويقرأها الهاتف من هناك. المهام والجلسات تُزامَن في الاتجاهين." = "Free and without a server: Waqti on the Mac writes its data to a folder in iCloud Drive, and the phone reads it from there. Tasks and sessions sync both ways.";
-"مراجعة البكالوريا" = "Bac revision";
 "مسح الموعد" = "Clear Due Date";
-"مكالمة مع العميل" = "Client call";
 "من %@ إلى %@" = "%1$@ to %2$@";
 "من الماك" = "From Mac";
 "منحتَ وقتي إذن إضافة الأحداث فقط، لذلك لا يرى أحداثك. اختر «الوصول الكامل» في الإعدادات › وقتي › التقاويم." = "You gave Waqti “Add Events Only” access, so it can’t see your events. Choose “Full Access” in Settings › Waqti › Calendars.";
-"مونتاج فيديو العميل" = "Client video edit";
 "هذا الآيفون غير مربوط بالماك. اربطه من «من الماك» أولًا." = "This iPhone isn’t paired with the Mac. Pair it from «From Mac» first.";
 "هذا الرمز ليس رمز ربط وقتي." = "This isn’t a Waqti pairing code.";
 "هذا الرمز ليس رمز قفل من وقتي." = "This is not a Waqti lock code.";

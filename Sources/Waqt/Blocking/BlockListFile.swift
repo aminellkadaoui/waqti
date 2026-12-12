@@ -5,7 +5,7 @@ import Foundation
 ///
 ///     {
 ///       "format": "waqti-block-list", "version": 1,
-///       "name": "السكربتات",
+///       "name": "الدراسة",
 ///       "block": ["instagram.com/$", "instagram.com/reels", "youtube.com/shorts"],
 ///       "allow": ["instagram.com/*", "instagram.com/p/*"],
 ///       "allow_from_outside": ["youtube.com/watch"],
@@ -51,7 +51,7 @@ enum BlockListFile {
             switch self {
             case .notJSON: String(localized: "الملف ليس JSON صالحًا. اطلب من الذكاء الاصطناعي أن يعطيك الملف فقط، دون أي كلام قبله أو بعده.")
             case .wrongFormat: String(localized: "هذا ليس ملف قائمة حظر من وقتي: يجب أن يحتوي على \"format\": \"waqti-block-list\".")
-            case .noName: String(localized: "الملف بلا اسم: أضف \"name\" مثل \"السكربتات\".")
+            case .noName: String(localized: "الملف بلا اسم: أضف \"name\" مثل \"الدراسة\".")
             case .empty: String(localized: "القائمة فارغة: لا مواقع ولا قواعد ولا تطبيقات.")
             }
         }
@@ -160,7 +160,7 @@ enum BlockListFile {
         You will help me build a website/app block list for my focus app «وقتي» (Waqti). Talk to me in \(lang), short and friendly, one question at a time.
 
         1. Interview me first. Ask, one by one:
-           - What task will I do in the focus sessions that use this list? (This becomes the list's name, e.g. «السكربتات» or «البحث».)
+           - What task will I do in the focus sessions that use this list? (This becomes the list's name, e.g. «الدراسة» or «البحث».)
            - Which websites do I NEED for this task, and which exact parts of them? (e.g. Instagram profiles of creators for research, a YouTube video someone sent me.)
            - Which websites or parts distract me? (e.g. the Instagram feed and Reels tab, YouTube home, Shorts, recommendations.)
            - Which Mac apps distract me during this task? (e.g. Discord, WhatsApp, Telegram, games.)

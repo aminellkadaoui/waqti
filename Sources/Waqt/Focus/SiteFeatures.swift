@@ -39,7 +39,7 @@ enum SiteFeatures {
     }
 }
 
-/// A saved set of what is work («كتابة السكربت»، «مونتاج الفيديو»…), reused in events and sessions.
+/// A saved set of what is work («الكتابة»، «البحث»…), reused in events and sessions.
 struct WorkPreset: Codable, Identifiable, Hashable {
     var id = UUID()
     var name: String

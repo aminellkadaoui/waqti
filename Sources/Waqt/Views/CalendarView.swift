@@ -76,7 +76,7 @@ struct CalendarView: View {
     private var calendarList: some View {
         List {
             Section("التقاويم") {
-                // One row per calendar name: «البكلوريا» in iCloud and in Google is one row.
+                // One row per calendar name: «الدراسة» in iCloud and in Google is one row.
                 ForEach(mergedCalendars, id: \.title) { m in
                     Toggle(isOn: Binding(get: { !m.ids.allSatisfy { hidden.contains($0) } }, set: { on in
                         for id in m.ids { if on { hidden.remove(id) } else { hidden.insert(id) } }
@@ -355,7 +355,7 @@ struct EventEditor: View {
                     if showPlan {
                     WorkPicker(apps: $work.workApps, sites: $work.workSites,
                                excluded: Binding(get: { work.excludedSites ?? [] }, set: { work.excludedSites = $0 }), keywords: $keywords)
-                    TextField("كلمات المشروع", text: $keywords, prompt: Text("مثال: اسم المشروع، VSL"))
+                    TextField("كلمات المشروع", text: $keywords, prompt: Text("مثال: اسم المشروع، التقرير"))
                     Toggle("احجب المشتتات أثناء هذا الحدث", isOn: $work.blockDistractions)
                         .onChange(of: work.blockDistractions) { NSApp.keyWindow?.makeFirstResponder(nil) }
                     Picker("ينطبق على", selection: $work.scope) {

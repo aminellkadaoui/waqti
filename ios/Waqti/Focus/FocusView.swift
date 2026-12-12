@@ -94,7 +94,7 @@ struct StartSessionSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("على ماذا ستعمل؟", text: $title, prompt: Text("مثال: سكربت فيديو للعميل"))
+                TextField("على ماذا ستعمل؟", text: $title, prompt: Text("مثال: مذاكرة الفصل الثالث"))
                 Picker("المدة", selection: $minutes) {
                     ForEach([25, 50, 90, 120, 180], id: \.self) { Text("\($0) دقيقة").tag($0) }
                 }

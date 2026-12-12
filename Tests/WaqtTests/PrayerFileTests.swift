@@ -83,11 +83,11 @@ final class ActivityTests: XCTestCase {
 
     func testUnifiedGroupsSitesAndFoldsSmall() {
         let rows = ActivitySummary.unified([
-            ev(0, 3600, "brave", url: "https://www.youtube.com/watch?v=1"),
-            ev(3600, 4000, "brave", url: "https://x.com/home"),
+            ev(0, 3600, "browser", url: "https://www.youtube.com/watch?v=1"),
+            ev(3600, 4000, "browser", url: "https://x.com/home"),
             ev(4000, 4100, "notes", "n"),
         ])
-        XCTAssertEqual(rows.first?.title, "brave")
+        XCTAssertEqual(rows.first?.title, "browser")
         XCTAssertEqual(rows.first?.children?.first?.title, "youtube.com")
         XCTAssertEqual(rows.last?.kind, .small)          // notes (100 s) folded
     }

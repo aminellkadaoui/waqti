@@ -212,18 +212,22 @@ struct TaskTemplate: Identifiable {
     var name: String
     var blocks: [TaskBlock]
 
-    static let all: [TaskTemplate] = [
-        TaskTemplate(name: "VSL Tasks", blocks: [.init(kind: .text, text: "خطة العمل DR"), .init(kind: .text, text: "سكربت VSL"),
-                                                .init(kind: .check), .init(kind: .check), .init(kind: .check)]),
-        TaskTemplate(name: "video", blocks: [.init(kind: .check), .init(kind: .check), .init(kind: .check)]),
-        TaskTemplate(name: "البكلوريا", blocks: [.init(kind: .text, text: "الحصة الأولى"), .init(kind: .check), .init(kind: .check)]),
-    ]
+    static var all: [TaskTemplate] { [
+        TaskTemplate(name: String(localized: "الدراسة"), blocks: [.init(kind: .text, text: String(localized: "الدرس")),
+                                                                 .init(kind: .check), .init(kind: .check), .init(kind: .check)]),
+        TaskTemplate(name: String(localized: "الكتابة"), blocks: [.init(kind: .text, text: String(localized: "الفكرة")),
+                                                                 .init(kind: .text, text: String(localized: "المسودة")), .init(kind: .check), .init(kind: .check)]),
+        TaskTemplate(name: String(localized: "البحث"), blocks: [.init(kind: .text, text: String(localized: "السؤال")),
+                                                               .init(kind: .text, text: String(localized: "المصادر")), .init(kind: .check)]),
+        TaskTemplate(name: String(localized: "العمل العميق"), blocks: [.init(kind: .text, text: String(localized: "الهدف")),
+                                                                      .init(kind: .check), .init(kind: .check)]),
+    ] }
 }
 
 @Observable
 final class TaskStore {
     var tasks: [TaskItem] = [] { didSet { save() } }
-    var projects: [String] = ["VSL", "كوميونتي", "مشروع الكورس"] { didSet { save() } }
+    var projects: [String] = [String(localized: "العمل"), String(localized: "الدراسة"), String(localized: "شخصي")] { didSet { save() } }
     var views: [TaskViewConfig] = TaskStore.defaultViews { didSet { save() } }
 
     private let url: URL

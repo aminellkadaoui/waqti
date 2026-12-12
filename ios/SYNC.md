@@ -57,7 +57,7 @@ Rewrite it every few minutes while tracking (e.g. every 5 min and when the app q
   "device": "MacBook Pro",
   "total": 18420,
   "apps": [
-    { "name": "Adobe Premiere Pro 2026", "bundleID": "com.adobe.PremierePro.26", "seconds": 9600 },
+    { "name": "Pages", "bundleID": "com.apple.iWork.Pages", "seconds": 9600 },
     { "name": "Safari", "bundleID": "com.apple.Safari", "seconds": 4200 }
   ],
   "sites": [
