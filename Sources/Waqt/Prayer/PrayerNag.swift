@@ -102,6 +102,7 @@ final class PrayerNag {
             let p = NSPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
             p.level = .screenSaver - 1; p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = true
             p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+            p.becomesKeyOnlyIfNeeded = true; p.hidesOnDeactivate = false
             return p
         }()
         p.contentView = host

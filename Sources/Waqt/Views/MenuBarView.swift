@@ -37,8 +37,11 @@ struct MenuBarLabel: View {
                 sync.start(tasks: taskStore, focus: focus, tracker: tracker)
                 PrayerAutoRefresh.run(prayers)
                 Timer.scheduledTimer(withTimeInterval: 3 * 3600, repeats: true) { _ in PrayerAutoRefresh.run(prayers) }
-                openWindow(id: "main")
-                NSApp.activate(ignoringOtherApps: true)
+                // Started with the Mac, or relaunched in the background: stay quietly in the menu bar.
+                if !AppDelegate.quietLaunch {
+                    openWindow(id: "main")
+                    NSApp.activate(ignoringOtherApps: true)
+                }
             }
     }
 

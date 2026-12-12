@@ -56,12 +56,17 @@ extension View {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Set only by «إنهاء وقتي» in the menu bar (or a language restart): a real quit.
     static var reallyQuit = false
+    /// Launched at login (or with --background): don't open the window or take focus.
+    static var quietLaunch = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Built with SwiftPM (no Xcode project), so make it a regular app with a Dock icon and focus.
-        NSApp.setActivationPolicy(.regular)
+        let ev = NSAppleEventManager.shared().currentAppleEvent
+        Self.quietLaunch = CommandLine.arguments.contains("--background")
+            || (ev?.eventID == kAEOpenApplication && ev?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem)
+        NSApp.setActivationPolicy(Self.quietLaunch ? .accessory : .regular)
         Notifier.refresh()
-        NSApp.activate(ignoringOtherApps: true)
+        if !Self.quietLaunch { NSApp.activate(ignoringOtherApps: true) }
         // Start with the Mac (once; the user can turn it off in Settings › General › Login Items).
         if !UserDefaults.standard.bool(forKey: "loginItemAsked") {
             UserDefaults.standard.set(true, forKey: "loginItemAsked")
