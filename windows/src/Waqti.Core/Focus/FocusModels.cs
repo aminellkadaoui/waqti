@@ -158,6 +158,8 @@ public static class FocusRules
     /// <summary>Is this piece of activity the work of the session?</summary>
     public static bool IsOnTask(ActivityEvent e, FocusSession s)
     {
+        // A label set by hand for that time (activity-labels.json) comes first.
+        if (ActivityLabels.Shared.Label(e) is LabelKind l) return l == LabelKind.Work;
         bool appOk = s.WorkApps.Any(a => string.Equals(a.BundleId, e.BundleId, StringComparison.OrdinalIgnoreCase));
         var d = e.Domain;
         bool siteOk = d != null && s.WorkSites.Any(w => Sites.Matches(w, d, e.Url));

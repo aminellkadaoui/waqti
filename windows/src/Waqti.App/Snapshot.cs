@@ -40,6 +40,8 @@ public static class Snapshot
         if (Arg(args, "--lang") is string lang) Waqti.Core.L.Load(lang);
         if (Arg(args, "--tab") is string tab && int.TryParse(tab, out var t)) Views.BlocksView.InitialTab = t;
         if (Arg(args, "--page") is string page && int.TryParse(page, out var pg)) Views.BlocksView.InitialPage = pg;
+        if (Arg(args, "--report-period") is string rp) Views.PeriodReportView.InitialPeriod = rp;
+        if (Arg(args, "--fake-away-picks") is string ap && int.TryParse(ap, out var picks)) Views.AwaySheet.InitialPicks = picks;
         state.Engine.Tick(DateTime.Now);
         if (Arg(args, "--fake-update") is string fu) Platform.Updater.Shared.Fake(fu);
         var main = new MainWindow(state, snapshot: true);

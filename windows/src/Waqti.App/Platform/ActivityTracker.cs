@@ -51,12 +51,13 @@ public sealed class ActivityTracker : IDisposable
     public void Dispose() { _timer?.Dispose(); Db?.Dispose(); }
 
     /// <summary>Saves what you did while away as a manual entry («ماذا فعلت؟»).</summary>
-    public void AddManual(string title, DateTime start, DateTime end)
+    /// The note goes in the title (empty = no note), like the Mac.
+    public void AddManual(string title, DateTime start, DateTime end, string note = "")
     {
         if (end <= start || Db == null) return;
         try
         {
-            Db.Insert(new ActivityEvent { Start = start, End = end, BundleId = "waqt.manual", AppName = title, Title = L.T("أُضيف يدويًا") });
+            Db.Insert(new ActivityEvent { Start = start, End = end, BundleId = "waqt.manual", AppName = title, Title = note.Trim() });
             Revision++;
         }
         catch (Exception e) { LastError = e.Message; }

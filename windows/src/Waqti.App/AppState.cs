@@ -160,6 +160,7 @@ public sealed class AppState
         WarnIfServiceStopped();
         PrayerAlerts(now);
         Nag.Tick();
+        TrackingHost.Tick(this);
         if (_ticks % 450 == 0) { _ = Calendar.RefreshAsync(); }          // every 15 minutes
         if (_ticks % 5400 == 0) { _ = AutoRefreshPrayers(); }            // every 3 hours
         if (_ticks % 5 == 0) Task.Run(RefreshServiceState);

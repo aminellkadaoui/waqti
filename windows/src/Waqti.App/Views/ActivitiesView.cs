@@ -46,6 +46,14 @@ public sealed class ActivitiesView : Screen
         _events = S.ProjectFilter is string f ? CalendarStore.Pieces(all, S.Calendar.Spans(_day, DayEnd), f) : all;
     }
 
+    public ActivitiesView()
+    {
+        AttachedToVisualTree += (_, _) => ActivityLabels.Shared.Changed += OnLabels;
+        DetachedFromVisualTree += (_, _) => ActivityLabels.Shared.Changed -= OnLabels;
+    }
+
+    private void OnLabels() => Avalonia.Threading.Dispatcher.UIThread.Post(Render);
+
     public override void OnPulse(int tick)
     {
         if (IsToday && tick % 15 == 0 && _selection == null) Render();
@@ -62,9 +70,11 @@ public sealed class ActivitiesView : Screen
         var band = new TimelineBand(_day, _events, calBlocks, PrayerMarks(), _selection) { Margin = new Thickness(12, 8), IsDistraction = DistractionCheck() };
         band.Changed += (sel, picked) => { _selection = sel; _picked = picked; if (picked is TimelineBand.PickedEvent && S.ProjectFilter != null) S.ProjectFilter = null; Render(); };
         top.Children.Add(band);
+        top.Children.Add(TimelineBand.Legend());
         if (_picked != null) top.Children.Add(PickedCard(_picked));
         top.Children.Add(Ui.Separator());
         top.Children.Add(Header());
+        if (LabelViews.ManualList(_day, DayEnd, _events, Render) is Control manual) top.Children.Add(manual);
         top.Children.Add(Ui.Separator());
         DockPanel.SetDock(top, Dock.Top);
         root.Children.Add(top);
@@ -76,9 +86,12 @@ public sealed class ActivitiesView : Screen
     private Func<ActivityEvent, bool> DistractionCheck()
     {
         var plans = S.Focus.Sessions.Where(s => s.End > _day && s.Start < DayEnd && !(s.WorkApps.Count == 0 && s.WorkSites.Count == 0 && s.Keywords.Count == 0)).ToList();
-        if (plans.Count == 0) return _ => false;
+        var entries = ActivityLabels.Shared.EntriesBetween(_day, DayEnd);
         return ev =>
         {
+            // A label set by hand comes first.
+            if (ActivityLabels.Lookup(ev, entries) is ActivityLabel l) return l.Label == LabelKind.Distraction;
+            if (plans.Count == 0) return false;
             var mid = ev.Start.AddSeconds((ev.End - ev.Start).TotalSeconds / 2);
             var inside = plans.Where(p => mid >= p.Start && mid < p.End).ToList();
             return inside.Count > 0 && !inside.Any(p => FocusRules.IsOnTask(ev, p));
@@ -207,6 +220,7 @@ public sealed class ActivitiesView : Screen
         bool open = _expanded.Contains(r.Id);
         Control icon = r.Kind switch
         {
+            RowKind.App when r.BundleId == ActivityLabels.ManualBundle => AwayIcon.Create(r.Title, 16),
             RowKind.App => Ui.AppIcon(r.BundleId ?? r.Id),
             RowKind.Site => Ui.SiteIcon(r.Title),
             RowKind.Window => new Border { Opacity = 0.75, Child = Ui.AppIcon(r.BundleId, 13) },
@@ -214,7 +228,13 @@ public sealed class ActivitiesView : Screen
         };
         var chevron = hasKids ? Ui.Glyph(open ? "chevron.down" : "chevron.forward", 11) : new Border { Width = 11 };
         // Mac layout: chevron · icon · name …… bar · duration.
-        var g = new Grid { ColumnDefinitions = new ColumnDefinitions($"{depth * 22 + 4},16,8,Auto,8,{Math.Max(160, 330 - depth * 22 - 24)},16,*,12,76") };
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions($"{depth * 22 + 4},16,8,Auto,8,{Math.Max(160, 330 - depth * 22 - 24)},16,*,12,76,26") };
+        var spans = SpansFor(r);
+        if (spans.Count > 0 && r.Kind != RowKind.Small)
+        {
+            var tag = LabelViews.TagButton(spans);
+            Grid.SetColumn(tag, 10); g.Children.Add(tag);
+        }
         Grid.SetColumn(chevron, 1); g.Children.Add(chevron);
         Grid.SetColumn(icon, 3); g.Children.Add(icon);
         var title = Ui.T(r.Title, 13, FontWeight.Normal, r.Kind == RowKind.Small ? Ui.Secondary : Ui.Primary);
@@ -240,11 +260,23 @@ public sealed class ActivitiesView : Screen
             Render();
         });
         b.HorizontalAlignment = HorizontalAlignment.Stretch;
+        if (spans.Count > 0 && r.Kind != RowKind.Small) b.ContextMenu = LabelViews.Menu(spans);
         b.Padding = new Thickness(4, 6);
         b.CornerRadius = new CornerRadius(6);
         if (list.Children.Count > 0) list.Children.Add(new Border { Height = 1, Background = Ui.Line, Margin = new Thickness(depth * 22 + 40, 0, 0, 0) });
         list.Children.Add(b);
         if (hasKids && open) foreach (var c in r.Children!) AddRow(list, c, depth + 1);
+    }
+
+    /// <summary>The time of this row (its program, or its site / window inside the program) in the visible range.</summary>
+    private List<LabelSpan> SpansFor(ActivityRow r)
+    {
+        if (r.BundleId == null || r.BundleId == ActivityLabels.ManualBundle) return new();
+        var vis = Visible.Where(e => e.BundleId == r.BundleId);
+        if (r.Kind == RowKind.Site) vis = vis.Where(e => e.Domain == r.Title);
+        else if (r.Kind == RowKind.Window) vis = vis.Where(e => e.Domain == null && (e.Title.Length == 0 ? "—" : Format.CleanWindowTitle(e.Title, e.AppName)) == r.Title);
+        else if (r.Kind != RowKind.App) return new();
+        return LabelSpan.From(vis);
     }
 
     private static Border CategoryCard(string title, string glyph, List<ActivityRow> rows)
@@ -268,13 +300,17 @@ public sealed class ActivitiesView : Screen
         if (p is TimelineBand.PickedActivity a)
         {
             var e = a.Event;
+            bool manual = e.BundleId == ActivityLabels.ManualBundle;
+            var pickedSpans = manual ? new List<LabelSpan>() : LabelSpan.From(new[] { e });
+            var label = manual ? null : ActivityLabels.Shared.Entry(e);
             body = Ui.Bar(
                 new Control[]
                 {
-                    e.Domain != null ? Ui.SiteIcon(e.Domain, 30) : Ui.AppIcon(e.BundleId, 30),
-                    Ui.V(2, Ui.Headline(e.Domain ?? e.AppName), Ui.Sec(Format.CleanWindowTitle(e.Title, e.AppName))),
+                    manual ? AwayIcon.Create(e.AppName, 30) : e.Domain != null ? Ui.SiteIcon(e.Domain, 30) : Ui.AppIcon(e.BundleId, 30),
+                    Ui.V(2, Ui.H(6, Ui.Headline(e.Domain ?? e.AppName), label != null ? LabelViews.Tag(label.Label) : null),
+                        Ui.Sec(manual ? e.ManualNote() ?? "" : label?.Note ?? Format.CleanWindowTitle(e.Title, e.AppName))),
                 },
-                new Control[] { Ui.V(2, Ui.T($"{Format.Clock(e.Start)}–{Format.Clock(e.End)}"), Ui.Sec(Format.Duration(e.Seconds))) });
+                new Control?[] { pickedSpans.Count > 0 ? LabelViews.TagButton(pickedSpans) : null, Ui.V(2, Ui.T($"{Format.Clock(e.Start)}–{Format.Clock(e.End)}"), Ui.Sec(Format.Duration(e.Seconds))) });
         }
         else
         {
