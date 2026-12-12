@@ -722,8 +722,13 @@ struct BlockEditorSheet: View {
             .pickerStyle(.segmented).labelsHidden().frame(width: 340)
             switch draft.schedule.mode {
             case .always:
-                ContentUnavailableView("يعمل طوال مدة تفعيله", systemImage: "infinity",
-                                       description: Text("من لحظة تشغيله حتى تُوقفه (إن سمح القفل بذلك)."))
+                // Not ContentUnavailableView: inside the editor's ScrollView it made a layout cycle that froze the app.
+                VStack(spacing: 8) {
+                    Image(systemName: "infinity").font(.system(size: 34, weight: .light)).foregroundStyle(.secondary)
+                    Text("يعمل طوال مدة تفعيله").font(.title3.weight(.semibold))
+                    Text("من لحظة تشغيله حتى تُوقفه (إن سمح القفل بذلك).").font(.callout).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity).padding(.vertical, 40)
             case .weekly:
                 Text("اسحب على الشبكة لتلوين أوقات الحظر (كل خانة نصف ساعة)، واسحب على الملوّن لمسحه. الخانات الباهتة حظر آخر، والخط البرتقالي وقت الصلاة.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
