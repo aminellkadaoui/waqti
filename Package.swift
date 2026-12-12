@@ -14,7 +14,8 @@ let package = Package(
         .testTarget(
             name: "WaqtTests",
             dependencies: ["Waqt"],
-            path: "Tests/WaqtTests"
+            path: "Tests/WaqtTests",
+            resources: [.copy("Fixtures")]
         )
     ]
 )

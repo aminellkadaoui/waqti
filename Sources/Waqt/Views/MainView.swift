@@ -50,7 +50,11 @@ struct MainView: View {
     @Environment(ActivityTracker.self) private var tracker
     @State private var totals: [String: TimeInterval] = [:]
     @State private var showOnboarding = false
+    @State private var showPrayerMissing = false
+    @State private var showPrayerSetup = false
+    private static var checkedPrayersAtLaunch = false
     @Environment(FocusStore.self) private var focus
+    @Environment(PrayerStore.self) private var prayers
 
     var body: some View {
         @Bindable var tracker = tracker
@@ -59,7 +63,16 @@ struct MainView: View {
             .popup(isPresented: $focusBinding.showStart) { StartSessionSheet() }
             .popup(item: $focusBinding.reviewing) { SessionReviewSheet(session: $0) }
             .popup(isPresented: $showOnboarding) { OnboardingView() }
+            .popup(isPresented: $showPrayerMissing) { PrayerMissingPopup(onAdd: openPrayerSetup) }
+            .popup(isPresented: $showPrayerSetup) { PrayerSetupSheet() }
             .onAppear { if !UserDefaults.standard.bool(forKey: "onboarded") { showOnboarding = true } }
+            .task {
+                // Give the launch refresh a moment before saying the times are missing.
+                try? await Task.sleep(for: .seconds(2))
+                for _ in 0..<20 where prayers.refreshing { try? await Task.sleep(for: .seconds(1)) }
+                checkPrayersAtLaunch()
+            }
+            .onChange(of: showOnboarding) { if !showOnboarding { checkPrayersAtLaunch() } }
             .onReceive(NotificationCenter.default.publisher(for: .showOnboarding)) { _ in showOnboarding = true }
     }
 
@@ -90,17 +103,36 @@ struct MainView: View {
             }
             .navigationSplitViewColumnWidth(min: 200, ideal: 230)
         } detail: {
-            switch selection ?? .activities {
-            case .tasks: TasksView()
-            case .activities: ActivitiesView()
-            case .sessions: SessionsView()
-            case .stats: StatsView()
-            case .reports: PeriodReportView()
-            case .blocks: BlocksView()
-            case .schedule: CalendarView()
-            case .prayer: PrayerView()
-            case .settings: SettingsView()
+            VStack(spacing: 0) {
+                PrayerAlertBanner(onAdd: openPrayerSetup)
+                detail
             }
+        }
+    }
+
+    /// Once per launch, while there are no prayer times for today (and not during onboarding).
+    private func checkPrayersAtLaunch() {
+        guard !Self.checkedPrayersAtLaunch, !showOnboarding else { return }
+        Self.checkedPrayersAtLaunch = true
+        if !prayers.covers() { showPrayerMissing = true }
+    }
+
+    private func openPrayerSetup() {
+        selection = .prayer
+        showPrayerSetup = true
+    }
+
+    @ViewBuilder private var detail: some View {
+        switch selection ?? .activities {
+        case .tasks: TasksView()
+        case .activities: ActivitiesView()
+        case .sessions: SessionsView()
+        case .stats: StatsView()
+        case .reports: PeriodReportView()
+        case .blocks: BlocksView()
+        case .schedule: CalendarView()
+        case .prayer: PrayerView()
+        case .settings: SettingsView()
         }
     }
 

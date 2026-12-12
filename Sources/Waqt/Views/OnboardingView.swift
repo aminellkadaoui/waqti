@@ -10,8 +10,7 @@ struct OnboardingView: View {
     @Environment(\.closePopup) private var closePopup
     private func dismiss() { if let c = closePopup { c() } else { systemDismiss() } }
     @State private var step = 0
-    @State private var link = UserDefaults.standard.string(forKey: "yabiladiLink") ?? ""
-    @State private var prayerMessage: String?
+    @State private var prayerCountry = PrayerSourceSetup.initialCountry()
 
     private let titles = [String(localized: "مرحبًا"), String(localized: "الأذونات"), String(localized: "التقويم"), String(localized: "الصلاة"), String(localized: "الحظر")]
 
@@ -44,7 +43,7 @@ struct OnboardingView: View {
                             Label("التقويم: تقويمك نفسه، متزامن", systemImage: "calendar")
                             Label("النشاطات: أين يذهب وقتك بالضبط", systemImage: "calendar.day.timeline.right")
                             Label("الحظر: المواقع والتطبيقات التي تشتّتك", systemImage: "hand.raised")
-                            Label("الصلاة: مواقيت وزارة الأوقاف لمدينتك", systemImage: "sun.horizon")
+                            Label("الصلاة: مواقيت مدينتك، تُحدَّث تلقائيًا", systemImage: "sun.horizon")
                         }
                     }
                 case 1:
@@ -61,17 +60,12 @@ struct OnboardingView: View {
                         }
                     }
                 case 3:
-                    page("مواقيت الصلاة لمدينتك", "مواقيت وزارة الأوقاف كما هي، بدون حساب. افتح ar.yabiladi.com/prieres، واختر مدينتك، ثم الصق الرابط هنا. وفي كل شهر يكفي أن تضغط «استيراد».") {
+                    page("مواقيت الصلاة لمدينتك", "اختر بلدك ومدينتك، ويجلب وقتي المواقيت تلقائيًا كل شهر، بأقرب طريقة إلى جدول وزارة الأوقاف في بلدك.") {
                         VStack(alignment: .leading, spacing: 10) {
-                            HStack {
-                                TextField("https://ar.yabiladi.com/prieres/details/…/city.html", text: $link)
-                                    .textFieldStyle(.roundedBorder).environment(\.layoutDirection, .leftToRight)
-                                Button("استيراد") { importPrayers() }.buttonStyle(.borderedProminent).disabled(link.isEmpty)
-                            }
+                            PrayerSourceSetup(country: $prayerCountry)
                             if let next = prayers.next() {
                                 Label("القادمة: \(next.prayer.localizedName) \(clockFormatter.string(from: next.date)) · \(next.city)", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                             }
-                            if let m = prayerMessage { Text(m).font(.callout).foregroundStyle(.secondary) }
                         }
                     }
                 default:
@@ -102,19 +96,6 @@ struct OnboardingView: View {
             Text(title).font(Typo.heading(24))
             Text(text).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             content().padding(.top, 6)
-        }
-    }
-
-    private func importPrayers() {
-        guard let url = URL(string: link.trimmingCharacters(in: .whitespaces)), YabiladiImport.isSupported(url) else {
-            prayerMessage = String(localized: "يجب أن يكون الرابط صفحة مدينة من ar.yabiladi.com/prieres"); return
-        }
-        UserDefaults.standard.set(link, forKey: "yabiladiLink")
-        Task {
-            do {
-                let m = try await YabiladiImport.fetch(url)
-                await MainActor.run { prayers.add(m); prayerMessage = String(localized: "تم: \(m.days.count) يومًا لمدينة \(m.city).") }
-            } catch { await MainActor.run { prayerMessage = error.localizedDescription } }
         }
     }
 

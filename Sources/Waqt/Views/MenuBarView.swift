@@ -35,8 +35,8 @@ struct MenuBarLabel: View {
                 PrayerNag.shared.log = prayerLog; PrayerNag.shared.tracker = tracker
                 focus.attach(engine, calendar: calendar, eventWork: eventWork, tracker: tracker)
                 sync.start(tasks: taskStore, focus: focus, tracker: tracker)
-                YabiladiImport.autoRefresh(prayers)
-                Timer.scheduledTimer(withTimeInterval: 3 * 3600, repeats: true) { _ in YabiladiImport.autoRefresh(prayers) }
+                PrayerAutoRefresh.run(prayers)
+                Timer.scheduledTimer(withTimeInterval: 3 * 3600, repeats: true) { _ in PrayerAutoRefresh.run(prayers) }
                 openWindow(id: "main")
                 NSApp.activate(ignoringOtherApps: true)
             }

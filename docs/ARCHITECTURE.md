@@ -4,7 +4,7 @@ Waqti is a local-only desktop app. This document describes the macOS app (the re
 
 ## Principles
 
-- **Local only.** No server, no account, no telemetry, no AI inside the app. Network use is limited to the yabiladi prayer page the user chose and favicons fetched from the sites themselves.
+- **Local only.** No server, no account, no telemetry, no AI inside the app. Network use is limited to prayer times (the yabiladi page the user chose, `api.aladhan.com`, `data.gov.sg`; see [prayer-sources.md](prayer-sources.md)) and favicons fetched from the sites themselves.
 - **One binary, plain files.** A single Swift executable; data is JSON files plus one SQLite database in a folder the user can back up or delete.
 - **Arabic first.** Arabic strings are the localization keys; layouts are right-to-left by default.
 - **Apple frameworks only.** SwiftUI, AppKit, EventKit, Charts, system SQLite. No third-party packages.
@@ -34,7 +34,7 @@ The daemon is installed by `BlockerService` (asks for the Mac password once thro
 | `Tracking/` | Activity sampling, storage, projects, stats, favicons | `ActivityTracker`, `ActivityDB`, `BrowserURL`, `FaviconCache` |
 | `Focus/` | Focus sessions, on-task rules, site parts, work per calendar event, presets | `FocusSession`, `FocusRules`, `SiteFeatures`, `EventWork`, `WorkPreset` |
 | `Blocking/` | Block lists, schedules, breaks, locks, enforcement, root service, freeze | `BlockList`, `BlockSchedule`, `BreakRule`, `BlockLock`, `BlockEngine`, `BlockerService`, `FreezeOverlay` |
-| `Prayer/` | Prayer months, CSV and yabiladi import, settings, prayer log | `PrayerStore`, `PrayerFile`, `YabiladiImport`, `PrayerLogStore` |
+| `Prayer/` | Prayer months, sources (yabiladi, Aladhan, MUIS, CSV) and auto refresh, settings, prayer log | `PrayerStore`, `PrayerSource`, `PrayerFetch`, `PrayerAutoRefresh`, `PrayerFile`, `YabiladiImport`, `PrayerLogStore` |
 | `Views/` | Screens; sidebar sections are defined in `MainView.swift` | `MainView`, `CalendarView`, `ActivitiesView`, `BlocksView`, `PrayerView`… |
 | `Shared/` | Language and direction, notifications, typography, popups | `AppLanguage`, `Notifier` |
 
@@ -45,7 +45,7 @@ Stores are `@Observable` classes created in `WaqtApp` and passed through the Swi
 - **Tracking → everything.** `ActivityTracker` samples every 2 s: frontmost app, window title (Accessibility), and for supported browsers (Safari, Chrome, Brave, Arc and other Chromium browsers) the current URL through AppleScript, if enabled. Identical consecutive samples are merged into one `events` row. No input for 5 minutes (configurable) counts as away; the “What did you do?” sheet lets the user label that time.
 - **Focus.** `FocusRules.isOnTask` decides for each tracked event whether it is the session's work: a work app (and, if keywords are set, a keyword in the window title or URL) or a work site not in an excluded part (`SiteFeatures`, e.g. `instagram.com/reels`). The session report is computed from the tracked events; the user adds a rating, a distraction level and a note. `EventWork` attaches the same definition to a calendar event (one event or every event with the same title), which then behaves like a focus session.
 - **Blocking.** A block has sites, exceptions and apps; a schedule (`always`, `weekly` slots, or `calendar` = while an event is running in chosen calendars); a break rule (`none`, `pomodoro`, `allowance`); an optional prayer pause; and a lock (`none`, `timer`, `randomText`, `range`, `delay`, `restart`). `BlockEngine` computes the active blocks every 2 s, terminates blocked apps, and writes the blocked sites to `blocker-state.json` for the daemon. `FreezeOverlay` covers every screen with a countdown (manual freeze, or after each adhan if enabled).
-- **Prayer.** Months come from a CSV file ([format](prayer-file-format.md)) or a yabiladi city page (`YabiladiImport`, refreshed automatically when the imported days run low or the month changes). `CalendarSync` writes one event per prayer, starting the preparation time (default 5 min) before the adhan; events are tagged with a `waqt://prayer/<day>/<prayer>` URL marker so they can be updated or removed. `BlockEngine` sends the “get ready” and adhan notifications. `PrayerLogStore` infers whether the user left the computer within the grace window after the adhan; the user can confirm or correct.
+- **Prayer.** Months come automatically from the source the user set up (`PrayerSource`, saved as JSON in `UserDefaults` `prayerSource`; older installs with only `yabiladiLink` are read as a yabiladi source): Morocco = yabiladi city page (Ministry of Habous), Singapore = MUIS on data.gov.sg, other countries = Aladhan API with the country's official method, current + next month ([prayer-sources.md](prayer-sources.md)). `PrayerAutoRefresh` runs at launch and every 3 h (at most one fetch a day, `prayerLastFetch`). CSV files ([format](prayer-file-format.md)) remain as a manual fallback. All sources write the same `PrayerMonth` format. With no times for today, a red banner sits at the top of the main window and a popup opens at each launch; it also appears when the times end within 3 days and the refresh failed. `CalendarSync` writes one event per prayer, starting the preparation time (default 5 min) before the adhan; events are tagged with a `waqt://prayer/<day>/<prayer>` URL marker so they can be updated or removed. `BlockEngine` sends the “get ready” and adhan notifications. `PrayerLogStore` infers whether the user left the computer within the grace window after the adhan; the user can confirm or correct.
 
 ## Data files
 
@@ -66,7 +66,7 @@ All in `~/Library/Application Support/Waqt/` unless noted.
 | `favicons/<domain>.png` | Cached site icons | PNG |
 | `/Library/Application Support/Waqt/sticky.json` | Timed blocks kept by the root daemon so they survive the app quitting | JSON |
 
-Small preferences (language, idle threshold, preparation minutes, yabiladi link, grace minutes…) are in `UserDefaults`.
+Small preferences (language, idle threshold, preparation minutes, prayer source and yabiladi link, grace minutes…) are in `UserDefaults`.
 
 **Compatibility rule:** new fields must be optional or have defaults so older files decode. Renaming or removing a field needs a migration.
 

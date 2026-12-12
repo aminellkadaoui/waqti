@@ -9,8 +9,8 @@ struct PrayerView: View {
     @State private var message: String?
     @State private var monthID: String?
     @State private var dropTargeted = false
-    @State private var link = UserDefaults.standard.string(forKey: "yabiladiLink") ?? ""
-    @State private var fetching = false
+    @State private var country = PrayerSourceSetup.initialCountry()
+    @State private var showSetup = false
 
     @State private var tab = 0
 
@@ -47,6 +47,7 @@ struct PrayerView: View {
             }
             return true
         }
+        .popup(isPresented: $showSetup) { PrayerSetupSheet() }
         .overlay {
             if dropTargeted {
                 RoundedRectangle(cornerRadius: 12).strokeBorder(.tint, style: StrokeStyle(lineWidth: 2, dash: [6]))
@@ -62,7 +63,7 @@ struct PrayerView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("الصلاة").screenTitle()
                 if let city = prayers.months.last?.city {
-                    Text("\(city) · مواقيت وزارة الأوقاف").foregroundStyle(.secondary)
+                    Text("\(city) · \((PrayerSource.current ?? .manual).label)").foregroundStyle(.secondary)
                 }
             }
             Spacer()
@@ -75,9 +76,14 @@ struct PrayerView: View {
                     }
                 }
             }
-            Menu("استيراد") {
-                Button("من رابط yabiladi (المدينة المحفوظة)") { importLink() }.disabled(link.isEmpty)
-                Button("من ملف CSV…") { importing = true }
+            Menu("المصدر") {
+                Button("تحديث الآن") {
+                    PrayerAutoRefresh.run(prayers, force: true)
+                    message = String(localized: "جارٍ تحديث المواقيت…")
+                }
+                .disabled(PrayerSource.current?.isAutomatic != true || prayers.refreshing)
+                Button("تغيير البلد أو المدينة…") { showSetup = true }
+                Button("استيراد يدوي (CSV)…") { importing = true }
             }
             .fixedSize()
         }
@@ -93,14 +99,16 @@ struct PrayerView: View {
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: 18) {
             Text("مواقيت مدينتك كل شهر").font(.title2.weight(.semibold))
-            step(1, "الأسهل: الصق رابط مدينتك من yabiladi", "ينقل مواقيت وزارة الأوقاف لمدينتك. افتح ar.yabiladi.com/prieres، واختر مدينتك، وانسخ الرابط. يحفظه التطبيق ويجلب مواقيت كل شهر بضغطة واحدة.") {
-                HStack {
-                    TextField("https://ar.yabiladi.com/prieres/details/…/city.html", text: $link)
-                        .textFieldStyle(.roundedBorder).frame(maxWidth: 360)
-                        .environment(\.layoutDirection, .leftToRight)
-                    Button(fetching ? "جارٍ الجلب…" : "استيراد") { importLink() }.buttonStyle(.borderedProminent).disabled(link.isEmpty || fetching)
-                }
-            }
+            PrayerSourceSetup(country: $country) { monthID = nil }
+            if country == "MA" { moroccoManualSteps }
+        }
+        .padding(24)
+        .frame(maxWidth: 560, alignment: .leading)
+        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    /// Morocco only: the Habous sheet by hand, when yabiladi is not available.
+    @ViewBuilder private var moroccoManualSteps: some View {
             Text("أو بالطريقة اليدوية:").foregroundStyle(.secondary)
             step(2, "نزّل جدول مدينتك من موقع وزارة الأوقاف", "habous.gov.ma › مواقيت الصلاة › اختر مدينتك والشهر.") {
                 Link("فتح موقع الوزارة", destination: URL(string: "https://www.habous.gov.ma")!)
@@ -115,10 +123,6 @@ struct PrayerView: View {
             step(4, "استورد الملف هنا", "أو اسحبه وأفلته على هذه النافذة.") {
                 Button("استيراد…") { importing = true }.buttonStyle(.borderedProminent)
             }
-        }
-        .padding(24)
-        .frame(maxWidth: 560, alignment: .leading)
-        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 14))
     }
 
     private func step<A: View>(_ n: Int, _ title: LocalizedStringKey, _ detail: LocalizedStringKey, @ViewBuilder action: () -> A) -> some View {
@@ -197,22 +201,6 @@ struct PrayerView: View {
         guard let date = Calendar.current.date(from: d.date) else { return d.id }
         let f = DateFormatter(); f.locale = AppLanguage.locale; f.dateFormat = "EEEE d"
         return f.string(from: date)
-    }
-
-    private func importLink() {
-        guard let url = URL(string: link.trimmingCharacters(in: .whitespaces)), YabiladiImport.isSupported(url) else {
-            message = String(localized: "يجب أن يكون الرابط صفحة مدينة من ar.yabiladi.com/prieres"); return
-        }
-        UserDefaults.standard.set(link, forKey: "yabiladiLink")
-        fetching = true
-        Task {
-            do {
-                let m = try await YabiladiImport.fetch(url)
-                await MainActor.run { prayers.add(m); monthID = nil; message = String(localized: "تم: \(m.days.count) يومًا لمدينة \(m.city). راجعها ثم زامنها مع التقويم."); fetching = false }
-            } catch {
-                await MainActor.run { message = String(localized: "تعذّر جلب المواقيت: \(error.localizedDescription)"); fetching = false }
-            }
-        }
     }
 
     private func importFiles(_ urls: [URL]) {

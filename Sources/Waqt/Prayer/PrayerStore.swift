@@ -26,6 +26,9 @@ final class PrayerStore {
     var months: [PrayerMonth] = []
     var settings = PrayerSettings() { didSet { save() } }
     var lastError: String?
+    /// Automatic refresh state (not saved): drives the red «times run out soon» banner.
+    var refreshing = false
+    var refreshFailed = false
 
     private let folder: URL
 
@@ -102,6 +105,21 @@ final class PrayerStore {
 
     func next(after now: Date = Date()) -> Occurrence? {
         occurrences().first { $0.date > now }
+    }
+
+    /// True when an imported month has this day.
+    func covers(_ date: Date = Date()) -> Bool {
+        let id = PrayerDay(date: Calendar.current.dateComponents([.year, .month, .day], from: date), times: [:]).id
+        return months.contains { $0.days.contains { $0.id == id } }
+    }
+
+    enum Alert { case missing, endingSoon }
+
+    /// Red banner: no times for today, or they end within 3 days and cannot be refreshed automatically.
+    func alert(now: Date = Date()) -> Alert? {
+        if !covers(now) { return .missing }
+        if daysCovered(from: now) <= 3, refreshFailed || PrayerSource.current?.isAutomatic != true { return .endingSoon }
+        return nil
     }
 
     /// Days left before the imported times run out (to remind the user to import next month).

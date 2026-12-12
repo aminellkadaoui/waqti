@@ -3,23 +3,8 @@ import Foundation
 /// Imports a month from a yabiladi.com prayer page (it publishes the Ministry of Habous times per city),
 /// e.g. https://ar.yabiladi.com/prieres/details/…/city.html. The page is read on your Mac; no server of ours.
 enum YabiladiImport {
-    /// Keeps the times up to date without any button: once a day, if a city link is saved and the
-    /// imported times end within a week (or the month changed), fetch the page again.
-    static func autoRefresh(_ prayers: PrayerStore) {
-        guard let link = UserDefaults.standard.string(forKey: "yabiladiLink"), let url = URL(string: link), isSupported(url) else { return }
-        let today = Calendar.current.startOfDay(for: .now)
-        if let last = UserDefaults.standard.object(forKey: "yabiladiLastFetch") as? Date, Calendar.current.isDate(last, inSameDayAs: today),
-           prayers.daysCovered() > 0 { return }
-        guard prayers.daysCovered() < 7 || prayers.next() == nil || Calendar.current.component(.day, from: today) <= 2 else { return }
-        Task {
-            if let m = try? await fetch(url) {
-                await MainActor.run {
-                    prayers.add(m)
-                    UserDefaults.standard.set(today, forKey: "yabiladiLastFetch")
-                }
-            }
-        }
-    }
+    /// Kept for callers of the old name: refreshing is now done for every source by `PrayerAutoRefresh`.
+    static func autoRefresh(_ prayers: PrayerStore) { PrayerAutoRefresh.run(prayers) }
 
     static func isSupported(_ url: URL) -> Bool { url.host()?.hasSuffix("yabiladi.com") == true && url.path.contains("/prieres/") }
 
