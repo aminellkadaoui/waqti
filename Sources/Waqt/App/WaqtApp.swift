@@ -110,6 +110,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
+    /// Set by the menu-bar scene: opens the main window (SwiftUI's openWindow).
+    static var openMainWindow: (() -> Void)?
+
+    /// Clicking Waqti in the Dock, Launchpad, Spotlight or Finder while it runs in the background
+    /// must bring the window back (it used to do nothing).
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag {
+            NSApp.setActivationPolicy(.regular)
+            if let open = Self.openMainWindow { open() }
+            else { NSApp.windows.first { $0.styleMask.contains(.titled) }?.makeKeyAndOrderFront(nil) }
+            NSApp.activate(ignoringOtherApps: true)
+        }
+        return true
+    }
+
     /// ⌘Q closes the windows but keeps Waqti (prayer reminders, tracking, blocking) running.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if Self.reallyQuit { return .terminateNow }
