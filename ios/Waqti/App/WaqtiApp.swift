@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import UserNotifications
 
 /// Sets the first-run language before SwiftUI (and Bundle.main) read the localizations.
@@ -38,9 +39,14 @@ struct WaqtiApp: App {
                 Notifier.schedulePrayers(prayers)
                 focus.checkEnded()
                 calendar.refreshAuthorization()
-                sync.sync(tasks: tasks, focus: focus, log: prayerLog)
+                Task { await sync.syncAll(tasks: tasks, focus: focus, log: prayerLog) }
             case .background:
-                sync.sync(tasks: tasks, focus: focus, log: prayerLog)
+                // Leaving the app: ask iOS for a little time so the sync with the Mac can finish.
+                let bg = UIApplication.shared.beginBackgroundTask()
+                Task {
+                    await sync.syncAll(tasks: tasks, focus: focus, log: prayerLog)
+                    UIApplication.shared.endBackgroundTask(bg)
+                }
             default: break
             }
         }

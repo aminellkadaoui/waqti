@@ -212,6 +212,9 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "وقتي";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "يقرأ وقتي أحداث تقاويمك على هذا الجهاز ليعرض يومك وأسبوعك، ويضيف الأحداث ويعدّلها عندما تطلب ذلك.";
+				INFOPLIST_FILE = "Waqti-Info.plist";
+				INFOPLIST_KEY_NSCameraUsageDescription = "يستخدم وقتي الكاميرا لمسح رمز الربط الظاهر على الماك فقط.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "يبحث وقتي عن وقتي على الماك في شبكتك المحلية ليزامن مهامك وجلساتك معه مباشرة، بدون إنترنت.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
@@ -243,6 +246,9 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "وقتي";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "يقرأ وقتي أحداث تقاويمك على هذا الجهاز ليعرض يومك وأسبوعك، ويضيف الأحداث ويعدّلها عندما تطلب ذلك.";
+				INFOPLIST_FILE = "Waqti-Info.plist";
+				INFOPLIST_KEY_NSCameraUsageDescription = "يستخدم وقتي الكاميرا لمسح رمز الربط الظاهر على الماك فقط.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "يبحث وقتي عن وقتي على الماك في شبكتك المحلية ليزامن مهامك وجلساتك معه مباشرة، بدون إنترنت.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";

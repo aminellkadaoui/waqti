@@ -121,6 +121,8 @@ final class SyncFolder {
     private(set) var lastSync: Date? { didSet { UserDefaults.standard.set(lastSync, forKey: "sync.lastSync") } }
     private(set) var status: String?
     private(set) var busy = false
+    /// «عبر شبكة Wi-Fi»: the local network sync (LANSyncServer.swift).
+    let lan = LANSyncServer()
 
     @ObservationIgnored private weak var tasks: TaskStore?
     @ObservationIgnored private weak var focus: FocusStore?
@@ -155,8 +157,9 @@ final class SyncFolder {
 
     // MARK: Start, folder choice
 
-    func start(tasks: TaskStore, focus: FocusStore, tracker: ActivityTracker) {
+    func start(tasks: TaskStore, focus: FocusStore, log: PrayerLogStore, tracker: ActivityTracker) {
         guard !started else { return }
+        lan.start(tasks: tasks, focus: focus, log: log, tracker: tracker)
         started = true
         self.tasks = tasks; self.focus = focus; self.tracker = tracker
         tasks.onLocalChange = { [weak self] in self?.syncSoon(after: 10) }

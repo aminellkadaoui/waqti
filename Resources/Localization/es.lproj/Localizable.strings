@@ -930,3 +930,17 @@
 "وقتي %@" = "Waqti %@";
 "ما الجديد في وقتي %@" = "Novedades de Waqti %@";
 "لا توجد ملاحظات لهذا الإصدار على GitHub." = "No hay notas para esta versión en GitHub.";
+"آخر مزامنة: %@" = "Última sincronización: %@";
+"أو عبر iCloud Drive" = "O a través de iCloud Drive";
+"إذا امتلأت مساحة iCloud تتوقف هذه الطريقة، فاستخدم المزامنة عبر Wi-Fi." = "Este método deja de funcionar si tu almacenamiento de iCloud está lleno; usa la sincronización por Wi-Fi.";
+"الرقم صالح لعشر دقائق ولمرة واحدة." = "El código sirve una sola vez, durante diez minutos.";
+"المزامنة عبر شبكة Wi-Fi" = "Sincronizar por Wi-Fi";
+"بدون إنترنت ولا حساب: يتصل تطبيق الآيفون بهذا الماك مباشرة عندما يكونان على شبكة Wi-Fi نفسها، وتبقى البيانات داخل شبكتك. المهام والجلسات تُزامَن في الاتجاهين." = "Sin internet ni cuenta: la app del iPhone se conecta directamente a este Mac cuando ambos están en la misma Wi-Fi, y tus datos se quedan en tu red. Las tareas y las sesiones se sincronizan en ambos sentidos.";
+"تعذّر تشغيل المزامنة عبر Wi-Fi: %@" = "No se pudo iniciar la sincronización por Wi-Fi: %@";
+"خارج البيت؟ ثبّت Tailscale المجاني على الجهازين بنفس الحساب، وستعمل المزامنة من أي مكان." = "¿Fuera de casa? Instala la app gratuita Tailscale en los dos dispositivos con la misma cuenta y la sincronización funcionará desde cualquier lugar.";
+"ربط آيفون" = "Vincular un iPhone";
+"ربط آيفون آخر" = "Vincular otro iPhone";
+"على الآيفون: افتح «من الماك» › «اربط عبر Wi-Fi»، ثم امسح الرمز أو اكتب الرقم:" = "En el iPhone: abre «Desde el Mac» › «Vincular por Wi-Fi» y escanea el código o escribe el número:";
+"عنوان هذا الماك: %@" = "Dirección de este Mac: %@";
+"قد يسألك الماك أول مرة: «هل تريد السماح لـ Waqti بقبول الاتصالات الواردة؟». اختر «السماح»." = "La primera vez, el Mac puede preguntar si Waqti puede aceptar conexiones entrantes. Elige «Permitir».";
+"لم تتم مزامنة بعد" = "Aún sin sincronizar";

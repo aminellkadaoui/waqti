@@ -18,6 +18,8 @@
   <key>NSHighResolutionCapable</key><true/>
   <key>NSCalendarsFullAccessUsageDescription</key><string>يكتب وقتي مواقيت الصلاة في تقويمك، ويقرأ أحداثك ليشغّل الحظر في وقتها.</string>
   <key>NSCalendarsUsageDescription</key><string>يكتب وقتي مواقيت الصلاة في تقويمك، ويقرأ أحداثك ليشغّل الحظر في وقتها.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>يستقبل وقتي اتصال تطبيق الآيفون المربوط في شبكتك المحلية ليزامن مهامك وجلساتك معه مباشرة، بدون إنترنت.</string>
+  <key>NSBonjourServices</key><array><string>_waqti._tcp</string></array>
   <key>NSAppleEventsUsageDescription</key><string>يقرأ وقتي رابط الصفحة المفتوحة في المتصفح ليسجّل وقتك في كل موقع، ولا يغيّر أي شيء في المتصفح.</string>
 </dict>
 </plist>

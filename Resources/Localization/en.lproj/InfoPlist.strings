@@ -3,3 +3,4 @@
 "NSCalendarsFullAccessUsageDescription" = "Waqti writes prayer times into your calendar and reads your events to start blocking at the right time.";
 "NSCalendarsUsageDescription" = "Waqti writes prayer times into your calendar and reads your events to start blocking at the right time.";
 "NSAppleEventsUsageDescription" = "Waqti reads the address of the page open in your browser to record your time on each website. It never changes anything in the browser.";
+"NSLocalNetworkUsageDescription" = "Waqti accepts connections from your paired iPhone on your local network to sync your tasks and sessions with it directly, without the internet.";

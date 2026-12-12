@@ -1,4 +1,14 @@
-# Waqti sync folder (Mac ↔ iPhone)
+# Waqti sync (Mac ↔ iPhone)
+
+Two ways, both free, with no server and no account:
+
+1. **Wi-Fi sync** (recommended): the iPhone talks straight to the Mac on the same network
+   (or over a private overlay network such as Tailscale). See [Wi-Fi sync](#wi-fi-sync) at the end.
+2. **Sync folder** in iCloud Drive (below). It stops when the user's iCloud storage is full.
+
+Both use the same data formats and the same three-way merge.
+
+## Sync folder
 
 Free, no server, no account. The Mac app writes its data into a folder the user picks in
 **iCloud Drive**, and the iPhone app reads it from there (and writes tasks and sessions back).
@@ -150,3 +160,77 @@ Copies of the Mac's files, same format (`[PrayerMonth]` and `[String: Bool]`).
 2. iPhone: «من الماك» › «اختر مجلد وقتي في iCloud Drive» › pick the same folder.
 3. The iPhone syncs when the app opens, when it goes to the background, on pull-to-refresh and
    with «زامن الآن».
+
+## Wi-Fi sync
+
+Mac: `Sources/Waqt/Shared/LANSyncServer.swift`. iPhone: `ios/Waqti/Sync/MacLink.swift`, `PairView.swift`.
+Wire protocol: `LANSyncWire.swift`, **the same file on both sides** (a Mac unit test checks they are identical).
+Nothing leaves the local network; no internet is needed.
+
+### Discovery and addresses
+
+- The Mac listens with `NWListener` (TCP) on **all interfaces** (Wi-Fi, Ethernet, Tailscale's `utun`), port
+  `52741` if free (otherwise any free port), and advertises Bonjour `_waqti._tcp` with TXT `id=<Mac id>`, `v=1`.
+- It listens only while «المزامنة عبر شبكة Wi-Fi» is on **and** an iPhone is paired or «ربط آيفون» is open.
+  macOS may show its firewall prompt the first time.
+- The iPhone tries, in order: the last address that worked, Bonjour (matching `id`), «عنوان الماك» typed by
+  the user (`host:port`, default port 52741), then the addresses the Mac gave it (`Name.local`, home network
+  IPv4, Tailscale `100.64.0.0/10`, others). The first that answers a signed `GET /v1/info` is used.
+- iOS needs `NSLocalNetworkUsageDescription`, `NSBonjourServices = [_waqti._tcp]` (`ios/Waqti-Info.plist`)
+  and `NSCameraUsageDescription` (QR scan).
+
+### Pairing
+
+1. Mac › «ربط آيفون» shows a random 6-digit code and a QR code (CoreImage) valid 10 minutes, once:
+   `waqti://pair?v=1&id=<Mac id>&n=<Mac name>&c=<code>&p=<port>&h=<host1,host2,…>`.
+2. The iPhone (QR scan with AVFoundation, or the typed code) sends `POST /v1/pair` with JSON
+   `{deviceID, deviceName, publicKey, proof}`: `publicKey` = Curve25519 key-agreement public key,
+   `proof` = HMAC-SHA256(key: SHA256("waqti-pair-v1|" + code), publicKey + deviceID) (hex).
+3. The Mac checks the proof (5 wrong attempts → a new code), answers `{macID, macName, publicKey, port, hosts, confirm}`.
+   Both sides compute the **shared secret** = HKDF-SHA256(X25519 shared secret, salt: code, info "waqti-lan-sync-v1", 32 bytes).
+   `confirm` = HMAC(macKey, "pair-ok|" + deviceID) lets the iPhone check the Mac derived the same secret.
+4. Both keep the secret in the **Keychain** (service `app.waqt.lan-sync`, account = the other device's id).
+   The Mac lists paired iPhones (`UserDefaults` `lan.devices`) with «إلغاء الربط»; the iPhone can unpair with
+   `DELETE /v1/pair`. (The Mac's keychain item allows this user's apps without a prompt, because the app is
+   ad-hoc signed and a stricter rule would ask for the password after every update.)
+
+### Requests
+
+Every request after pairing carries:
+
+| header | value |
+|---|---|
+| `x-waqti-device` | the iPhone's id |
+| `x-waqti-time` | Unix time (seconds) |
+| `x-waqti-signature` | hex HMAC-SHA256(macKey, METHOD + "\n" + path + "\n" + time + "\n" + body) |
+
+`macKey` / `encKey` = HKDF-SHA256(secret, info "waqti-mac" / "waqti-enc"). Bodies (both ways) are encrypted with
+ChaChaPoly(`encKey`) (combined nonce + ciphertext + tag); the signature covers the encrypted body. The Mac refuses
+(401) an unknown device, a wrong signature, a clock difference over **2 minutes**, or a signature it already saw
+(replay). Responses carry `x-waqti-signature` = HMAC(macKey, "response\n" + status + "\n" + request signature + "\n" + body),
+which the iPhone checks. HTTP/1.1, one request per connection.
+
+| endpoint | body → answer (JSON, before encryption) |
+|---|---|
+| `GET /v1/info` | → `{version, macID, name, port, hosts}` |
+| `GET /v1/tasks` | → `{data: TaskStore.File, changedAt, deleted: [UUID]}` |
+| `PUT /v1/tasks` | `{data, changedAt, deleted}` (the iPhone's whole list) → the merged result, same shape |
+| `GET`/`PUT /v1/sessions` | same with `[FocusSession]` |
+| `GET /v1/prayer-log` | → `{log: {id: Bool}, late: [id]}` (`prayer-log.json` + `prayer-late.json`) |
+| `PUT /v1/prayer-log` | `{log}` → the Mac adds marks it does not have (its own win), answers its full log |
+| `GET /v1/prayer-months` | → `[PrayerMonth]` (copy of `prayer-months.json`) |
+| `GET /v1/summary` | → `summary.json` content (today's tracked time) |
+| `DELETE /v1/pair` | the iPhone unpairs itself |
+
+### Merge
+
+On `PUT`, the Mac merges the iPhone's list with its own using the same `SyncMerge` rules as the folder, with
+a **base per iPhone** (`UserDefaults` `lan.base.<device>.tasks|sessions`: fingerprints after the last exchange
+with that iPhone) and its own deletions; an item only on the Mac, never exchanged, that the iPhone lists in
+`deleted` stays deleted. The Mac saves the result, stores the new base and returns it. The iPhone then merges
+the answer with what changed locally while the request was in flight (base = what it sent), so nothing typed
+meanwhile is lost. iPhone edits are always saved locally first: offline edits wait and are merged at the next
+successful sync («ستُزامَن التعديلات عندما يتصل الماك»).
+
+The iPhone syncs when the app opens, when it goes to the background (with a background task), on
+pull-to-refresh and with «زامن الآن».

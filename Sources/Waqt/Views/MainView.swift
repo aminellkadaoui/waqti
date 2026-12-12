@@ -268,6 +268,9 @@ struct SettingsView: View {
                 DayReportSettings()
             }
             SwiftUI.Section("المزامنة مع الآيفون") {
+                LANSyncSettings()
+            }
+            SwiftUI.Section("أو عبر iCloud Drive") {
                 SyncSettings()
             }
             SwiftUI.Section("التحديثات") {
@@ -286,12 +289,65 @@ struct SettingsView: View {
     }
 }
 
-/// «المزامنة مع الآيفون»: the folder in iCloud Drive that the iPhone app reads (ios/SYNC.md).
+/// «المزامنة مع الآيفون» › «عبر شبكة Wi-Fi»: pairing (code + QR) and paired iPhones (ios/SYNC.md).
+struct LANSyncSettings: View {
+    @Environment(SyncFolder.self) private var sync
+
+    var body: some View {
+        @Bindable var lan = sync.lan
+        Text("بدون إنترنت ولا حساب: يتصل تطبيق الآيفون بهذا الماك مباشرة عندما يكونان على شبكة Wi-Fi نفسها، وتبقى البيانات داخل شبكتك. المهام والجلسات تُزامَن في الاتجاهين.")
+            .foregroundStyle(.secondary)
+        Toggle("المزامنة عبر شبكة Wi-Fi", isOn: $lan.enabled)
+        if lan.enabled {
+            ForEach(lan.devices) { d in
+                LabeledContent {
+                    Button("إلغاء الربط", role: .destructive) { lan.unpair(d) }
+                } label: {
+                    Label(d.name, systemImage: "iphone")
+                    Text(d.lastSync.map { String(localized: "آخر مزامنة: \(relativeDay($0, time: true))") } ?? String(localized: "لم تتم مزامنة بعد"))
+                }
+            }
+            if let code = lan.pairingCode {
+                HStack(alignment: .top, spacing: 18) {
+                    if let p = lan.pairingPayload, let img = LANSyncServer.qrImage(p) {
+                        Image(nsImage: img).interpolation(.none).resizable().frame(width: 160, height: 160)
+                            .padding(8).background(.white, in: RoundedRectangle(cornerRadius: 8))
+                    } else {
+                        ProgressView().frame(width: 176, height: 176)
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("على الآيفون: افتح «من الماك» › «اربط عبر Wi-Fi»، ثم امسح الرمز أو اكتب الرقم:")
+                        Text(code.map { String($0) }.joined(separator: " "))
+                            .font(.system(size: 30, weight: .semibold, design: .monospaced)).textSelection(.enabled)
+                        Text("الرقم صالح لعشر دقائق ولمرة واحدة.").foregroundStyle(.secondary)
+                        Text("قد يسألك الماك أول مرة: «هل تريد السماح لـ Waqti بقبول الاتصالات الواردة؟». اختر «السماح».")
+                            .foregroundStyle(.secondary)
+                        Button("إلغاء") { lan.endPairing() }
+                    }
+                }
+                .padding(.vertical, 4)
+            } else {
+                Button(lan.devices.isEmpty ? "ربط آيفون" : "ربط آيفون آخر") { lan.beginPairing() }
+            }
+            if let p = lan.problem { Text(p).foregroundStyle(.orange) }
+            if let port = lan.port, !lan.hosts.isEmpty {
+                Text("عنوان هذا الماك: \(lan.hosts.map { "\($0):\(String(port))" }.joined(separator: "، "))")
+                    .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+            }
+            Text("خارج البيت؟ ثبّت Tailscale المجاني على الجهازين بنفس الحساب، وستعمل المزامنة من أي مكان.")
+                .font(.callout).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// «أو عبر iCloud Drive»: the folder in iCloud Drive that the iPhone app reads (ios/SYNC.md).
 struct SyncSettings: View {
     @Environment(SyncFolder.self) private var sync
 
     var body: some View {
         Text("مجانًا وبدون خادم: يكتب وقتي مهامك وجلساتك وملخص يومك ومواقيت الصلاة في مجلد على iCloud Drive، ويقرؤها تطبيق الآيفون من هناك. المهام والجلسات تُزامَن في الاتجاهين كل دقيقتين.")
+            .foregroundStyle(.secondary)
+        Text("إذا امتلأت مساحة iCloud تتوقف هذه الطريقة، فاستخدم المزامنة عبر Wi-Fi.")
             .foregroundStyle(.secondary)
         if sync.folderURL != nil {
             LabeledContent("المجلد") { Text(sync.displayPath).lineLimit(1).truncationMode(.middle) }

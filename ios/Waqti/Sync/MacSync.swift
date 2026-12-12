@@ -33,6 +33,8 @@ final class MacSync {
 
     private var folderURL: URL?
     private let bookmarkKey = "sync.folderBookmark"
+    /// «عبر شبكة Wi-Fi» (MacLink.swift).
+    let link = MacLink()
 
     init() {
         lastSync = UserDefaults.standard.object(forKey: "sync.lastSync") as? Date
@@ -40,6 +42,18 @@ final class MacSync {
     }
 
     var isLinked: Bool { folderURL != nil }
+    /// Linked by Wi-Fi or through the iCloud folder.
+    var isConnected: Bool { isLinked || link.isPaired }
+
+    /// Everything: the Wi-Fi link (if paired) and the iCloud folder (if chosen).
+    @MainActor
+    func syncAll(tasks: TaskStore, focus: FocusStore, log: PrayerLogStore) async {
+        sync(tasks: tasks, focus: focus, log: log)
+        guard link.isPaired else { return }
+        await link.sync(tasks: tasks, focus: focus, log: log)
+        if let s = link.summary, summary.map({ s.generatedAt >= $0.generatedAt }) ?? true { summary = s }
+        if link.prayerMonths != nil { hasPrayerMonths = true }
+    }
 
     // MARK: Folder
 
@@ -76,7 +90,8 @@ final class MacSync {
 
     func unlink() {
         UserDefaults.standard.removeObject(forKey: bookmarkKey)
-        folderURL = nil; folderName = nil; summary = nil; lastSync = nil; hasPrayerMonths = false
+        folderURL = nil; folderName = nil; lastSync = nil
+        if !link.isPaired { summary = nil; hasPrayerMonths = false }
     }
 
     // MARK: Sync
@@ -156,6 +171,7 @@ final class MacSync {
 
     /// Imports the Mac's prayer months (the newest sheet wins day by day, as on the Mac).
     func importPrayerMonths(into prayers: PrayerStore) -> Int {
+        if link.prayerMonths != nil { return link.importPrayerMonths(into: prayers) }
         guard let folder = folderURL else { return 0 }
         let access = folder.startAccessingSecurityScopedResource()
         defer { if access { folder.stopAccessingSecurityScopedResource() } }

@@ -81,16 +81,64 @@ STRINGS = {
         "en": "Waqti reads the events of the calendars on this device, and adds and edits them.",
         "fr": "Waqti lit les événements des calendriers de cet appareil, et peut en ajouter et les modifier.",
         "es": "Waqti lee los eventos de los calendarios de este dispositivo, y puede añadirlos y editarlos."},
+    # Wi-Fi sync (Sync/MacLink.swift, PairView.swift, MacView.swift)
+    "الماك": {"en": "Mac", "fr": "Mac", "es": "Mac"},
+    "الماك غير متاح على هذه الشبكة": {"en": "The Mac isn’t available on this network", "fr": "Le Mac n’est pas disponible sur ce réseau", "es": "El Mac no está disponible en esta red"},
+    "ألغى الماك الربط مع هذا الآيفون. اربطه من جديد.": {"en": "The Mac unpaired this iPhone. Pair it again.", "fr": "Le Mac a dissocié cet iPhone. Associez-le de nouveau.", "es": "El Mac desvinculó este iPhone. Vuelve a vincularlo."},
+    "في وقتي على الماك: الإعدادات › المزامنة مع الآيفون › «ربط آيفون». يجب أن يكون الجهازان على شبكة Wi-Fi نفسها.": {
+        "en": "In Waqti on the Mac: Settings › iPhone Sync › “Pair an iPhone”. Both devices must be on the same Wi-Fi.",
+        "fr": "Dans Waqti sur le Mac : Réglages › Synchro avec l’iPhone › « Associer un iPhone ». Les deux appareils doivent être sur le même Wi-Fi.",
+        "es": "En Waqti en el Mac: Ajustes › Sincronizar con el iPhone › «Vincular un iPhone». Los dos dispositivos deben estar en la misma Wi-Fi."},
+    "في وقتي على الماك: الإعدادات › المزامنة مع الآيفون › «ربط آيفون».": {
+        "en": "In Waqti on the Mac: Settings › iPhone Sync › “Pair an iPhone”.",
+        "fr": "Dans Waqti sur le Mac : Réglages › Synchro avec l’iPhone › « Associer un iPhone ».",
+        "es": "En Waqti en el Mac: Ajustes › Sincronizar con el iPhone › «Vincular un iPhone»."},
+    "امسح رمز QR": {"en": "Scan the QR code", "fr": "Scanner le code QR", "es": "Escanear el código QR"},
+    "اسمح لوقتي باستخدام الكاميرا من الإعدادات، أو اكتب الرقم.": {"en": "Allow Waqti to use the camera in Settings, or type the code.", "fr": "Autorisez Waqti à utiliser l’appareil photo dans Réglages, ou tapez le code.", "es": "Permite que Waqti use la cámara en Ajustes o escribe el código."},
+    "هذا الرمز ليس رمز ربط وقتي.": {"en": "This isn’t a Waqti pairing code.", "fr": "Ce n’est pas un code d’association Waqti.", "es": "Este no es un código de vinculación de Waqti."},
+    "أو اكتب الرقم": {"en": "Or type the code", "fr": "Ou tapez le code", "es": "O escribe el código"},
+    "اربط": {"en": "Pair", "fr": "Associer", "es": "Vincular"},
+    "جارٍ البحث عن الماك…": {"en": "Looking for the Mac…", "fr": "Recherche du Mac…", "es": "Buscando el Mac…"},
+    "اربط عبر Wi-Fi": {"en": "Pair over Wi-Fi", "fr": "Associer via le Wi-Fi", "es": "Vincular por Wi-Fi"},
+    "عبر شبكة Wi-Fi": {"en": "Over Wi-Fi", "fr": "Via le Wi-Fi", "es": "Por Wi-Fi"},
+    "الرقم غير صحيح أو انتهت صلاحيته. افتح «ربط آيفون» على الماك من جديد.": {
+        "en": "The code is wrong or has expired. Open “Pair an iPhone” on the Mac again.",
+        "fr": "Le code est faux ou a expiré. Rouvrez « Associer un iPhone » sur le Mac.",
+        "es": "El código es incorrecto o caducó. Vuelve a abrir «Vincular un iPhone» en el Mac."},
+    "لم يُعثر على الماك. تأكد أن الجهازين على شبكة Wi-Fi نفسها وأن «ربط آيفون» مفتوح على الماك.": {
+        "en": "The Mac wasn’t found. Make sure both devices are on the same Wi-Fi and “Pair an iPhone” is open on the Mac.",
+        "fr": "Mac introuvable. Vérifiez que les deux appareils sont sur le même Wi-Fi et que « Associer un iPhone » est ouvert sur le Mac.",
+        "es": "No se encontró el Mac. Comprueba que los dos dispositivos están en la misma Wi-Fi y que «Vincular un iPhone» está abierto en el Mac."},
+    "بدون إنترنت ولا حساب: يتصل الهاتف بوقتي على الماك مباشرة عندما يكونان على شبكة Wi-Fi نفسها. المهام والجلسات تُزامَن في الاتجاهين.": {
+        "en": "No internet, no account: your phone connects straight to Waqti on the Mac when both are on the same Wi-Fi. Tasks and sessions sync both ways.",
+        "fr": "Sans internet ni compte : votre téléphone se connecte directement à Waqti sur le Mac quand les deux sont sur le même Wi-Fi. Les tâches et les sessions se synchronisent dans les deux sens.",
+        "es": "Sin internet ni cuenta: tu teléfono se conecta directamente a Waqti en el Mac cuando ambos están en la misma Wi-Fi. Las tareas y las sesiones se sincronizan en ambos sentidos."},
+    "هنا: امسح رمز QR الظاهر على الماك أو اكتب الرقم.": {"en": "Here: scan the QR code on the Mac or type the code.", "fr": "Ici : scannez le code QR affiché sur le Mac ou tapez le code.", "es": "Aquí: escanea el código QR del Mac o escribe el código."},
+    "ستُزامَن التعديلات عندما يتصل الماك": {"en": "Your changes will sync when the Mac is reachable", "fr": "Vos modifications seront synchronisées quand le Mac sera joignable", "es": "Tus cambios se sincronizarán cuando el Mac esté disponible"},
+    "عنوان الماك": {"en": "Mac address", "fr": "Adresse du Mac", "es": "Dirección del Mac"},
+    "تُزامَن المهام وجلسات التركيز عند فتح التطبيق وعند الخروج منه. لا يُرسل شيء إلى أي خادم.": {
+        "en": "Tasks and focus sessions sync when you open and leave the app. Nothing is sent to any server.",
+        "fr": "Les tâches et les sessions de concentration se synchronisent à l’ouverture et à la sortie de l’app. Rien n’est envoyé à un serveur.",
+        "es": "Las tareas y las sesiones de enfoque se sincronizan al abrir y al salir de la app. No se envía nada a ningún servidor."},
+    "لا يوجد ملخص بعد. اسحب للأسفل للمزامنة مع الماك.": {"en": "No summary yet. Pull down to sync with the Mac.", "fr": "Pas encore de résumé. Tirez vers le bas pour synchroniser avec le Mac.", "es": "Aún no hay resumen. Desliza hacia abajo para sincronizar con el Mac."},
 }
 
 # InfoPlist.strings per language (Arabic is the source in the build settings).
 INFOPLIST = {
     "ar": {"CFBundleDisplayName": "وقتي",
-           "NSCalendarsFullAccessUsageDescription": "يقرأ وقتي أحداث تقاويمك على هذا الجهاز ليعرض يومك وأسبوعك، ويضيف الأحداث ويعدّلها عندما تطلب ذلك."},
+           "NSCalendarsFullAccessUsageDescription": "يقرأ وقتي أحداث تقاويمك على هذا الجهاز ليعرض يومك وأسبوعك، ويضيف الأحداث ويعدّلها عندما تطلب ذلك.",
+           "NSCameraUsageDescription": "يستخدم وقتي الكاميرا لمسح رمز الربط الظاهر على الماك فقط.",
+           "NSLocalNetworkUsageDescription": "يبحث وقتي عن وقتي على الماك في شبكتك المحلية ليزامن مهامك وجلساتك معه مباشرة، بدون إنترنت."},
     "en": {"CFBundleDisplayName": "Waqti",
-           "NSCalendarsFullAccessUsageDescription": "Waqti reads your calendars on this device to show your day and week, and adds or edits events when you ask."},
+           "NSCalendarsFullAccessUsageDescription": "Waqti reads your calendars on this device to show your day and week, and adds or edits events when you ask.",
+           "NSCameraUsageDescription": "Waqti uses the camera only to scan the pairing code shown on the Mac.",
+           "NSLocalNetworkUsageDescription": "Waqti looks for Waqti on your Mac on your local network to sync your tasks and sessions with it directly, without the internet."},
     "fr": {"CFBundleDisplayName": "Waqti",
-           "NSCalendarsFullAccessUsageDescription": "Waqti lit vos calendriers sur cet appareil pour afficher votre journée et votre semaine, et ajoute ou modifie des événements à votre demande."},
+           "NSCalendarsFullAccessUsageDescription": "Waqti lit vos calendriers sur cet appareil pour afficher votre journée et votre semaine, et ajoute ou modifie des événements à votre demande.",
+           "NSCameraUsageDescription": "Waqti utilise l’appareil photo uniquement pour scanner le code d’association affiché sur le Mac.",
+           "NSLocalNetworkUsageDescription": "Waqti cherche Waqti sur votre Mac dans votre réseau local pour y synchroniser directement vos tâches et sessions, sans internet."},
     "es": {"CFBundleDisplayName": "Waqti",
-           "NSCalendarsFullAccessUsageDescription": "Waqti lee tus calendarios en este dispositivo para mostrar tu día y tu semana, y añade o edita eventos cuando se lo pides."},
+           "NSCalendarsFullAccessUsageDescription": "Waqti lee tus calendarios en este dispositivo para mostrar tu día y tu semana, y añade o edita eventos cuando se lo pides.",
+           "NSCameraUsageDescription": "Waqti usa la cámara solo para escanear el código de vinculación que muestra el Mac.",
+           "NSLocalNetworkUsageDescription": "Waqti busca Waqti en tu Mac en tu red local para sincronizar tus tareas y sesiones directamente, sin internet."},
 }

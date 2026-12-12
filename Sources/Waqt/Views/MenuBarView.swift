@@ -34,7 +34,7 @@ struct MenuBarLabel: View {
                 focus.tasks = taskStore; focus.prayers = prayers; focus.planSlips = planSlips
                 PrayerNag.shared.log = prayerLog; PrayerNag.shared.tracker = tracker
                 focus.attach(engine, calendar: calendar, eventWork: eventWork, tracker: tracker)
-                sync.start(tasks: taskStore, focus: focus, tracker: tracker)
+                sync.start(tasks: taskStore, focus: focus, log: prayerLog, tracker: tracker)
                 PrayerAutoRefresh.run(prayers)
                 Updater.shared.start()
                 Timer.scheduledTimer(withTimeInterval: 3 * 3600, repeats: true) { _ in PrayerAutoRefresh.run(prayers) }

@@ -77,6 +77,13 @@ final class PrayerLogStore {
         if wasLate != late.contains(id) { try? JSONEncoder().encode(late.sorted()).write(to: lateURL, options: .atomic) }
     }
 
+    /// Adds marks from the iPhone that this Mac does not have yet (marks made here win).
+    func addMissing(_ other: [String: Bool]) {
+        var changed = false
+        for (k, v) in other where manual[k] == nil { manual[k] = v; changed = true }
+        if changed { try? JSONEncoder().encode(manual).write(to: url, options: .atomic) }
+    }
+
     /// The user's own mark for an occurrence id.
     func mark(for id: String) -> PrayerMark? { manual[id].map { $0 ? (late.contains(id) ? .late : .onTime) : .missed } }
 

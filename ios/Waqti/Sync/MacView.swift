@@ -10,30 +10,35 @@ struct MacView: View {
     @Environment(PrayerLogStore.self) private var log
     @Environment(PrayerStore.self) private var prayers
     @State private var picking = false
+    @State private var pairing = false
     @State private var message: String?
 
     var body: some View {
         NavigationStack {
             List {
-                if sync.isLinked { linked } else { setup }
+                if sync.isConnected { linked } else { setup }
             }
             .navigationTitle("من الماك")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { SettingsButton() }
-                if sync.isLinked {
+                if sync.isConnected {
                     ToolbarItem(placement: .primaryAction) {
-                        Button { runSync() } label: { Label("زامن الآن", systemImage: "arrow.triangle.2.circlepath") }
-                            .disabled(sync.busy)
+                        Button { Task { await runSync() } } label: { Label("زامن الآن", systemImage: "arrow.triangle.2.circlepath") }
+                            .disabled(sync.busy || sync.link.busy)
                     }
                 }
             }
-            .refreshable { runSync() }
+            .refreshable { await runSync() }
             .sheet(isPresented: $picking) {
                 FolderPicker { url in
                     sync.setFolder(url)
-                    runSync()
+                    Task { await runSync() }
                 }
                 .ignoresSafeArea()
+            }
+            .sheet(isPresented: $pairing) {
+                PairView { Task { await runSync() } }
+                    .environment(\.layoutDirection, AppLanguage.direction)
             }
         }
     }
@@ -45,18 +50,27 @@ struct MacView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Image(systemName: "laptopcomputer.and.iphone").font(.system(size: 40)).foregroundStyle(.tint)
                 Text("وقتك على الماك، على هاتفك").font(Typo.heading(22))
-                Text("مجانًا وبدون خادم: يكتب وقتي على الماك بياناته في مجلد على iCloud Drive، ويقرأها الهاتف من هناك. المهام والجلسات تُزامَن في الاتجاهين.")
+                Text("بدون إنترنت ولا حساب: يتصل الهاتف بوقتي على الماك مباشرة عندما يكونان على شبكة Wi-Fi نفسها. المهام والجلسات تُزامَن في الاتجاهين.")
                     .foregroundStyle(.secondary)
             }
             .padding(.vertical, 6)
         }
         Section {
-            Label("في وقتي على الماك: الإعدادات › المزامنة مع الآيفون، واختر مجلدًا في iCloud Drive (مثلًا iCloud Drive/Waqti).", systemImage: "1.circle")
-            Label("هنا: اختر المجلد نفسه مرة واحدة.", systemImage: "2.circle")
-            Button { picking = true } label: { Label("اختر مجلد وقتي في iCloud Drive", systemImage: "folder.badge.plus") }
+            Label("في وقتي على الماك: الإعدادات › المزامنة مع الآيفون › «ربط آيفون».", systemImage: "1.circle")
+            Label("هنا: امسح رمز QR الظاهر على الماك أو اكتب الرقم.", systemImage: "2.circle")
+            Button { pairing = true } label: { Label("اربط عبر Wi-Fi", systemImage: "wifi") }
                 .buttonStyle(.borderedProminent)
-        }
+        } header: { Text("عبر شبكة Wi-Fi") }
+        folderSetup
         if let s = sync.status { Section { Text(s).foregroundStyle(.orange) } }
+    }
+
+    @ViewBuilder private var folderSetup: some View {
+        Section {
+            Button { picking = true } label: { Label("اختر مجلد وقتي في iCloud Drive", systemImage: "folder.badge.plus") }
+        } header: { Text("أو عبر iCloud Drive") } footer: {
+            Text("إذا امتلأت مساحة iCloud تتوقف هذه الطريقة، فاستخدم المزامنة عبر Wi-Fi.")
+        }
     }
 
     // MARK: Linked
@@ -77,6 +91,48 @@ struct MacView: View {
                 }
             }
         }
+        if sync.link.isPaired { wifiSection } else {
+            Section {
+                Button { pairing = true } label: { Label("اربط عبر Wi-Fi", systemImage: "wifi") }
+            } header: { Text("عبر شبكة Wi-Fi") }
+        }
+        if sync.isLinked { folderSection } else { folderSetup }
+        if sync.hasPrayerMonths || message != nil {
+            Section {
+                if let message { Text(message).foregroundStyle(.secondary) }
+                if sync.hasPrayerMonths {
+                    Button { let n = sync.importPrayerMonths(into: prayers); Notifier.schedulePrayers(prayers)
+                        message = String(localized: "تم استيراد \(n) أشهر من مواقيت الصلاة.") } label: {
+                        Label("استورد مواقيت الصلاة من الماك", systemImage: "moon.stars")
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var wifiSection: some View {
+        @Bindable var link = sync.link
+        Section {
+            LabeledContent("الماك", value: link.macName ?? "Mac")
+            LabeledContent("آخر مزامنة", value: link.lastSync.map { relativeDay($0, time: true) } ?? String(localized: "لم تتم بعد"))
+            if link.busy { ProgressView() }
+            if let s = link.status { Text(s).foregroundStyle(.orange) }
+            if link.unreachable && link.hasPendingChanges(tasks: tasks, focus: focus) {
+                Label("ستُزامَن التعديلات عندما يتصل الماك", systemImage: "clock.arrow.circlepath").foregroundStyle(.secondary)
+            }
+            TextField("عنوان الماك", text: $link.manualAddress, prompt: Text(verbatim: "192.168.1.20:\(LANWire.preferredPort)"))
+                .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                .environment(\.layoutDirection, .leftToRight)
+            Button("إلغاء الربط", role: .destructive) { Task { await link.unpair() } }
+        } header: { Text("عبر شبكة Wi-Fi") } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("تُزامَن المهام وجلسات التركيز عند فتح التطبيق وعند الخروج منه. لا يُرسل شيء إلى أي خادم.")
+                Text("خارج البيت؟ ثبّت Tailscale المجاني على الجهازين بنفس الحساب، وستعمل المزامنة من أي مكان.")
+            }
+        }
+    }
+
+    @ViewBuilder private var folderSection: some View {
         Section {
             LabeledContent("المجلد", value: sync.folderName ?? "")
             if let d = sync.lastSync {
@@ -84,17 +140,10 @@ struct MacView: View {
             }
             if sync.busy { ProgressView() }
             if let s = sync.status { Text(s).foregroundStyle(.orange) }
-            if let message { Text(message).foregroundStyle(.secondary) }
-            if sync.hasPrayerMonths {
-                Button { let n = sync.importPrayerMonths(into: prayers); Notifier.schedulePrayers(prayers)
-                    message = String(localized: "تم استيراد \(n) أشهر من مواقيت الصلاة.") } label: {
-                    Label("استورد مواقيت الصلاة من الماك", systemImage: "moon.stars")
-                }
-            }
             Button("تغيير المجلد") { picking = true }
             Button("فصل المجلد", role: .destructive) { sync.unlink() }
-        } header: { Text("المزامنة") } footer: {
-            Text("تُزامَن المهام وجلسات التركيز عند فتح التطبيق وعند الخروج منه. يُقرأ ملخص اليوم فقط، ولا يُرسل شيء إلى أي خادم.")
+        } header: { Text("أو عبر iCloud Drive") } footer: {
+            Text("إذا امتلأت مساحة iCloud تتوقف هذه الطريقة، فاستخدم المزامنة عبر Wi-Fi.")
         }
     }
 
@@ -108,7 +157,7 @@ struct MacView: View {
         } else if let s = sync.summary {
             Text("آخر ملخص من الماك ليوم \(s.day). افتح وقتي على الماك ليحدّثه.").foregroundStyle(.secondary)
         } else {
-            Text("لا يوجد ملخص بعد. تأكد أن وقتي على الماك يكتب في هذا المجلد.").foregroundStyle(.secondary)
+            Text("لا يوجد ملخص بعد. اسحب للأسفل للمزامنة مع الماك.").foregroundStyle(.secondary)
         }
     }
 
@@ -126,8 +175,8 @@ struct MacView: View {
         }
     }
 
-    private func runSync() {
-        sync.sync(tasks: tasks, focus: focus, log: log)
+    @MainActor private func runSync() async {
+        await sync.syncAll(tasks: tasks, focus: focus, log: log)
     }
 }
 

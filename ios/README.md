@@ -15,7 +15,7 @@ Xcode with a free Apple ID.
 | **الصلاة** | Import the month from your city's yabiladi link (same parser as the Mac; it refreshes itself near the end of the month) or from a CSV file (docs/prayer-file-format.md). Today's times with a countdown to the next prayer, the whole month, a notification **before** the adhan (the Mac's «الاستعداد قبل الأذان» minutes) and **at** the adhan with the time. «سجل الصلاة»: tap «صلّيت» / «لم أصلِّ» for each prayer, plus a weekly chart. |
 | **التقويم** | Today or the week from the iPhone's calendars (iCloud, Google, Outlook… accounts added in iOS Settings) through EventKit, with the prayer times on top. Tap an event to edit or delete it, «+» to add one. |
 | **التركيز** | Start a focus session (what you will work on + 25/50/90/120/180 minutes), a countdown ring, a notification when it ends, then the review (rating ★, «هل تشتّتّ؟», a note). History is `sessions.json`, same format as the Mac. |
-| **من الماك** | Free sync with no server, through a folder in iCloud Drive: «وقتك على الماك اليوم» (total, top apps, top sites), tasks and sessions merged both ways, and the Mac's prayer months and prayer log. See [SYNC.md](SYNC.md). |
+| **من الماك** | Free sync with no server, over Wi-Fi (straight to the Mac on the same network, or over Tailscale) or through a folder in iCloud Drive: «وقتك على الماك اليوم» (total, top apps, top sites), tasks and sessions merged both ways, and the Mac's prayer months and prayer log. See [SYNC.md](SYNC.md). |
 
 What it does **not** do: iOS does not let an ordinary app see or block other apps (that needs Apple's
 Family Controls entitlement and a paid account), so there is no activity tracking or blocking on the
@@ -51,15 +51,27 @@ xcodebuild -project ios/Waqti.xcodeproj -scheme Waqti \
 
 ## Sync setup (Mac ↔ iPhone)
 
-1. On the Mac, Waqti writes `summary.json`, `tasks.json`, `sessions.json` (and optionally
-   `prayer-months.json`, `prayer-log.json`) into a folder you choose in iCloud Drive, e.g.
-   `iCloud Drive/Waqti`. *(The Mac side of this is specified in [SYNC.md](SYNC.md); it is not
-   implemented in the Mac app yet.)*
+### Over Wi-Fi (recommended: no cloud, no account)
+
+1. On the Mac: Waqti › Settings › «المزامنة مع الآيفون» › «ربط آيفون». A QR code and a 6-digit code appear
+   (valid 10 minutes, once). macOS may ask whether Waqti may accept incoming connections: choose Allow.
+2. On the iPhone: tab «من الماك» › «اربط عبر Wi-Fi» › scan the QR code, or type the code. iOS asks
+   for the camera (QR only) and for the local network (to find the Mac with Bonjour).
+3. It syncs when the app opens and when you leave it, on pull-to-refresh, and with «زامن الآن».
+   Edits made while the Mac is out of reach stay on the iPhone and are merged at the next sync.
+
+Away from home: install the free Tailscale app on both devices with the same account. The QR code
+carries the Mac's Tailscale address (100.x), and the iPhone tries it after Bonjour. You can also type
+an address in «عنوان الماك» (host:port). Protocol and security: [SYNC.md](SYNC.md#wi-fi-sync).
+
+### Or through iCloud Drive
+
+1. On the Mac: Settings › «أو عبر iCloud Drive» › use `iCloud Drive/Waqti` (or pick a folder).
 2. On the iPhone: tab «من الماك» › «اختر مجلد وقتي في iCloud Drive» › pick the same folder.
    iOS remembers the choice (security-scoped bookmark); you do this once.
-3. It syncs when the app opens and when you leave it, on pull-to-refresh, and with «زامن الآن».
 
-Make sure iCloud Drive is on for both devices (iPhone: Settings › your name › iCloud › iCloud Drive).
+This needs iCloud Drive on both devices and free iCloud storage: when iCloud is full, the files stop
+uploading and the iPhone sees nothing. Use Wi-Fi sync then.
 
 ## Project layout
 

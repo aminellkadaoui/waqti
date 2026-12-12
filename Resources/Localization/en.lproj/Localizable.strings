@@ -930,3 +930,17 @@
 "وقتي %@" = "Waqti %@";
 "ما الجديد في وقتي %@" = "What’s new in Waqti %@";
 "لا توجد ملاحظات لهذا الإصدار على GitHub." = "There are no notes for this version on GitHub.";
+"آخر مزامنة: %@" = "Last sync: %@";
+"أو عبر iCloud Drive" = "Or through iCloud Drive";
+"إذا امتلأت مساحة iCloud تتوقف هذه الطريقة، فاستخدم المزامنة عبر Wi-Fi." = "This stops working when your iCloud storage is full; use Wi-Fi sync instead.";
+"الرقم صالح لعشر دقائق ولمرة واحدة." = "The code works once, for ten minutes.";
+"المزامنة عبر شبكة Wi-Fi" = "Sync over Wi-Fi";
+"بدون إنترنت ولا حساب: يتصل تطبيق الآيفون بهذا الماك مباشرة عندما يكونان على شبكة Wi-Fi نفسها، وتبقى البيانات داخل شبكتك. المهام والجلسات تُزامَن في الاتجاهين." = "No internet, no account: the iPhone app connects straight to this Mac when both are on the same Wi-Fi, and your data stays on your network. Tasks and sessions sync both ways.";
+"تعذّر تشغيل المزامنة عبر Wi-Fi: %@" = "Couldn’t start Wi-Fi sync: %@";
+"خارج البيت؟ ثبّت Tailscale المجاني على الجهازين بنفس الحساب، وستعمل المزامنة من أي مكان." = "Away from home? Install the free Tailscale app on both devices with the same account, and sync works from anywhere.";
+"ربط آيفون" = "Pair an iPhone";
+"ربط آيفون آخر" = "Pair another iPhone";
+"على الآيفون: افتح «من الماك» › «اربط عبر Wi-Fi»، ثم امسح الرمز أو اكتب الرقم:" = "On the iPhone: open “From Mac” › “Pair over Wi-Fi”, then scan the code or type the number:";
+"عنوان هذا الماك: %@" = "This Mac’s address: %@";
+"قد يسألك الماك أول مرة: «هل تريد السماح لـ Waqti بقبول الاتصالات الواردة؟». اختر «السماح»." = "The first time, the Mac may ask whether Waqti may accept incoming network connections. Choose “Allow”.";
+"لم تتم مزامنة بعد" = "Not synced yet";
