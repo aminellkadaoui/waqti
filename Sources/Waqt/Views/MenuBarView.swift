@@ -36,6 +36,7 @@ struct MenuBarLabel: View {
                 focus.attach(engine, calendar: calendar, eventWork: eventWork, tracker: tracker)
                 sync.start(tasks: taskStore, focus: focus, tracker: tracker)
                 PrayerAutoRefresh.run(prayers)
+                Updater.shared.start()
                 Timer.scheduledTimer(withTimeInterval: 3 * 3600, repeats: true) { _ in PrayerAutoRefresh.run(prayers) }
                 // Started with the Mac, or relaunched in the background: stay quietly in the menu bar.
                 if !AppDelegate.quietLaunch {
@@ -71,6 +72,7 @@ struct MenuBarView: View {
     var body: some View {
         @Bindable var tracker = tracker
         VStack(alignment: .leading, spacing: 12) {
+            UpdateBanner { Updater.shared.showPopup = true; openMain() }
             HStack {
                 Text("على الجهاز اليوم: \(durationText(todayTotal))").font(Typo.heading(18))
                 Spacer()

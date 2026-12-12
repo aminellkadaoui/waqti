@@ -1,0 +1,52 @@
+{
+  "url": "https://api.github.com/repos/aminellkadaoui/waqti/releases/479543479",
+  "assets_url": "https://api.github.com/repos/aminellkadaoui/waqti/releases/479543479/assets",
+  "upload_url": "https://uploads.github.com/repos/aminellkadaoui/waqti/releases/479543479/assets{?name,label}",
+  "html_url": "https://github.com/aminellkadaoui/waqti/releases/tag/v0.2.6",
+  "id": 479543479,
+  "node_id": "RE_kwDOWQrfs84clUC3",
+  "tag_name": "v0.2.6",
+  "target_commitish": "main",
+  "name": "وقتي 0.2.6 · Waqti 0.2.6",
+  "draft": false,
+  "immutable": false,
+  "prerelease": false,
+  "created_at": "2026-12-12T14:32:25Z",
+  "updated_at": "2026-12-12T14:32:52Z",
+  "published_at": "2026-12-12T14:32:52Z",
+  "assets": [
+    {
+      "url": "https://api.github.com/repos/aminellkadaoui/waqti/releases/assets/870442204",
+      "id": 870442204,
+      "node_id": "RA_kwDOWQrfs84z4eTc",
+      "name": "Waqti-macOS.zip",
+      "label": "",
+      "content_type": "application/zip",
+      "state": "uploaded",
+      "size": 3793854,
+      "digest": "sha256:ff31c5415bd1d1df7c696adf5182016da1fed5bc2a90d8d30bea85072c92737b",
+      "download_count": 0,
+      "created_at": "2026-12-12T14:32:41Z",
+      "updated_at": "2026-12-12T14:32:42Z",
+      "browser_download_url": "https://github.com/aminellkadaoui/waqti/releases/download/v0.2.6/Waqti-macOS.zip"
+    },
+    {
+      "url": "https://api.github.com/repos/aminellkadaoui/waqti/releases/assets/870442211",
+      "id": 870442211,
+      "node_id": "RA_kwDOWQrfs84z4eTj",
+      "name": "Waqti-Windows-x64.zip",
+      "label": "",
+      "content_type": "application/zip",
+      "state": "uploaded",
+      "size": 76609621,
+      "digest": "sha256:3fee6b78d3683576704b7d0f0e7bd050aa1f8cc21d4390dfb0c8ebd2ae0f9196",
+      "download_count": 0,
+      "created_at": "2026-12-12T14:32:41Z",
+      "updated_at": "2026-12-12T14:32:52Z",
+      "browser_download_url": "https://github.com/aminellkadaoui/waqti/releases/download/v0.2.6/Waqti-Windows-x64.zip"
+    }
+  ],
+  "tarball_url": "https://api.github.com/repos/aminellkadaoui/waqti/tarball/v0.2.6",
+  "zipball_url": "https://api.github.com/repos/aminellkadaoui/waqti/zipball/v0.2.6",
+  "body": "تصنيف الوقت يدويًا عند المراجعة: حدّد أجزاء من شريط النشاطات (أو أحداثًا في التقويم) ثم انقر بالزر الأيمن: تشتت، عمل، إزالة التصنيف، أو ملاحظة. التصنيف لهذه الفترة فقط، ويُحتسب في الملخص والجلسات والتقارير.\n\nLabel time by hand while reviewing: select parts of the Activities timeline (or calendar events), right-click: distraction, work, remove label, or add a note. It applies to that period only and counts in the summary, sessions and reports. (Windows build unchanged.)"
+}

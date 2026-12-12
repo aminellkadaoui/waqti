@@ -10,6 +10,9 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Waqt"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+# The version lives in ./VERSION only (the release tag must be v$VERSION; the in-app updater compares it).
+VERSION="$(tr -d '[:space:]' < VERSION)"
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" -c "Set :CFBundleVersion $VERSION" "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp Resources/NotificationIcons/*.svg "$APP/Contents/Resources/"
 # Waqti's own notification sounds (synthesised by scripts/sounds/make-sounds.py).

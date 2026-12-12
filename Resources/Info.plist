@@ -9,8 +9,9 @@
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleExecutable</key><string>Waqt</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <!-- Both versions are written from ./VERSION by scripts/build-app.sh. -->
+  <key>CFBundleShortVersionString</key><string>0.0.0</string>
+  <key>CFBundleVersion</key><string>0.0.0</string>
   <key>CFBundleDevelopmentRegion</key><string>ar</string>
   <key>CFBundleLocalizations</key><array><string>ar</string><string>en</string><string>fr</string><string>es</string></array>
   <key>LSMinimumSystemVersion</key><string>14.0</string>

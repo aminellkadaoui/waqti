@@ -891,6 +891,29 @@
 "مواقيت الصلاة الشهرية %@ %@ وزارة الأوقاف" = "horario mensual oficial de oración %1$@ %2$@";
 "نسخ البرومبت" = "Copiar el prompt";
 "يمكنك أن تضيف جدول وزارة الأوقاف في بلدك بنفسك: ثلاث خطوات قصيرة، مرة في بداية كل شهر." = "Puedes añadir tú mismo el horario oficial de tu país: tres pasos cortos, una vez al inicio de cada mes.";
+"تعذّر الاتصال بـ GitHub. تحقّق من الإنترنت وحاول مرة أخرى." = "No se pudo conectar con GitHub. Revisa tu conexión a Internet e inténtalo de nuevo.";
+"لم نجد ملف الماك في هذا الإصدار." = "Esta versión no incluye el archivo para Mac.";
+"تعذّر تنزيل التحديث. تحقّق من الإنترنت وحاول مرة أخرى." = "No se pudo descargar la actualización. Revisa tu conexión a Internet e inténtalo de nuevo.";
+"تعذّر فك ضغط ملف التحديث." = "No se pudo descomprimir el archivo de actualización.";
+"الملف الذي نُزّل لا يطابق وقتي (المعرّف أو رقم الإصدار مختلف)، لذلك لم يُثبَّت." = "El archivo descargado no coincide con Waqti (identificador o número de versión diferente), así que no se instaló.";
+"تعذّر استبدال التطبيق. يمكنك تثبيت الإصدار الجديد يدويًا من صفحة الإصدار." = "No se pudo reemplazar la app. Puedes instalar la nueva versión a mano desde la página de la versión.";
+"تحديث جديد متاح: وقتي %@" = "Nueva actualización disponible: Waqti %@";
+"الإصدار الحالي: %@" = "Versión actual: %@";
+"ليس إلزاميًا، لكنه يمنحك تجربة أفضل." = "No es obligatoria, pero te da una mejor experiencia.";
+"ما الجديد" = "Novedades";
+"تخطّي هذا الإصدار" = "Omitir esta versión";
+"لاحقًا" = "Más tarde";
+"جارٍ التنزيل… %lld٪" = "Descargando… %lld %%";
+"جارٍ التثبيت…" = "Instalando…";
+"لا يستطيع وقتي تحديث نفسه في مكانه الحالي. فتحنا لك المجلد الذي فيه الإصدار الجديد: انقل Waqti.app إلى مجلد التطبيقات (Applications) واستبدل القديم، ثم افتحه." = "Waqti no puede actualizarse donde está. Abrimos la carpeta con la nueva versión: mueve Waqti.app a la carpeta Aplicaciones, reemplaza la anterior y ábrela.";
+"افتح صفحة الإصدار" = "Abrir la página de la versión";
+"الإصدار الحالي" = "Versión actual";
+"التحقق من التحديثات تلقائيًا" = "Buscar actualizaciones automáticamente";
+"تحقّق الآن" = "Comprobar ahora";
+"عرض التحديث" = "Ver la actualización";
+"لديك أحدث إصدار." = "Tienes la versión más reciente.";
+"يسأل وقتي GitHub عن آخر إصدار عند التشغيل ثم كل 12 ساعة، دون إرسال أي بيانات عنك." = "Waqti consulta a GitHub la última versión al iniciarse y luego cada 12 horas, sin enviar ningún dato sobre ti.";
+"التحديثات" = "Actualizaciones";
 
 /* iPhone app (ios/scripts/ios_strings.py) */
 "%@ · %@" = "%1$@ · %2$@";

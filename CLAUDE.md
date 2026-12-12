@@ -8,7 +8,7 @@ Waqti («وقتي») is a free, open-source (MIT), **local-only** app: tasks (No
 
 ## Hard rules
 
-- **Never add a server, an account, telemetry/analytics, ads, or AI/LLM calls inside the app.** The only allowed network use is fetching prayer times (the yabiladi page the user chose, `api.aladhan.com`, `data.gov.sg`, `www.e-solat.gov.my`; no API keys) and site favicons from the sites themselves. Anything else needs an issue and the owner's approval first.
+- **Never add a server, an account, telemetry/analytics, ads, or AI/LLM calls inside the app.** The only allowed network use is fetching prayer times (the yabiladi page the user chose, `api.aladhan.com`, `data.gov.sg`, `www.e-solat.gov.my`; no API keys) and site favicons from the sites themselves, plus update checks only (`Sources/Waqt/Shared/Updater.swift`): a plain GET of `api.github.com/repos/aminellkadaoui/waqti/releases/latest` (User-Agent `Waqti-Updater`, no other data) and, when the user taps «تحديث الآن», the release zip from `github.com` / `objects.githubusercontent.com`. Anything else needs an issue and the owner's approval first.
 - **Keep the UX identical across platforms** (macOS, Windows, iPhone): same sections, same wording, same order, same behaviour. A change on one platform is incomplete until the other platforms have it or an issue tracks it.
 - **Arabic is the source language.** Wording is simple Modern Standard Arabic (not dialect), short and clear. Product terms that users know in English (Pomodoro, Reels, Notion, CSV…) stay in English.
 - **Right-to-left first.** Every screen must work in RTL (Arabic) and LTR (en/fr/es). Use leading/trailing, never left/right.
@@ -50,6 +50,12 @@ swift test                         # all unit tests
 ./scripts/build-app.sh release     # build/Waqti.app, ad-hoc signed
 open build/Waqti.app
 ```
+
+## Versions and releases
+
+- The version lives in one place: `VERSION` (e.g. `0.2.7`). `scripts/build-app.sh` writes it into `CFBundleShortVersionString` and `CFBundleVersion`; don't edit those in `Resources/Info.plist`.
+- **Bump `VERSION` before every release, and the tag must equal it** (`v` + `VERSION`, e.g. `v0.2.7`), with the Mac asset named `Waqti-macOS.zip`. The in-app updater compares the tag with the running version and refuses a zip whose bundle version differs from the tag.
+- `--fake-update 9.9.9` (hidden) shows the update popup without network, e.g. with `--snapshot file.png`.
 
 Strings only resolve to translations inside the `.app` bundle; `swift run` shows the Arabic source.
 `Waqt --import file.csv` imports a prayer CSV from the command line.

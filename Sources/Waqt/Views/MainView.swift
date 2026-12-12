@@ -66,6 +66,7 @@ struct MainView: View {
         @Bindable var tracker = tracker
         @Bindable var focusBinding = focus
         @Bindable var labels = ActivityLabels.shared
+        @Bindable var updater = Updater.shared
         split.popup(item: $tracker.pendingAway) { AwaySheet(period: $0) }
             .popup(isPresented: $focusBinding.showStart) { StartSessionSheet() }
             .popup(item: $focusBinding.reviewing) { SessionReviewSheet(session: $0) }
@@ -73,6 +74,7 @@ struct MainView: View {
             .popup(isPresented: $showPrayerMissing) { PrayerMissingPopup(onAdd: openPrayerSetup) }
             .popup(isPresented: $showPrayerSetup) { PrayerSetupSheet() }
             .popup(item: $labels.noteRequest) { LabelNoteEditor(request: $0) }
+            .popup(isPresented: $updater.showPopup) { UpdatePopup() }
             .onAppear { if !UserDefaults.standard.bool(forKey: "onboarded") { showOnboarding = true } }
             .task {
                 // Give the launch refresh a moment before saying the times are missing.
@@ -82,6 +84,7 @@ struct MainView: View {
             }
             .onChange(of: showOnboarding) { if !showOnboarding { checkPrayersAtLaunch() } }
             .task { await Self.snapshotIfAsked() }
+            .task { Updater.shared.start() }
             .onReceive(NotificationCenter.default.publisher(for: .showOnboarding)) { _ in showOnboarding = true }
     }
 
@@ -110,7 +113,12 @@ struct MainView: View {
                     row(.settings)
                 }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { SidebarPrayerFooter() }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 0) {
+                    UpdateBanner().padding(.horizontal, 10).padding(.bottom, 8)
+                    SidebarPrayerFooter()
+                }
+            }
             .navigationSplitViewColumnWidth(min: 200, ideal: 230)
         } detail: {
             VStack(spacing: 0) {
@@ -260,6 +268,9 @@ struct SettingsView: View {
             }
             SwiftUI.Section("المزامنة مع الآيفون") {
                 SyncSettings()
+            }
+            SwiftUI.Section("التحديثات") {
+                UpdateSettings()
             }
             SwiftUI.Section("الإعداد") {
                 Button("عرض خطوات الإعداد من جديد") { NotificationCenter.default.post(name: .showOnboarding, object: nil) }
