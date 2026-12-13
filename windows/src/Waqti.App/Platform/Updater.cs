@@ -90,7 +90,8 @@ public static class ReleaseNotes
     {
         var items = new Dictionary<NoteKind, List<string>>();
         var kind = NoteKind.Notes;
-        foreach (var raw in text.Replace("\r\n", "\n").Split('\n'))
+        // HTML comments (`<!-- critical -->`) are markers for the app, not notes.
+        foreach (var raw in UpdateLogic.StripComments(text).Replace("\r\n", "\n").Split('\n'))
         {
             var line = raw.Trim();
             if (line.Length == 0 || IsRule(line)) continue;
@@ -111,7 +112,7 @@ public static class ReleaseNotes
     public static NotesEntry Entry(Release r) => new(r.Version, Parse(LocalizedPart(r.Body, L.IsRightToLeft)));
 }
 
-/// <summary>In-app updates (the Mac's Updater): asks GitHub for the latest releases at start and every 6 hours
+/// <summary>In-app updates (the Mac's Updater): asks GitHub for the latest releases at start (after 8 s) and every 6 hours
 /// (a plain GET, no data about the user), shows «تحديث جديد متاح», and «تحديث الآن» downloads
 /// Waqti-Windows-x64.zip, swaps the running Waqti.exe (renamed to Waqti.old.exe, which Windows allows while it
 /// runs) and starts the new one. The data folder is never touched.</summary>
@@ -129,6 +130,11 @@ public sealed class Updater
     public string? Error { get; private set; }
     public double Progress { get; private set; }
     public Release? Available { get; private set; }
+    /// <summary>A release newer than this one is marked `&lt;!-- critical --&gt;`: no «لاحقًا», no skip, the popup can't be
+    /// closed by clicking outside or Esc.</summary>
+    public bool Critical { get; private set; }
+    /// <summary>Raised on the UI thread when a new (or required) update was found: the window shows «تحديث جديد متاح».</summary>
+    public event Action? ShowUpdate;
     /// <summary>Notes of every release newer than this one, newest first.</summary>
     public List<NotesEntry> Notes { get; private set; } = new();
     public DateTime? LastChecked { get; private set; }
@@ -292,16 +298,22 @@ public sealed class Updater
             var newer = releases.Where(r => IsNewer(r.Version, current)).OrderByDescending(r => r.Version, Comparer<string>.Create((a, b) => IsNewer(a, b) ? 1 : IsNewer(b, a) ? -1 : 0)).ToList();
             LastChecked = DateTime.Now;
             var skipped = AppState.Shared.Settings.UpdatesSkippedVersion;
-            var top = newer.FirstOrDefault(r => r.WindowsZip != null);
-            if (top != null && (manual || skipped == null || IsNewer(top.Version, skipped)))
+            // «تحقّق الآن» shows a skipped version again (the user asked); so does a critical update.
+            var offer = UpdateLogic.Offer(releases, r => r.Version, r => r.Body, r => r.WindowsZip != null, current, skipped, manual);
+            if (offer is { } o)
             {
+                var (top, critical) = o;
+                bool isNew = Available?.Version != top.Version || Critical != critical;
                 Available = top;
+                Critical = critical;
                 Notes = newer.Select(ReleaseNotes.Entry).Where(e => e.Sections.Count > 0).ToList();
                 State = Phase.Idle;
+                // At every launch (Available starts empty) and for «تحقّق الآن»: the popup. «لاحقًا» only closes it.
+                if (isNew || manual) Dispatcher.UIThread.Post(() => ShowUpdate?.Invoke());
             }
             else
             {
-                Available = null; Notes = new();
+                Available = null; Critical = false; Notes = new();
                 State = Phase.UpToDate;
             }
         }
@@ -338,13 +350,16 @@ public sealed class Updater
     public void Fake(string version)
     {
         var body = "## ✨ جديد\n- شاشة «ما الجديد» بعد كل تحديث.\n## 🛠️ إصلاحات\n- إشعار الاستعداد لا يتكرر بعد الأذان.\n## ⚡ تحسينات\n- فتح شاشة الإحصائيات أسرع.\n---\n## ✨ New\n- A «What's new» screen after every update.\n## 🛠️ Fixes\n- The get-ready notice no longer repeats after the adhan.\n## ⚡ Improvements\n- The Stats screen opens faster.";
+        // `--fake-critical` (hidden): the same popup for a release marked `<!-- critical -->`.
+        if (Environment.GetCommandLineArgs().Contains("--fake-critical")) body = "<!-- critical -->\n" + body;
         Available = new Release(version, body, "https://example.invalid/" + AssetName, ReleasesPage);
+        Critical = UpdateLogic.IsCritical(body);
         Notes = new() { ReleaseNotes.Entry(Available) };
     }
 
     public void Skip()
     {
-        if (Available == null) return;
+        if (Available == null || Critical) return;
         AppState.Shared.Settings.UpdatesSkippedVersion = Available.Version;
         AppState.Shared.Settings.Save();
         Available = null;

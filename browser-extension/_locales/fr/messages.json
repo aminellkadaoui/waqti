@@ -3,7 +3,7 @@
     "message": "Waqti · Blocage précis"
   },
   "extDescription": {
-    "message": "Bloque des parties de sites pendant les sessions de concentration de Waqti (Reels, fil d’accueil…) et garde ouvert ce dont vous avez besoin. Entièrement local : aucune donnée collectée."
+    "message": "Bloque des parties de sites (comme Reels) pendant les sessions de l’app Waqti sur votre ordinateur. Local, aucune donnée."
   },
   "blockedTitle": {
     "message": "Cette section est bloquée pendant la concentration"

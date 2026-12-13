@@ -152,6 +152,26 @@ struct ExtensionHelpSheet: View {
                 Image(systemName: bridge.installed ? "checkmark.circle.fill" : "circle.dashed").foregroundStyle(bridge.installed ? .green : .secondary)
                 Text(bridge.installed ? "الإضافة متصلة بوقتي." : "الإضافة غير متصلة بعد.")
             }
+            if let store = ExtensionBridge.storeURL {
+                step(1, String(localized: "افتح صفحة «وقتي» في Chrome Web Store (تعمل في Chrome وBrave وEdge).")) {
+                    Button("افتح متجر Chrome") { NSWorkspace.shared.open(store) }.buttonStyle(.borderedProminent)
+                }
+                step(2, String(localized: "اضغط «إضافة إلى Chrome» (Add to Chrome) ثم «إضافة الإضافة».")) { EmptyView() }
+                step(3, String(localized: "أبقِ وقتي مفتوحًا. تتحدّث الإضافة وحدها من المتجر.")) { EmptyView() }
+            } else {
+                devSteps
+            }
+            HStack {
+                Spacer()
+                Button("تم") { dismiss() }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(22)
+        .frame(width: 560)
+    }
+
+    /// Until the store approves the extension (`ExtensionBridge.storeID` empty): load it unpacked.
+    @ViewBuilder private var devSteps: some View {
             step(1, String(localized: "أظهر مجلد الإضافة في Finder.")) {
                 Button("أظهر مجلد الإضافة") {
                     if let u = ExtensionBridge.copyFolder() ?? (FileManager.default.fileExists(atPath: ExtensionBridge.folder.path) ? ExtensionBridge.folder : nil) {
@@ -173,13 +193,6 @@ struct ExtensionHelpSheet: View {
             step(3, String(localized: "فعّل «وضع المطوّر» (Developer mode) أعلى الصفحة.")) { EmptyView() }
             step(4, String(localized: "اضغط «تحميل غير مُعبّأ» (Load unpacked) واختر مجلد browser-extension الذي فتحته في الخطوة 1.")) { EmptyView() }
             step(5, String(localized: "أبقِ وقتي مفتوحًا. بعد كل تحديث لوقتي اضغط زر إعادة التحميل ↻ على بطاقة الإضافة.")) { EmptyView() }
-            HStack {
-                Spacer()
-                Button("تم") { dismiss() }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
-            }
-        }
-        .padding(22)
-        .frame(width: 560)
     }
 
     private func step<C: View>(_ n: Int, _ text: String, @ViewBuilder _ extra: () -> C) -> some View {

@@ -12,11 +12,13 @@ extension EnvironmentValues {
 
 private struct PopupFrame<Content: View>: View {
     let close: () -> Void
+    /// False: a click outside or Esc does not close it (a required update); the content closes itself.
+    var dismissable = true
     let content: Content
     @State private var shown = false
     var body: some View {
         ZStack {
-            Color.black.opacity(shown ? 0.35 : 0).ignoresSafeArea().onTapGesture(perform: close)
+            Color.black.opacity(shown ? 0.35 : 0).ignoresSafeArea().onTapGesture { if dismissable { close() } }
             content
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
                 .overlay(RoundedRectangle(cornerRadius: 14).stroke(.white.opacity(0.08)))
@@ -27,7 +29,7 @@ private struct PopupFrame<Content: View>: View {
                 .environment(\.layoutDirection, AppLanguage.direction)
         }
         .onAppear { withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) { shown = true } }
-        .onExitCommand(perform: close)
+        .onExitCommand { if dismissable { close() } }
     }
 }
 
@@ -41,10 +43,10 @@ extension View {
         }
     }
 
-    func popup<C: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> C) -> some View {
+    func popup<C: View>(isPresented: Binding<Bool>, dismissable: Bool = true, @ViewBuilder content: @escaping () -> C) -> some View {
         overlay {
             if isPresented.wrappedValue {
-                PopupFrame(close: { withAnimation(.easeOut(duration: 0.15)) { isPresented.wrappedValue = false } }, content: content())
+                PopupFrame(close: { withAnimation(.easeOut(duration: 0.15)) { isPresented.wrappedValue = false } }, dismissable: dismissable, content: content())
                     .transition(.opacity)
             }
         }

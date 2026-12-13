@@ -3,7 +3,7 @@
     "message": "Waqti · Bloqueo preciso"
   },
   "extDescription": {
-    "message": "Bloquea partes de sitios durante las sesiones de enfoque de Waqti (Reels, el inicio…) y deja abierto lo que necesitas. Totalmente local: no recoge datos."
+    "message": "Bloquea partes de sitios (como Reels) durante las sesiones de la app Waqti en tu ordenador. Local, no recoge datos."
   },
   "blockedTitle": {
     "message": "Esta sección está bloqueada mientras te enfocas"

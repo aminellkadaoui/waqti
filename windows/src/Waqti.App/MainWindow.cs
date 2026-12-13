@@ -67,8 +67,8 @@ public sealed class MainWindow : Window
             if (ico != null) Icon = new WindowIcon(ico);
 
         _overlay.Child = _popupFrame;
-        _overlay.PointerPressed += (_, e) => { if (e.Source == _overlay) ClosePopup(); };
-        KeyDown += (_, e) => { if (e.Key == Key.Escape && _overlay.IsVisible) { ClosePopup(); e.Handled = true; } };
+        _overlay.PointerPressed += (_, e) => { if (e.Source == _overlay && _popupDismissable) ClosePopup(); };
+        KeyDown += (_, e) => { if (e.Key == Key.Escape && _overlay.IsVisible) { if (_popupDismissable) ClosePopup(); e.Handled = true; } };
         _popupFrame.Transitions = new Avalonia.Animation.Transitions
         {
             new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(180) },
@@ -83,6 +83,9 @@ public sealed class MainWindow : Window
             if (_screen is SettingsView) _screen.Render();
         };
         Updater.Shared.ShowWhatsNew += () => ShowPopup(new WhatsNewPopup(), 520);
+        // «تحديث جديد متاح» at launch (after the onboarding or another open popup closes); a critical update can't be
+        // closed by clicking outside or Esc.
+        Updater.Shared.ShowUpdate += () => ShowWhenFree(() => Updater.Shared.Available == null ? null : new UpdatePopup(), 520, () => !Updater.Shared.Critical);
         state.AwayEnded += p => ShowPopup(new AwaySheet(p), 480);
         state.ReviewSession += s => ShowPopup(new SessionReviewSheet(s), 640);
         state.StartSessionRequested += (title, task) => ShowPopup(new StartSessionSheet(title, task), 620);
@@ -93,7 +96,7 @@ public sealed class MainWindow : Window
         };
         Rebuild();
         if (!snapshot && !state.Settings.Onboarded) Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowPopup(new OnboardingView(), 620));
-        else if (!snapshot) CheckPrayersAtLaunch();
+        else if (!snapshot) { CheckPrayersAtLaunch(); CheckServiceAtLaunch(); }
         PrayerRefresh.Changed += UpdatePrayerBanner;
         state.Prayers.Changed += UpdatePrayerBanner;
     }
@@ -313,8 +316,43 @@ public sealed class MainWindow : Window
 
     // MARK: Popups
 
-    public void ShowPopup(Control content, double width)
+    private bool _popupDismissable = true;
+
+    /// <summary>Shows a popup once no other popup is open (checks every 2 s, up to 10 minutes). `make` may return null
+    /// when it is no longer needed.</summary>
+    public void ShowWhenFree(Func<Control?> make, double width, Func<bool>? dismissable = null, int tries = 300)
     {
+        if (_overlay.IsVisible && tries > 0)
+        {
+            Avalonia.Threading.DispatcherTimer.RunOnce(() => ShowWhenFree(make, width, dismissable, tries - 1), TimeSpan.FromSeconds(2));
+            return;
+        }
+        if (make() is Control c) ShowPopup(c, width, dismissable?.Invoke() ?? true);
+    }
+
+    // MARK: «فعّل الحظر في كل المتصفحات»
+
+    /// <summary>Once per launch (and after the onboarding): the service card when the service is missing, or older than
+    /// this app (after an update the install then starts by itself: one UAC prompt).</summary>
+    public void CheckServiceAtLaunch()
+    {
+        Avalonia.Threading.DispatcherTimer.RunOnce(async () =>
+        {
+            if (!OperatingSystem.IsWindows()) return;
+            await System.Threading.Tasks.Task.Run(_s.RefreshServiceState);
+            var health = _s.Service.Health;
+            bool installed = health != Waqti.Core.Blocking.ServiceHealth.NotInstalled;
+            bool outdated = health == Waqti.Core.Blocking.ServiceHealth.Outdated || Updater.ServiceOutdated();
+            if (Waqti.Core.Blocking.ServiceCardLogic.Card(installed, outdated, _s.Settings.Onboarded, _s.Settings.ServiceCardNever) is { } kind)
+                ShowWhenFree(() => new ServiceCard(kind), 500);
+        }, TimeSpan.FromSeconds(4));
+    }
+
+    public void ShowPopup(Control content, double width) => ShowPopup(content, width, true);
+
+    public void ShowPopup(Control content, double width, bool dismissable)
+    {
+        _popupDismissable = dismissable;
         if (!IsVisible) { Show(); Activate(); }
         _popupFrame.Child = new ScrollViewer { Content = content, MaxHeight = Math.Max(300, Bounds.Height - 60) };
         _popupFrame.Width = width;
@@ -340,6 +378,7 @@ public sealed class MainWindow : Window
 
     public void ClosePopup()
     {
+        _popupDismissable = true;
         _overlay.IsVisible = false;
         _popupFrame.Child = null;
     }

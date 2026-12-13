@@ -47,7 +47,10 @@ public static class Snapshot
         if (Arg(args, "--fake-update") is string fu) Platform.Updater.Shared.Fake(fu);
         var main = new MainWindow(state, snapshot: true);
         if (args.Contains("--fake-whats-new")) { Platform.Updater.Shared.FakeWhatsNew(); Avalonia.Threading.Dispatcher.UIThread.Post(() => main.ShowPopup(new Views.WhatsNewPopup(), 520)); }
-        if (args.Contains("--update-popup")) Avalonia.Threading.Dispatcher.UIThread.Post(() => main.ShowPopup(new Views.UpdatePopup(), 520));
+        if (args.Contains("--update-popup")) Avalonia.Threading.Dispatcher.UIThread.Post(() => main.ShowPopup(new Views.UpdatePopup(), 520, !Platform.Updater.Shared.Critical));
+        // `--fake-service-card install|update`: the «فعّل الحظر في كل المتصفحات» card.
+        if (Arg(args, "--fake-service-card") is string sc)
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => main.ShowPopup(new Views.ServiceCard(sc == "update" ? Waqti.Core.Blocking.ServiceCardLogic.Kind.Update : Waqti.Core.Blocking.ServiceCardLogic.Kind.Install), 500));
         if (Arg(args, "--section") is string sec && Enum.TryParse<AppSection>(sec, true, out var s)) main.Select(s, force: true);
         double w = 1312, h = 766;
         var size = new Size(w, h);

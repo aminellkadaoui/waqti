@@ -68,6 +68,13 @@ public class WebRulesTests
         Assert.Equal(403, ExtensionBridgeProtocol.Handle("GET", "/v1/rules", new Dictionary<string, string> { ["host"] = "evil.example:47615" }, P).status);
         Assert.Equal(403, ExtensionBridgeProtocol.Handle("GET", "/v1/rules", new Dictionary<string, string> { ["host"] = "localhost:47615", ["origin"] = "https://example.com" }, P).status);
         Assert.Equal(404, ExtensionBridgeProtocol.Handle("POST", "/v1/rules", ok, P).status);
+        // The Chrome Web Store build has its own id (unknown until approval): any extension origin may read.
+        var store = new Dictionary<string, string> { ["host"] = "127.0.0.1:47615", ["origin"] = "chrome-extension://abcdefghijklmnopabcdefghijklmnop" };
+        Assert.Equal(200, ExtensionBridgeProtocol.Handle("GET", "/v1/rules", store, P).status);
+        Assert.Equal(200, ExtensionBridgeProtocol.Handle("GET", "/v1/rules", new Dictionary<string, string> { ["host"] = "localhost:47615", ["origin"] = "moz-extension://x" }, P).status);
+        Assert.Equal(403, ExtensionBridgeProtocol.Handle("GET", "/v1/rules", new Dictionary<string, string> { ["host"] = "127.0.0.1:47615", ["origin"] = "null" }, P).status);
+        Assert.Equal(403, ExtensionBridgeProtocol.Handle("GET", "/v1/rules", new Dictionary<string, string> { ["host"] = "127.0.0.1:47615", ["origin"] = "http://127.0.0.1:8080" }, P).status);
+        Assert.Equal(404, ExtensionBridgeProtocol.Handle("DELETE", "/v1/rules", store, P).status);
         var json = ExtensionBridgeProtocol.Handle("GET", "/v1/rules", ok, P).body;
         using var d = JsonDocument.Parse(json);
         Assert.Equal("waqti", d.RootElement.GetProperty("app").GetString());

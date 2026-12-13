@@ -15,6 +15,20 @@ final class ExtensionBridge {
     static let shared = ExtensionBridge()
     static let port: UInt16 = 47615
 
+    /// The extension's id on the Chrome Web Store. Empty until the store approves it: then the install help
+    /// shows the store link instead of the developer-mode steps. Fill this one constant (and Windows'
+    /// `ExtensionBridge.StoreId`) after approval.
+    static let storeID = ""
+    static var storeURL: URL? { storeID.isEmpty ? nil : URL(string: "https://chromewebstore.google.com/detail/\(storeID)") }
+
+    /// Who may read the rules: the extension (any `chrome-extension://` id, so the store build, an unpacked
+    /// copy and Edge/Brave all work; Firefox's `moz-extension://`) or a local tool that sends no Origin.
+    /// Web pages always send their own Origin, so a site can never read the rules.
+    static func allowedOrigin(_ origin: String?) -> Bool {
+        guard let o = origin else { return true }
+        return o.hasPrefix("chrome-extension://") || o.hasPrefix("moz-extension://")
+    }
+
     /// Last time the extension asked for the rules (kept across launches).
     private(set) var lastSeen: Date? = UserDefaults.standard.object(forKey: "extensionLastSeen") as? Date
     /// The extension is installed if it talked to the app in the last 14 days.
@@ -84,7 +98,7 @@ final class ExtensionBridge {
     static func handle(method: String, path: String, headers: [String: String], payload: () -> Payload) -> (Int, Data) {
         let host = headers["host"] ?? ""
         guard host == "127.0.0.1:\(port)" || host == "localhost:\(port)" else { return (403, Data()) }
-        if let o = headers["origin"], !(o.hasPrefix("chrome-extension://") || o.hasPrefix("moz-extension://")) { return (403, Data()) }
+        guard allowedOrigin(headers["origin"]) else { return (403, Data()) }
         guard method == "GET", path.hasPrefix("/v1/rules") || path.hasPrefix("/v1/blocked") else { return (404, Data()) }
         let enc = JSONEncoder(); enc.outputFormatting = .sortedKeys
         return (200, (try? enc.encode(payload())) ?? Data())

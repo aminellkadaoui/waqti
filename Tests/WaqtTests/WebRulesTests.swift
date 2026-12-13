@@ -167,6 +167,13 @@ final class WebRulesTests: XCTestCase {
         XCTAssertEqual(ExtensionBridge.handle(method: "GET", path: "/v1/rules", headers: ["host": "127.0.0.1:47615", "origin": "https://evil.example"], payload: pay).0, 403)
         XCTAssertEqual(ExtensionBridge.handle(method: "GET", path: "/v1/rules", headers: ["host": "evil.example:47615"], payload: pay).0, 403)
         XCTAssertEqual(ExtensionBridge.handle(method: "POST", path: "/v1/rules", headers: ok, payload: pay).0, 404)
+        // The Chrome Web Store build has its own id (unknown until approval): any extension origin is read-only allowed.
+        let store = ["host": "127.0.0.1:47615", "origin": "chrome-extension://abcdefghijklmnopabcdefghijklmnop"]
+        XCTAssertEqual(ExtensionBridge.handle(method: "GET", path: "/v1/rules", headers: store, payload: pay).0, 200)
+        XCTAssertEqual(ExtensionBridge.handle(method: "GET", path: "/v1/rules", headers: ["host": "localhost:47615", "origin": "moz-extension://x"], payload: pay).0, 200)
+        XCTAssertEqual(ExtensionBridge.handle(method: "GET", path: "/v1/rules", headers: ["host": "127.0.0.1:47615", "origin": "null"], payload: pay).0, 403)
+        XCTAssertEqual(ExtensionBridge.handle(method: "GET", path: "/v1/rules", headers: ["host": "127.0.0.1:47615", "origin": "http://127.0.0.1:8080"], payload: pay).0, 403)
+        XCTAssertEqual(ExtensionBridge.handle(method: "DELETE", path: "/v1/rules", headers: store, payload: pay).0, 404)
         var b = BlockList.new("الدراسة"); b.sites = ["instagram.com/reels"]
         let p = ExtensionBridge.payload(active: [b], sessionEndsAt: Date(timeIntervalSince1970: 100))
         XCTAssertTrue(p.active)

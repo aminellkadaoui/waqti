@@ -352,15 +352,32 @@ public sealed class ExtensionHelp : UserControl
         addresses.FlowDirection = FlowDirection.LeftToRight;
         var folder = Ui.Caption(ExtensionBridge.Folder);
         folder.FlowDirection = FlowDirection.LeftToRight;
-        Content = Ui.V(14,
+        var done = Ui.Bar(Array.Empty<Control>(), new Control[] { Ui.Btn(L.T("تم"), () => MainWindow.Current.ClosePopup(), prominent: true) });
+        var head = new Control[]
+        {
             Ui.Heading(L.T("تثبيت إضافة المتصفح"), 20),
             Ui.Sec(L.T("إضافة مجانية تعمل على هذا الجهاز فقط: تقرأ قواعد الحظر من وقتي عبر 127.0.0.1، ولا ترسل أي شيء إلى الإنترنت. تعمل في Brave وChrome وEdge."), 13, wrap: true),
             Ui.H(6, Ui.Glyph(on ? "checkmark.circle" : "info", 14, on ? Ui.Green : Ui.Secondary), Ui.T(on ? L.T("الإضافة متصلة بوقتي.") : L.T("الإضافة غير متصلة بعد."), 13)),
+        };
+        // After the Chrome Web Store approves the extension (ExtensionBridgeProtocol.StoreId filled): the store link.
+        if (Waqti.Core.Blocking.ExtensionBridgeProtocol.StoreUrl is string store)
+        {
+            Content = Ui.V(14, head[0], head[1], head[2],
+                Step(1, L.T("افتح صفحة «وقتي» في Chrome Web Store (تعمل في Chrome وBrave وEdge)."), Ui.Btn(L.T("افتح متجر Chrome"), () =>
+                {
+                    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(store) { UseShellExecute = true }); } catch { }
+                }, prominent: true, small: true)),
+                Step(2, L.T("اضغط «إضافة إلى Chrome» (Add to Chrome) ثم «إضافة الإضافة».")),
+                Step(3, L.T("أبقِ وقتي مفتوحًا. تتحدّث الإضافة وحدها من المتجر.")),
+                done);
+            return;
+        }
+        Content = Ui.V(14, head[0], head[1], head[2],
             Step(1, L.T("أظهر مجلد الإضافة في مستكشف الملفات."), Ui.V(4, Ui.Btn(L.T("أظهر مجلد الإضافة"), () => { ExtensionBridge.CopyFolder(); BlockEditor.OpenFolder(ExtensionBridge.Folder); }, small: true), folder)),
             Step(2, L.T("افتح صفحة الإضافات في متصفحك: الصق العنوان في شريط العناوين."), addresses),
             Step(3, L.T("فعّل «وضع المطوّر» (Developer mode) أعلى الصفحة.")),
             Step(4, L.T("اضغط «تحميل غير مُعبّأ» (Load unpacked) واختر مجلد browser-extension الذي فتحته في الخطوة 1.")),
             Step(5, L.T("أبقِ وقتي مفتوحًا. بعد كل تحديث لوقتي اضغط زر إعادة التحميل ↻ على بطاقة الإضافة.")),
-            Ui.Bar(Array.Empty<Control>(), new Control[] { Ui.Btn(L.T("تم"), () => MainWindow.Current.ClosePopup(), prominent: true) }));
+            done);
     }
 }

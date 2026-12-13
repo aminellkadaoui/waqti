@@ -91,7 +91,7 @@ public static class UpdateViews
             rows.Add(Ui.V(10,
                 Ui.H(8, Ui.Glyph("arrow.down.circle", 18, Ui.Accent), Ui.T(L.T("تحديث جديد متاح: وقتي %@", r.Version), 14, FontWeight.SemiBold)),
                 Notes(),
-                Busy ? Progress() : Ui.Bar(new Control[] { Ui.Link(L.T("تخطّي هذا الإصدار"), () => { U.Skip(); refresh(); }) }, new Control[] { now })));
+                Busy ? Progress() : Ui.Bar(U.Critical ? Array.Empty<Control>() : new Control[] { Ui.Link(L.T("تخطَّ هذه النسخة"), () => { U.Skip(); refresh(); }) }, new Control[] { now })));
         }
         if (Updater.ServiceOutdated())
             rows.Add(Ui.Bar(new Control[] { Ui.T(L.T("خدمة الحظر أقدم من التطبيق. حدّثها لتعمل بآخر إصلاحات الحظر."), 13, wrap: true) },
@@ -129,7 +129,8 @@ public static class UpdateViews
     }
 }
 
-/// <summary>«تحديث جديد متاح»: version, the notes, and «تخطّي هذا الإصدار» / «لاحقًا» / «تحديث الآن».</summary>
+/// <summary>«تحديث جديد متاح»: version, the notes, and «تخطَّ هذه النسخة» / «لاحقًا» / «تحديث الآن» (default); a critical
+/// release shows «هذا تحديث ضروري» and only «تحديث الآن».</summary>
 public sealed class UpdatePopup : UserControl
 {
     public UpdatePopup()
@@ -151,12 +152,17 @@ public sealed class UpdatePopup : UserControl
             ? (u.State == Updater.Phase.Downloading
                 ? Ui.V(4, new ProgressBar { Minimum = 0, Maximum = 1, Value = u.Progress, Height = 4 }, Ui.Caption(L.T("جارٍ التنزيل… %lld٪", (long)Math.Round(u.Progress * 100))))
                 : Ui.H(8, new ProgressBar { IsIndeterminate = true, Width = 80, Height = 4 }, Ui.Caption(L.T("جارٍ التثبيت…"))))
-            : Ui.Bar(new Control[] { Ui.Link(L.T("تخطّي هذا الإصدار"), () => { u.Skip(); MainWindow.Current.ClosePopup(); MainWindow.Current.RefreshSidebar(); }) },
-                new Control[] { Ui.Btn(L.T("لاحقًا"), () => MainWindow.Current.ClosePopup()), now });
+            : u.Critical
+                ? Ui.Bar(Array.Empty<Control>(), new Control[] { now })
+                : Ui.Bar(new Control[] { Ui.Link(L.T("تخطَّ هذه النسخة"), () => { u.Skip(); MainWindow.Current.ClosePopup(); MainWindow.Current.RefreshSidebar(); }) },
+                    new Control[] { Ui.Btn(L.T("لاحقًا"), () => MainWindow.Current.ClosePopup()), now });
+        Control note = u.Critical
+            ? Ui.H(8, Ui.Glyph("warning", 16, Ui.Orange), Ui.T(L.T("هذا تحديث ضروري. ثبّته الآن ليستمر وقتي في العمل كما يجب. بياناتك تبقى كما هي."), 13, FontWeight.SemiBold, Ui.Orange, wrap: true))
+            : Ui.Sec(L.T("ليس إلزاميًا، لكنه يمنحك تجربة أفضل. بياناتك تبقى كما هي."), 13, wrap: true);
         var v = Ui.V(12,
             Ui.H(10, Ui.Glyph("arrow.down.circle", 28, Ui.Accent),
-                Ui.V(2, Ui.Heading(L.T("تحديث جديد متاح: وقتي %@", r.Version), 20), Ui.Caption(L.T("الإصدار الحالي: %@", Updater.CurrentVersion)))),
-            Ui.Sec(L.T("ليس إلزاميًا، لكنه يمنحك تجربة أفضل."), 13),
+                Ui.V(2, Ui.Heading(L.T("تحديث جديد متاح"), 20), Ui.Caption(L.T("وقتي %@ · الإصدار الحالي: %@", r.Version, Updater.CurrentVersion)))),
+            note,
             Ui.T(L.T("ما الجديد"), 13, FontWeight.SemiBold),
             UpdateViews.Notes(300),
             footer);

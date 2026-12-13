@@ -3,7 +3,7 @@
     "message": "Waqti · Page blocking"
   },
   "extDescription": {
-    "message": "Blocks parts of websites during Waqti focus sessions (like Reels or the home feed) and keeps what you need open. Fully local: collects no data."
+    "message": "Blocks parts of websites (like Reels) during focus sessions of the Waqti app on your computer. Fully local, collects no data."
   },
   "blockedTitle": {
     "message": "This section is blocked while you focus"

@@ -179,6 +179,7 @@ public sealed class OnboardingView : UserControl
         S.Settings.Save();
         MainWindow.Current.ClosePopup();
         MainWindow.Current.CheckPrayersAtLaunch();
+        MainWindow.Current.CheckServiceAtLaunch();
     }
 
     private void Render()

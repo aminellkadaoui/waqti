@@ -316,7 +316,7 @@ struct BlocksView: View {
     private var serviceUpdateBanner: some View {
         HStack {
             Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(.orange)
-            Text("حدّث «خدمة الحظر» لتعمل الحماية الجديدة: تغيير الساعة لا يفتح القفل، ويعود وقتي إذا أُغلق أثناء القفل.")
+            Text("«خدمة الحظر» أقدم من هذا الإصدار من وقتي. حدّثها لتبقى المواقع محظورة كما يجب (كلمة سر الجهاز مرة واحدة).")
                 .layoutPriority(1)
             Spacer()
             Button("تحديث الخدمة") { service.install() }.fixedSize()

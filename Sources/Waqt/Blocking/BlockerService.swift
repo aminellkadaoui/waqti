@@ -17,17 +17,44 @@ final class BlockerService {
     static let binary = installDir + "/waqt-blocker"
     static let plistPath = "/Library/LaunchDaemons/\(label).plist"
     static let versionPath = installDir + "/daemon-version"
+    /// The app version the service binary was copied from (`VERSION`). Missing = installed by Waqti 0.2.26 or older.
+    static let appVersionPath = installDir + "/app-version"
     /// Bumped when the service's behaviour changes: an older copy asks to be updated (one password prompt).
     static let daemonVersion = 2
 
     var installed = FileManager.default.fileExists(atPath: plistPath)
     var installedVersion = BlockerService.readVersion()
+    var installedAppVersion = BlockerService.readAppVersion()
     var message: String?
+    /// The last install finished (password given, commands ran).
+    var lastInstallOK = false
+    var installing = false
 
-    /// Installed, but an older copy of the service (without the newest protections).
-    var needsUpdate: Bool { installed && installedVersion < Self.daemonVersion }
+    /// Installed, but an older copy of the service: older protections, or copied from an older Waqti
+    /// (after an app update the service is replaced at the next launch, with one password prompt).
+    var needsUpdate: Bool {
+        installed && Self.isOutdated(daemon: installedVersion, app: installedAppVersion, currentApp: Self.appVersion)
+    }
 
-    func refresh() { installed = FileManager.default.fileExists(atPath: Self.plistPath); installedVersion = Self.readVersion() }
+    /// This app's version (`VERSION`), the same as `Updater.currentVersion`.
+    static var appVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0" }
+
+    /// Pure, for the tests.
+    static func isOutdated(daemon: Int, app: String?, currentApp: String) -> Bool {
+        if daemon < daemonVersion { return true }
+        guard let app, SemVer(app) != nil else { return true }
+        return UpdateLogic.isNewer(currentApp, than: app)
+    }
+
+    func refresh() {
+        installed = FileManager.default.fileExists(atPath: Self.plistPath)
+        installedVersion = Self.readVersion()
+        installedAppVersion = Self.readAppVersion()
+    }
+
+    private static func readAppVersion() -> String? {
+        (try? String(contentsOfFile: appVersionPath, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     private static func readVersion() -> Int {
         (try? String(contentsOfFile: versionPath, encoding: .utf8)).flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) } ?? 1
@@ -58,6 +85,7 @@ final class BlockerService {
             "cp \(q(tmp.path)) \(q(Self.plistPath))",
             "chown root:wheel \(q(Self.plistPath)) && chmod 644 \(q(Self.plistPath))",
             "echo \(Self.daemonVersion) > \(q(Self.versionPath))",
+            "echo \(q(Self.appVersion)) > \(q(Self.appVersionPath))",
             "launchctl bootout system/\(Self.label) 2>/dev/null; launchctl bootstrap system \(q(Self.plistPath))",
         ].joined(separator: " && ")
         runAsAdmin(cmd, done: String(localized: "تم تثبيت خدمة الحظر. تُحظر المواقع الآن في كل المتصفحات."))
@@ -67,18 +95,23 @@ final class BlockerService {
     func uninstall() {
         let cmd = [
             "\(q(Self.binary)) --blocker-clean",
-            "launchctl bootout system/\(Self.label) 2>/dev/null; rm -f \(q(Self.plistPath)) \(q(Self.binary)) \(q(Self.versionPath))",
+            "launchctl bootout system/\(Self.label) 2>/dev/null; rm -f \(q(Self.plistPath)) \(q(Self.binary)) \(q(Self.versionPath)) \(q(Self.appVersionPath))",
         ].joined(separator: " && ")
         runAsAdmin(cmd, done: String(localized: "تم حذف خدمة الحظر."))
     }
 
-    private func runAsAdmin(_ shell: String, done: String) {
+    @discardableResult
+    private func runAsAdmin(_ shell: String, done: String) -> Bool {
+        installing = true
+        defer { installing = false }
         let escaped = shell.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
         let script = NSAppleScript(source: "do shell script \"\(escaped)\" with administrator privileges")
         var err: NSDictionary?
         script?.executeAndReturnError(&err)
         refresh()
         message = err == nil ? done : String(localized: "لم تكتمل العملية: \((err?[NSAppleScript.errorMessage] as? String) ?? String(localized: "أُلغيت"))")
+        lastInstallOK = err == nil
+        return err == nil
     }
 
     private func q(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }

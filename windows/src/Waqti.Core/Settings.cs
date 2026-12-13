@@ -34,6 +34,8 @@ public sealed partial class Settings
     // Updates (Platform/Updater.cs)
     public bool UpdatesAutoCheck { get; set; } = true;
     public string? UpdatesSkippedVersion { get; set; }
+    /// <summary>«لا تسألني مرة أخرى» on the «فعّل الحظر في كل المتصفحات» card (Mac: UserDefaults serviceCard.never).</summary>
+    public bool ServiceCardNever { get; set; }
 
     // Blocking
     public int PrayerFreezeMinutes { get; set; }

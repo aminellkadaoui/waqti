@@ -1,5 +1,5 @@
 // Waqti for the browser — background worker.
-// Asks the Waqti app on this Mac (127.0.0.1 only, never the internet) which page rules are on now,
+// Asks the Waqti app on this computer (127.0.0.1 only, never the internet) which page rules are on now,
 // and keeps the answer in chrome.storage.local for the tabs. Nothing else is sent or stored.
 const RULES_URL = 'http://127.0.0.1:47615/v1/rules';
 // Only a count goes back: «one blocked page was opened» (for «محاولات اليوم»), never the address.

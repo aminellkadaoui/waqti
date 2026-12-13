@@ -60,7 +60,10 @@ struct MainView: View {
     @State private var showOnboarding = false
     @State private var showPrayerMissing = false
     @State private var showPrayerSetup = false
+    @State private var serviceCard: ServiceCardItem?
     private static var checkedPrayersAtLaunch = false
+    private static var checkedServiceAtLaunch = false
+    @Environment(BlockerService.self) private var service
     @Environment(FocusStore.self) private var focus
     @Environment(PrayerStore.self) private var prayers
 
@@ -77,8 +80,10 @@ struct MainView: View {
             .popup(isPresented: $showPrayerMissing) { PrayerMissingPopup(onAdd: openPrayerSetup) }
             .popup(isPresented: $showPrayerSetup) { PrayerSetupSheet() }
             .popup(item: $labels.noteRequest) { LabelNoteEditor(request: $0) }
-            .popup(isPresented: $updater.showPopup) { UpdatePopup() }
+            .popup(isPresented: $updater.showPopup, dismissable: !updater.critical) { UpdatePopup() }
             .popup(isPresented: $updater.showWhatsNew) { WhatsNewPopup() }
+            .popup(item: $serviceCard) { ServiceSetupCard(kind: $0.kind) }
+            .task { await checkServiceAtLaunch() }
             .onAppear { if !UserDefaults.standard.bool(forKey: "onboarded") { showOnboarding = true } }
             .task {
                 // Give the launch refresh a moment before saying the times are missing.
@@ -86,7 +91,9 @@ struct MainView: View {
                 for _ in 0..<20 where prayers.refreshing { try? await Task.sleep(for: .seconds(1)) }
                 checkPrayersAtLaunch()
             }
-            .onChange(of: showOnboarding) { if !showOnboarding { checkPrayersAtLaunch() } }
+            .onChange(of: showOnboarding) {
+                if !showOnboarding { checkPrayersAtLaunch(); Self.checkedServiceAtLaunch = false; Task { await checkServiceAtLaunch() } }
+            }
             .task { await Self.snapshotIfAsked() }
             // `--fake-prayer-warning` (hidden, with --snapshot): the start sheet with a prayer 16 minutes away.
             .task { if CommandLine.arguments.contains("--fake-prayer-warning") { focus.startTitle = "مذاكرة"; focus.startMinutes = 50; if !CommandLine.arguments.contains("--no-sheet") { focus.showStart = true } } }
@@ -154,6 +161,29 @@ struct MainView: View {
     }
 
     /// Once per launch, while there are no prayer times for today (and not during onboarding).
+    /// «فعّل الحظر في كل المتصفحات» (or «تحديث خدمة الحظر» after an app update), once per launch, after the
+    /// other launch popups. `--fake-service-card install|update` (hidden, with --snapshot) shows it at once.
+    private func checkServiceAtLaunch() async {
+        let a = CommandLine.arguments
+        if let i = a.firstIndex(of: "--fake-service-card"), i + 1 < a.count {
+            serviceCard = ServiceCardItem(kind: a[i + 1] == "update" ? .update : .install); return
+        }
+        guard !AppDelegate.snapshotRun, !Self.checkedServiceAtLaunch else { return }
+        Self.checkedServiceAtLaunch = true
+        try? await Task.sleep(for: .seconds(3))
+        var waited = 0
+        while waited < 120, showOnboarding || showPrayerMissing || showPrayerSetup || Updater.shared.showPopup
+            || Updater.shared.showWhatsNew || focus.showStart || focus.reviewing != nil {
+            try? await Task.sleep(for: .seconds(1)); waited += 1
+        }
+        service.refresh()
+        let d = UserDefaults.standard
+        if let k = ServiceCardLogic.card(installed: service.installed, outdated: service.needsUpdate,
+                                         onboarded: d.bool(forKey: "onboarded"), never: d.bool(forKey: ServiceSetupCard.neverKey)) {
+            serviceCard = ServiceCardItem(kind: k)
+        }
+    }
+
     private func checkPrayersAtLaunch() {
         guard !Self.checkedPrayersAtLaunch, !showOnboarding else { return }
         Self.checkedPrayersAtLaunch = true
@@ -428,4 +458,10 @@ struct DayReportSettings: View {
             .onChange(of: moveAfter) { Wellbeing.moveReminderMinutes = moveAfter }
         }
     }
+}
+
+/// `popup(item:)` needs an identifiable value.
+struct ServiceCardItem: Identifiable {
+    let kind: ServiceCardLogic.Kind
+    var id: Int { kind == .install ? 0 : 1 }
 }

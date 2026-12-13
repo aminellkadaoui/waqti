@@ -111,7 +111,9 @@ enum ReleaseNotes {
         var items: [NoteKind: [String]] = [:]
         var kind = NoteKind.notes
         var lastKind: NoteKind?
-        for raw in text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n") {
+        // HTML comments (`<!-- critical -->`) are markers for the app, not notes.
+        let clean = text.replacingOccurrences(of: #"<!--[\s\S]*?-->"#, with: "", options: .regularExpression)
+        for raw in clean.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n") {
             let line = raw.trimmingCharacters(in: .whitespaces)
             if line.isEmpty || isRule(line) { continue }
             if let h = heading(line) {

@@ -76,4 +76,46 @@ final class UpdaterTests: XCTestCase {
         XCTAssertFalse(Updater.canReplace(URL(fileURLWithPath: "/private/var/folders/x/AppTranslocation/y/d/Waqti.app")))
         XCTAssertFalse(Updater.canReplace(URL(fileURLWithPath: "/Users/x/.build/debug")))
     }
+    // MARK: Critical marker and «لاحقًا» / skip
+
+    private func release(_ tag: String, body: String?) -> GitHubRelease {
+        let u = URL(string: "https://example.com/x")!
+        return GitHubRelease(tagName: tag, name: nil, body: body, htmlURL: u, draft: false, prerelease: false,
+                             assets: [.init(name: GitHubRelease.macAssetName, browserDownloadURL: u, size: nil)])
+    }
+
+    func testCriticalMarkerParsing() {
+        XCTAssertTrue(UpdateLogic.isCritical("<!-- critical -->\n## ✨ جديد\n- x"))
+        XCTAssertTrue(UpdateLogic.isCritical("## ✨ جديد <!--critical-->\n- x"))
+        XCTAssertTrue(UpdateLogic.isCritical("<!--   CRITICAL   -->"))
+        XCTAssertFalse(UpdateLogic.isCritical("critical fixes"))
+        XCTAssertFalse(UpdateLogic.isCritical("<!-- not critical yet -->"))
+        XCTAssertFalse(UpdateLogic.isCritical(nil))
+        // The marker never shows up as a note.
+        let notes = ReleaseNotes.parse("## ✨ جديد <!-- critical -->\n<!-- critical -->\n- شيء جديد")
+        XCTAssertEqual(notes.count, 1)
+        XCTAssertEqual(notes.first?.kind, .new)
+        XCTAssertEqual(notes.first?.items, ["شيء جديد"])
+    }
+
+    func testCriticalIgnoresSkipAndLater() {
+        let list = [release("v0.2.27", body: "## ✨ جديد <!-- critical -->\n- x"), release("v0.2.26", body: "- y")]
+        let o = UpdateLogic.offer(list, current: "0.2.25", skipped: "0.2.27", manual: false)
+        XCTAssertEqual(o?.release.version, "0.2.27")
+        XCTAssertEqual(o?.critical, true)
+        // An older critical release the user never installed still makes the newest one required.
+        let older = [release("v0.2.28", body: "- z"), release("v0.2.27", body: "<!-- critical -->")]
+        XCTAssertEqual(UpdateLogic.offer(older, current: "0.2.26", skipped: "0.2.28", manual: false)?.critical, true)
+        // Already past the critical one: a normal, skippable update.
+        XCTAssertNil(UpdateLogic.offer(older, current: "0.2.27", skipped: "0.2.28", manual: false))
+        XCTAssertEqual(UpdateLogic.offer(older, current: "0.2.27", skipped: "0.2.28", manual: true)?.critical, false)
+    }
+
+    func testSkipLogicWithoutMarker() {
+        let list = [release("v0.3.0", body: "- a")]
+        XCTAssertNil(UpdateLogic.offer(list, current: "0.2.9", skipped: "0.3.0", manual: false))
+        XCTAssertNotNil(UpdateLogic.offer(list, current: "0.2.9", skipped: nil, manual: false))
+        XCTAssertNotNil(UpdateLogic.offer(list, current: "0.2.9", skipped: "0.3.0", manual: true))
+        XCTAssertNil(UpdateLogic.offer(list, current: "0.3.0", skipped: nil, manual: true))
+    }
 }

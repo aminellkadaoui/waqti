@@ -70,7 +70,7 @@ The app parses the release body (`Sources/Waqt/Shared/ReleaseNotes.swift`) into 
 | `## ⚡ تحسينات` | `## ⚡ Improvements` | improvement (purple) |
 | `## 🔁 تغييرات` | `## 🔁 Changes` | change in behaviour (orange) |
 
-Any other heading or text goes to «ملاحظات» (Notes). Arabic UI shows the Arabic part; en/fr/es show the English part (fallback: whichever exists). When the user skipped versions, the popup merges the notes of every release newer than theirs, newest first. Write only what really changed (from the commits), short, one line per item, same items in both languages.
+**Required update:** put `<!-- critical -->` at the end of the first heading (`## ✨ جديد <!-- critical -->`): the apps then hide «لاحقًا» / «تخطَّ هذه النسخة» and say «هذا تحديث ضروري» (older versions just ignore it). Use it only for real breakage. Any other heading or text goes to «ملاحظات» (Notes). Arabic UI shows the Arabic part; en/fr/es show the English part (fallback: whichever exists). When the user skipped versions, the popup merges the notes of every release newer than theirs, newest first. Write only what really changed (from the commits), short, one line per item, same items in both languages.
 
 Example (`gh release create vX.Y.Z … --title "وقتي X.Y.Z · Waqti X.Y.Z" --notes-file notes.md`):
 

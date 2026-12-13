@@ -3,7 +3,7 @@ import Foundation
 import Observation
 import SwiftUI
 
-// Update checks (recommended, never forced). The only request is a plain GET of the public
+// Update checks (recommended; forced only for a release marked `<!-- critical -->`). The only request is a plain GET of the public
 // GitHub release list of aminellkadaoui/waqti (`releases?per_page=10`) with User-Agent "Waqti-Updater":
 // no tracking, no identifiers, no extra data. The list gives the newest version and the notes of every
 // version the user skipped. «تحديث الآن» downloads Waqti-macOS.zip from the release.
@@ -114,6 +114,28 @@ enum UpdateLogic {
         guard let seen else { return onboarded }
         return isNewer(current, than: seen)
     }
+
+    /// A release body that contains `<!-- critical -->` (any case, spaces inside allowed) is a required update:
+    /// the popup hides «لاحقًا» and «تخطَّ هذه النسخة», and a skipped version is offered again.
+    static func isCritical(_ body: String?) -> Bool {
+        guard let body else { return false }
+        return body.range(of: #"<!--\s*critical\s*-->"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    /// Critical when any published release newer than the running version is marked critical
+    /// (someone on 0.2.20 must still take 0.2.27 if 0.2.25 was critical).
+    static func isCritical(_ releases: [GitHubRelease], current: String) -> Bool {
+        newer(releases, than: current).contains { isCritical($0.body) }
+    }
+
+    /// The whole decision for one check: the release to offer (nil = nothing) and whether it is required.
+    /// `skipped` is ignored for a critical update and for «تحقّق الآن» (`manual`).
+    static func offer(_ releases: [GitHubRelease], current: String, skipped: String?, manual: Bool) -> (release: GitHubRelease, critical: Bool)? {
+        guard let top = newest(releases) else { return nil }
+        let critical = isCritical(releases, current: current)
+        guard shouldOffer(top, current: current, skipped: manual || critical ? nil : skipped) else { return nil }
+        return (top, critical)
+    }
 }
 
 @Observable @MainActor
@@ -138,6 +160,8 @@ final class Updater {
 
     /// A newer release the user did not skip (shown as the blue banner).
     var available: GitHubRelease?
+    /// A release newer than this one is marked `<!-- critical -->`: no «لاحقًا», no skip, the popup can't be dismissed.
+    var critical = false
     /// Notes of every release newer than the running one (several when versions were skipped), newest first.
     var notes: [ReleaseNotesEntry] = []
     var showPopup = false
@@ -172,7 +196,10 @@ final class Updater {
         let a = CommandLine.arguments
         let sample = a.contains("--fake-notes")
         if let i = a.firstIndex(of: "--fake-update"), i + 1 < a.count {
-            let r = Self.fakeRelease(a[i + 1], sample: sample)
+            var r = Self.fakeRelease(a[i + 1], sample: sample)
+            // `--fake-critical` (hidden): the same popup for a release marked `<!-- critical -->`.
+            if a.contains("--fake-critical") { r = GitHubRelease(tagName: r.tagName, name: r.name, body: Self.criticalMarker + "\n" + (r.body ?? ""), htmlURL: r.htmlURL, draft: false, prerelease: false, assets: r.assets) }
+            critical = UpdateLogic.isCritical(r.body)
             available = r
             var list = [r]
             if sample, let v = SemVer(a[i + 1]), v.patch > 0 {
@@ -187,7 +214,10 @@ final class Updater {
         }
     }
 
-    /// At launch: first check after 30 s, then every 12 hours (when the setting is on).
+    static let criticalMarker = "<!-- critical -->"
+
+    /// At launch: first check after 5 s, then every 6 hours (when the setting is on). «لاحقًا» only closes the
+    /// popup: the next launch asks again.
     func start() {
         guard !started else { return }
         started = true
@@ -195,10 +225,10 @@ final class Updater {
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
             Task { await self?.whatsNewAtLaunch() }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
             Task { await self?.check(manual: false) }
         }
-        timer = Timer.scheduledTimer(withTimeInterval: 12 * 3600, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.check(manual: false) }
         }
     }
@@ -212,16 +242,17 @@ final class Updater {
         do {
             let list = try await Self.fetchReleases()
             lastChecked = .now
-            // «تحقّق الآن» shows a skipped version again (the user asked).
-            if let release = UpdateLogic.newest(list),
-               UpdateLogic.shouldOffer(release, current: Self.currentVersion, skipped: manual ? nil : skippedVersion) {
-                let isNew = available?.tagName != release.tagName
+            // «تحقّق الآن» shows a skipped version again (the user asked); so does a critical update.
+            if let (release, required) = UpdateLogic.offer(list, current: Self.currentVersion, skipped: skippedVersion, manual: manual) {
+                let isNew = available?.tagName != release.tagName || required != critical
                 available = release
+                critical = required
                 notes = ReleaseNotes.entries(UpdateLogic.newer(list, than: Self.currentVersion), languageCode: AppLanguage.code)
                 phase = .idle
                 if isNew || manual { showPopup = true }
             } else {
                 available = nil
+                critical = false
                 notes = []
                 phase = manual ? .upToDate : .idle
             }
@@ -285,9 +316,11 @@ final class Updater {
         URL(string: "https://github.com/aminellkadaoui/waqti/releases/tag/v\(Self.currentVersion)") ?? Self.releasesPage
     }
 
-    func later() { showPopup = false; if case .failed = phase { phase = .idle } }
+    /// Closes the popup for now; the next launch (or «عرض التحديث») shows it again. Not for a critical update.
+    func later() { guard !critical else { return }; showPopup = false; if case .failed = phase { phase = .idle } }
 
     func skip() {
+        guard !critical else { return }
         if let v = available?.version { skippedVersion = v }
         available = nil
         notes = []
@@ -502,7 +535,8 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
 
 // MARK: Views
 
-/// The popup: friendly, never forced.
+/// The popup «تحديث جديد متاح»: «تحديث الآن» (default), «لاحقًا» and «تخطَّ هذه النسخة»; a critical
+/// release shows «هذا تحديث ضروري» and only «تحديث الآن».
 struct UpdatePopup: View {
     @Environment(\.closePopup) private var closePopup
     private var updater: Updater { .shared }
@@ -513,11 +547,16 @@ struct UpdatePopup: View {
             HStack(spacing: 10) {
                 Image(systemName: "arrow.down.circle.fill").font(.system(size: 28)).foregroundStyle(Color.accentColor)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("تحديث جديد متاح: وقتي \(r?.version ?? "")").font(Typo.heading(20))
-                    Text("الإصدار الحالي: \(Updater.currentVersion)").font(.caption).foregroundStyle(.secondary)
+                    Text("تحديث جديد متاح").font(Typo.heading(20))
+                    Text("وقتي \(r?.version ?? "") · الإصدار الحالي: \(Updater.currentVersion)").font(.caption).foregroundStyle(.secondary)
                 }
             }
-            Text("ليس إلزاميًا، لكنه يمنحك تجربة أفضل.").foregroundStyle(.secondary)
+            if updater.critical {
+                Label("هذا تحديث ضروري. ثبّته الآن ليستمر وقتي في العمل كما يجب. بياناتك تبقى كما هي.", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("ليس إلزاميًا، لكنه يمنحك تجربة أفضل. بياناتك تبقى كما هي.").foregroundStyle(.secondary)
+            }
             if !entries.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("ما الجديد").font(.headline)
@@ -526,9 +565,13 @@ struct UpdatePopup: View {
             }
             status
             HStack {
-                Button("تخطّي هذا الإصدار") { updater.skip(); closePopup?() }.disabled(busy)
+                if !updater.critical {
+                    Button("تخطَّ هذه النسخة") { updater.skip(); closePopup?() }.disabled(busy)
+                }
                 Spacer()
-                Button("لاحقًا") { updater.later(); closePopup?() }.keyboardShortcut(.cancelAction).disabled(busy)
+                if !updater.critical {
+                    Button("لاحقًا") { updater.later(); closePopup?() }.keyboardShortcut(.cancelAction).disabled(busy)
+                }
                 Button("تحديث الآن") { Task { await updater.install() } }
                     .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled(busy)
             }
@@ -650,7 +693,7 @@ struct UpdateSettings: View {
         case .failed(let msg): Text(msg).foregroundStyle(.orange)
         default: EmptyView()
         }
-        Text("يسأل وقتي GitHub عن آخر إصدار عند التشغيل ثم كل 12 ساعة، دون إرسال أي بيانات عنك.")
+        Text("يسأل وقتي GitHub عن آخر إصدار عند التشغيل ثم كل 6 ساعات، دون إرسال أي بيانات عنك.")
             .foregroundStyle(.secondary)
     }
 }

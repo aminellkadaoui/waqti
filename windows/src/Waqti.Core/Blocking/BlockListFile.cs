@@ -214,6 +214,18 @@ public static class ExtensionBridgeProtocol
 {
     public const int Port = 47615;
 
+    /// <summary>The extension's id on the Chrome Web Store. Empty until the store approves it: then the install help
+    /// shows the store link instead of the developer-mode steps. Fill this one constant (and the Mac's
+    /// `ExtensionBridge.storeID`) after approval.</summary>
+    public const string StoreId = "";
+    public static string? StoreUrl => StoreId.Length == 0 ? null : "https://chromewebstore.google.com/detail/" + StoreId;
+
+    /// <summary>Who may read the rules: the extension (any `chrome-extension://` id, so the store build, an unpacked copy
+    /// and Edge/Brave all work; Firefox's `moz-extension://`) or a local tool that sends no Origin. Web pages always
+    /// send their own Origin, so a site can never read the rules.</summary>
+    public static bool AllowedOrigin(string? origin) =>
+        origin == null || origin.StartsWith("chrome-extension://", StringComparison.Ordinal) || origin.StartsWith("moz-extension://", StringComparison.Ordinal);
+
     public sealed class Payload
     {
         [JsonPropertyName("active")] public bool Active { get; set; }
@@ -243,8 +255,7 @@ public static class ExtensionBridgeProtocol
     {
         var host = headers.TryGetValue("host", out var h) ? h : "";
         if (host != $"127.0.0.1:{Port}" && host != $"localhost:{Port}") return (403, "");
-        if (headers.TryGetValue("origin", out var o) && !(o.StartsWith("chrome-extension://", StringComparison.Ordinal) || o.StartsWith("moz-extension://", StringComparison.Ordinal)))
-            return (403, "");
+        if (!AllowedOrigin(headers.TryGetValue("origin", out var o) ? o : null)) return (403, "");
         if (method != "GET" || !(path.StartsWith("/v1/rules", StringComparison.Ordinal) || path.StartsWith("/v1/blocked", StringComparison.Ordinal))) return (404, "");
         return (200, Serialize(payload()));
     }
