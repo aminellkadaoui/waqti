@@ -41,7 +41,8 @@ struct WaqtApp: App {
         MenuBarExtra {
             MenuBarView().waqtEnvironment(prayers, calendar, tracker, blocks, service, projects, tasks, focus, prayerLog, eventWork, workPresets, planSlips, sync)
         } label: {
-            MenuBarLabel().waqtEnvironment(prayers, calendar, tracker, blocks, service, projects, tasks, focus, prayerLog, eventWork, workPresets, planSlips, sync)
+            MenuBarLabel(prayers: prayers, tracker: tracker, engine: blocks, calendar: calendar, focus: focus, eventWork: eventWork, taskStore: tasks, planSlips: planSlips, prayerLog: prayerLog, sync: sync, projects: projects, service: service, workPresets: workPresets)
+                .environment(\.layoutDirection, AppLanguage.direction)
         }
         .menuBarExtraStyle(.window)
     }

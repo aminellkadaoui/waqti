@@ -3,19 +3,36 @@ import SwiftUI
 
 /// Menu bar text: next prayer countdown ("العصر 0:42"). Tracked time and focus state join in later phases.
 struct MenuBarLabel: View {
-    @Environment(PrayerStore.self) private var prayers
-    @Environment(ActivityTracker.self) private var tracker
-    @Environment(BlockEngine.self) private var engine
-    @Environment(CalendarSync.self) private var calendar
-    @Environment(FocusStore.self) private var focus
-    @Environment(EventWorkStore.self) private var eventWork
-    @Environment(TaskStore.self) private var taskStore
-    @Environment(PlanSlipStore.self) private var planSlips
-    @Environment(PrayerLogStore.self) private var prayerLog
-    @Environment(SyncFolder.self) private var sync
-    @Environment(ProjectModel.self) private var projects
-    @Environment(BlockerService.self) private var service
-    @Environment(WorkPresetStore.self) private var workPresets
+    // The stores come in directly, not through the SwiftUI environment: the menu bar label lives in the
+    // system's status bar and redraws for hours, and macOS can lose its environment there, which crashed the app.
+    let prayers: PrayerStore
+    let tracker: ActivityTracker
+    let engine: BlockEngine
+    let calendar: CalendarSync
+    let focus: FocusStore
+    let eventWork: EventWorkStore
+    let taskStore: TaskStore
+    let planSlips: PlanSlipStore
+    let prayerLog: PrayerLogStore
+    let sync: SyncFolder
+    let projects: ProjectModel
+    let service: BlockerService
+    let workPresets: WorkPresetStore
+    init(prayers: PrayerStore, tracker: ActivityTracker, engine: BlockEngine, calendar: CalendarSync, focus: FocusStore, eventWork: EventWorkStore, taskStore: TaskStore, planSlips: PlanSlipStore, prayerLog: PrayerLogStore, sync: SyncFolder, projects: ProjectModel, service: BlockerService, workPresets: WorkPresetStore) {
+        self.prayers = prayers
+        self.tracker = tracker
+        self.engine = engine
+        self.calendar = calendar
+        self.focus = focus
+        self.eventWork = eventWork
+        self.taskStore = taskStore
+        self.planSlips = planSlips
+        self.prayerLog = prayerLog
+        self.sync = sync
+        self.projects = projects
+        self.service = service
+        self.workPresets = workPresets
+    }
     @Environment(\.openWindow) private var openWindow
     @State private var now = Date()
     private static var openedAtLaunch = false
