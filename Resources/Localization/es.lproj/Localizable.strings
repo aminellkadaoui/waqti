@@ -1293,6 +1293,7 @@
 "المفتاح محفوظ · الصق مفتاحًا جديدًا لتغييره" = "Clave guardada · pega una nueva para cambiarla";
 "المفتاح يُحفظ في ملف على جهازك فقط، ولا يظهر في السجلات. التكلفة على حسابك عند المزوّد." = "La clave se guarda en un archivo solo en tu Mac y nunca aparece en los registros. El uso se cobra en tu cuenta del proveedor.";
 "النموذج" = "Modelo";
+"النموذج %@ لم يعد متاحًا، فانتقلت تلقائيًا إلى %@." = "El modelo %@ ya no está disponible, así que cambié automáticamente a %@.";
 "النموذج غير موجود عند المزوّد. غيّر اسم النموذج في الإعدادات." = "El proveedor no tiene este modelo. Cambia el nombre del modelo en Ajustes.";
 "بحث في دليل وقتي" = "Buscó en la guía de Waqti";
 "بدء جلسة «%@» وإنهاء الجلسة الجارية «%@»" = "Empezar la sesión «%1$@» y terminar la sesión en curso «%2$@»";

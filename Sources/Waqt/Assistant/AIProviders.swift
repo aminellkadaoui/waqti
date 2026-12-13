@@ -19,7 +19,7 @@ enum AIProvider: String, CaseIterable, Identifiable {
         switch self {
         case .claude: "claude-sonnet-5-5"
         case .openai: "gpt-5"
-        case .gemini: "gemini-2.5-flash"
+        case .gemini: "gemini-flash-latest"
         case .ollama: "qwen3"
         }
     }
@@ -89,7 +89,12 @@ struct ChatMessage: Equatable {
     var parts: [Part]
 }
 
-struct AIError: LocalizedError { var message: String; var errorDescription: String? { message } }
+struct AIError: LocalizedError {
+    var message: String
+    /// HTTP status from the provider, when there was one (404 = model retired or misspelled).
+    var status: Int? = nil
+    var errorDescription: String? { message }
+}
 
 // MARK: - Requests and streaming
 
@@ -103,7 +108,7 @@ enum AIClient {
         if http.statusCode != 200 {
             var body = ""
             for try await l in bytes.lines { body += l; if body.count > 4000 { break } }
-            throw AIError(message: errorText(status: http.statusCode, body: body, provider: provider))
+            throw AIError(message: errorText(status: http.statusCode, body: body, provider: provider), status: modelGone(http.statusCode, body) ? 404 : http.statusCode)
         }
         var parser = StreamParser(provider: provider)
         for try await line in bytes.lines {
@@ -238,6 +243,84 @@ enum AIClient {
         var o: [String: JSONValue] = ["name": .string(t.name), "description": .string(t.description)]
         if let props = t.schema["properties"]?.object, !props.isEmpty { o["parameters"] = t.schema }
         return .object(o)
+    }
+
+    /// The provider says this model no longer exists (404, or Gemini's 400 "no longer available").
+    static func modelGone(_ status: Int, _ body: String) -> Bool {
+        if status == 404 { return true }
+        let b = body.lowercased()
+        return status == 400 && (b.contains("no longer available") || b.contains("not found") || b.contains("does not exist"))
+    }
+
+    /// The models this key can use, as the provider lists them (empty when it can't be read).
+    static func cloudModels(provider: AIProvider, key: String?) async -> [String] {
+        guard let key else { return [] }
+        var r: URLRequest
+        switch provider {
+        case .claude:
+            r = URLRequest(url: URL(string: "https://api.anthropic.com/v1/models?limit=100")!)
+            r.setValue(key, forHTTPHeaderField: "x-api-key")
+            r.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+        case .openai:
+            r = URLRequest(url: URL(string: "https://api.openai.com/v1/models")!)
+            r.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        case .gemini:
+            r = URLRequest(url: URL(string: "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200")!)
+            r.setValue(key, forHTTPHeaderField: "x-goog-api-key")
+        case .ollama: return await ollamaModels()
+        }
+        r.timeoutInterval = 15
+        guard let (data, resp) = try? await URLSession.shared.data(for: r), (resp as? HTTPURLResponse)?.statusCode == 200,
+              let v = JSONValue.parse(data) else { return [] }
+        switch provider {
+        case .gemini:
+            return v["models"]?.array?.compactMap { m -> String? in
+                guard let n = m["name"]?.string,
+                      m["supportedGenerationMethods"]?.array?.contains(where: { $0.string == "generateContent" }) ?? true else { return nil }
+                return n.hasPrefix("models/") ? String(n.dropFirst(7)) : n
+            } ?? []
+        default:
+            return v["data"]?.array?.compactMap { $0["id"]?.string } ?? []
+        }
+    }
+
+    /// The best chat model in a provider's list to replace a retired one: the newest of the same kind
+    /// (flash, sonnet, mini…), skipping previews, audio, image and embedding models.
+    static func replacement(for old: String, provider: AIProvider, in list: [String]) -> String? {
+        let skip = ["preview", "exp", "tts", "image", "embed", "audio", "live", "realtime", "transcribe", "search",
+                    "vision", "instruct", "moderation", "dall", "whisper", "codex", "computer", "aqa", "gemma", "learnlm", "robotics"]
+        let usable = list.filter { m in
+            let l = m.lowercased()
+            let fam: Bool
+            switch provider {
+            case .claude: fam = l.hasPrefix("claude-")
+            case .openai: fam = l.hasPrefix("gpt-") || l.range(of: #"^o\d"#, options: .regularExpression) != nil
+            case .gemini: fam = l.hasPrefix("gemini-")
+            case .ollama: fam = true
+            }
+            // dated or numbered snapshots (gpt-…-2024-08-06, gemini-…-001) are left to the alias
+            let snapshot = provider != .claude && l.range(of: #"-\d{3,}"#, options: .regularExpression) != nil
+            return fam && !snapshot && !skip.contains { l.contains($0) }
+        }
+        guard !usable.isEmpty else { return nil }
+        let o = old.lowercased()
+        let kinds = ["flash-lite", "flash", "pro", "haiku", "sonnet", "opus", "nano", "mini"]
+        let kind = kinds.first { o.contains($0) }
+        let same = usable.filter { m in
+            let l = m.lowercased()
+            guard let kind else { return true }
+            // "flash" must not pick "flash-lite"
+            if kind == "flash" { return l.contains("flash") && !l.contains("lite") }
+            if kind == "mini" { return l.contains("mini") }
+            return l.contains(kind)
+        }
+        let pool = same.isEmpty ? usable : same
+        // newest = highest version numbers; aliases like "latest" win
+        func key(_ m: String) -> [Int] {
+            if m.contains("latest") { return [9999] }
+            return m.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }.filter { $0 < 1000 }
+        }
+        return pool.max { a, b in key(a).lexicographicallyPrecedes(key(b)) || (key(a) == key(b) && a.count > b.count) }
     }
 
     /// Installed Ollama models (local, no internet).

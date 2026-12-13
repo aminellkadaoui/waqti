@@ -29,7 +29,7 @@ public static class AIProviders
 
     public static string DefaultModel(this AIProvider p) => p switch
     {
-        AIProvider.Claude => "claude-sonnet-5-5", AIProvider.OpenAI => "gpt-5", AIProvider.Gemini => "gemini-2.5-flash", _ => "qwen3",
+        AIProvider.Claude => "claude-sonnet-5-5", AIProvider.OpenAI => "gpt-5", AIProvider.Gemini => "gemini-flash-latest", _ => "qwen3",
     };
 
     public static bool NeedsKey(this AIProvider p) => p != AIProvider.Ollama;
@@ -109,7 +109,12 @@ public abstract record ChatPart
 
 public sealed record ChatMessage(ChatRole Role, List<ChatPart> Parts);
 
-public sealed class AIError : Exception { public AIError(string message) : base(message) { } }
+public sealed class AIError : Exception
+{
+    /// <summary>HTTP status from the provider, when there was one (404 = model retired or misspelled).</summary>
+    public int? Status { get; }
+    public AIError(string message, int? status = null) : base(message) { Status = status; }
+}
 
 /// <summary>Requests and streaming (the Mac's AIClient).</summary>
 public static class AIClient
@@ -133,7 +138,7 @@ public static class AIClient
             var body = new StringBuilder();
             string? l;
             while ((l = await reader.ReadLineAsync(ct)) != null && body.Length < 4000) body.Append(l);
-            throw new AIError(ErrorText((int)resp.StatusCode, body.ToString(), provider));
+            throw new AIError(ErrorText((int)resp.StatusCode, body.ToString(), provider), ModelGone((int)resp.StatusCode, body.ToString()) ? 404 : (int)resp.StatusCode);
         }
         var parser = new StreamParser(provider);
         string? line;
@@ -267,6 +272,87 @@ public static class AIClient
         var o = J.Obj(("name", t.Name), ("description", t.Description));
         if (t.Schema.Get("properties") is JsonObject props && props.Count > 0) o["parameters"] = J.Clone(t.Schema);
         return o;
+    }
+
+    /// <summary>The provider says this model no longer exists (404, or Gemini's 400 "no longer available").</summary>
+    public static bool ModelGone(int status, string body)
+    {
+        if (status == 404) return true;
+        var b = body.ToLowerInvariant();
+        return status == 400 && (b.Contains("no longer available") || b.Contains("not found") || b.Contains("does not exist"));
+    }
+
+    /// <summary>The models this key can use, as the provider lists them (empty when it can't be read).</summary>
+    public static async Task<List<string>> CloudModels(AIProvider provider, string? key)
+    {
+        if (provider == AIProvider.Ollama) return await OllamaModels();
+        if (key == null) return new();
+        try
+        {
+            var (url, headers) = provider switch
+            {
+                AIProvider.Claude => ("https://api.anthropic.com/v1/models?limit=100", new[] { ("x-api-key", key), ("anthropic-version", "2023-06-01") }),
+                AIProvider.OpenAI => ("https://api.openai.com/v1/models", new[] { ("Authorization", "Bearer " + key) }),
+                _ => ("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", new[] { ("x-goog-api-key", key) }),
+            };
+            using var msg = new HttpRequestMessage(HttpMethod.Get, url);
+            foreach (var (k, v) in headers) msg.Headers.TryAddWithoutValidation(k, v);
+            using var c = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            using var resp = await c.SendAsync(msg);
+            if ((int)resp.StatusCode != 200) return new();
+            var j = J.Parse(await resp.Content.ReadAsStringAsync());
+            if (provider == AIProvider.Gemini)
+                return j.Get("models").Array()?.Where(m => m.Get("supportedGenerationMethods").Array() is not JsonArray a || a.Any(x => x.Str() == "generateContent"))
+                    .Select(m => m.Get("name").Str()).OfType<string>().Select(n => n.StartsWith("models/") ? n[7..] : n).ToList() ?? new();
+            return j.Get("data").Array()?.Select(m => m.Get("id").Str()).OfType<string>().ToList() ?? new();
+        }
+        catch { return new(); }
+    }
+
+    /// <summary>The best chat model in a provider's list to replace a retired one: the newest of the same kind
+    /// (flash, sonnet, mini…), skipping previews, audio, image and embedding models. Pure: tested.</summary>
+    public static string? Replacement(string old, AIProvider provider, IEnumerable<string> list)
+    {
+        string[] skip = { "preview", "exp", "tts", "image", "embed", "audio", "live", "realtime", "transcribe", "search",
+                          "vision", "instruct", "moderation", "dall", "whisper", "codex", "computer", "aqa", "gemma", "learnlm", "robotics" };
+        var usable = list.Where(m =>
+        {
+            var l = m.ToLowerInvariant();
+            var fam = provider switch
+            {
+                AIProvider.Claude => l.StartsWith("claude-"),
+                AIProvider.OpenAI => l.StartsWith("gpt-") || System.Text.RegularExpressions.Regex.IsMatch(l, @"^o\d"),
+                AIProvider.Gemini => l.StartsWith("gemini-"),
+                _ => true,
+            };
+            var snapshot = provider != AIProvider.Claude && System.Text.RegularExpressions.Regex.IsMatch(l, @"-\d{3,}");
+            return fam && !snapshot && !skip.Any(l.Contains);
+        }).ToList();
+        if (usable.Count == 0) return null;
+        var o = old.ToLowerInvariant();
+        var kind = new[] { "flash-lite", "flash", "pro", "haiku", "sonnet", "opus", "nano", "mini" }.FirstOrDefault(o.Contains);
+        var same = usable.Where(m =>
+        {
+            var l = m.ToLowerInvariant();
+            if (kind == null) return true;
+            if (kind == "flash") return l.Contains("flash") && !l.Contains("lite");
+            return l.Contains(kind);
+        }).ToList();
+        var pool = same.Count > 0 ? same : usable;
+        static int[] Key(string m) => m.Contains("latest") ? new[] { 9999 }
+            : System.Text.RegularExpressions.Regex.Matches(m, @"\d+").Select(x => int.TryParse(x.Value, out var n) ? n : 0).Where(n => n < 1000).ToArray();
+        static int Cmp(int[] a, int[] b)
+        {
+            for (int i = 0; i < Math.Min(a.Length, b.Length); i++) if (a[i] != b[i]) return a[i].CompareTo(b[i]);
+            return a.Length.CompareTo(b.Length);
+        }
+        var best = pool[0];
+        foreach (var m in pool.Skip(1))
+        {
+            var c = Cmp(Key(m), Key(best));
+            if (c > 0 || (c == 0 && m.Length < best.Length)) best = m;
+        }
+        return best;
     }
 
     /// <summary>Installed Ollama models (local, no internet).</summary>

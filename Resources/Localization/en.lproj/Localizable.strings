@@ -1293,6 +1293,7 @@
 "المفتاح محفوظ · الصق مفتاحًا جديدًا لتغييره" = "Key saved · paste a new one to change it";
 "المفتاح يُحفظ في ملف على جهازك فقط، ولا يظهر في السجلات. التكلفة على حسابك عند المزوّد." = "The key is kept in a file on your Mac only and never appears in logs. Usage is billed to your account with the provider.";
 "النموذج" = "Model";
+"النموذج %@ لم يعد متاحًا، فانتقلت تلقائيًا إلى %@." = "The model %@ is no longer available, so I switched to %@ automatically.";
 "النموذج غير موجود عند المزوّد. غيّر اسم النموذج في الإعدادات." = "The provider doesn’t have this model. Change the model name in Settings.";
 "بحث في دليل وقتي" = "Searched Waqti’s guide";
 "بدء جلسة «%@» وإنهاء الجلسة الجارية «%@»" = "Start the session «%1$@» and end the running session «%2$@»";

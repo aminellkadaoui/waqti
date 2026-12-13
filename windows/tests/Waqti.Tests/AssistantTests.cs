@@ -336,4 +336,20 @@ public class AssistantTests : IDisposable
         Assert.Throws<ClaudeConnect.Failure>(() => ClaudeConnect.LinkDesktop("w.exe", path));
         Assert.Equal("{ broken", File.ReadAllText(path));
     }
+
+    [Fact]
+    public void RetiredModelReplacement()
+    {
+        var gemini = new[] { "gemini-2.0-flash-001", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.5-pro", "gemini-flash-latest",
+                             "gemini-3.5-flash-preview-tts", "text-embedding-004", "gemma-3-27b-it" };
+        Assert.Equal("gemini-flash-latest", AIClient.Replacement("gemini-2.5-flash", AIProvider.Gemini, gemini));
+        Assert.Equal("gemini-3.5-flash", AIClient.Replacement("gemini-2.5-flash", AIProvider.Gemini, gemini.Where(m => !m.Contains("latest"))));
+        Assert.Equal("gemini-3.5-flash-lite", AIClient.Replacement("gemini-2.5-flash-lite", AIProvider.Gemini, gemini));
+        var openai = new[] { "gpt-4o", "gpt-4o-2024-08-06", "gpt-5", "gpt-5.5", "gpt-5.5-mini", "gpt-realtime", "dall-e-3", "whisper-1" };
+        Assert.Equal("gpt-5.5", AIClient.Replacement("gpt-5", AIProvider.OpenAI, openai));
+        Assert.Equal("claude-sonnet-5-5", AIClient.Replacement("claude-sonnet-4", AIProvider.Claude, new[] { "claude-sonnet-4-5-20250929", "claude-sonnet-5-5", "claude-haiku-5-5" }));
+        Assert.Null(AIClient.Replacement("x", AIProvider.Gemini, Array.Empty<string>()));
+        Assert.True(AIClient.ModelGone(400, "{\"error\":{\"message\":\"This model is no longer available to new users.\"}}"));
+        Assert.False(AIClient.ModelGone(400, "{\"error\":{\"message\":\"Invalid JSON\"}}"));
+    }
 }

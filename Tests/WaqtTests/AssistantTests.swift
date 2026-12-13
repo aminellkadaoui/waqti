@@ -351,4 +351,21 @@ final class AssistantTests: XCTestCase {
         XCTAssertNil(AIClient.geminiDeclaration(ToolCatalog.spec("get_focus_status")!)["parameters"])
         XCTAssertThrowsError(try AIClient.request(provider: .claude, model: "m", key: nil, system: "", messages: ms, tools: []))
     }
+
+    func testRetiredModelReplacement() {
+        let gemini = ["gemini-2.0-flash-001", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.5-pro", "gemini-flash-latest",
+                      "gemini-3.5-flash-preview-tts", "text-embedding-004", "gemma-3-27b-it"]
+        XCTAssertEqual(AIClient.replacement(for: "gemini-2.5-flash", provider: .gemini, in: gemini), "gemini-flash-latest")
+        XCTAssertEqual(AIClient.replacement(for: "gemini-2.5-flash", provider: .gemini, in: gemini.filter { !$0.contains("latest") }), "gemini-3.5-flash")
+        XCTAssertEqual(AIClient.replacement(for: "gemini-2.5-flash-lite", provider: .gemini, in: gemini), "gemini-3.5-flash-lite")
+        XCTAssertEqual(AIClient.replacement(for: "gemini-2.5-pro", provider: .gemini, in: gemini), "gemini-3.5-pro")
+        let openai = ["gpt-4o", "gpt-4o-2024-08-06", "gpt-5", "gpt-5.5", "gpt-5.5-mini", "gpt-realtime", "dall-e-3", "whisper-1"]
+        XCTAssertEqual(AIClient.replacement(for: "gpt-5", provider: .openai, in: openai), "gpt-5.5")
+        XCTAssertEqual(AIClient.replacement(for: "gpt-5-mini", provider: .openai, in: openai), "gpt-5.5-mini")
+        let claude = ["claude-sonnet-4-5-20250929", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5"]
+        XCTAssertEqual(AIClient.replacement(for: "claude-sonnet-4", provider: .claude, in: claude), "claude-sonnet-5-5")
+        XCTAssertNil(AIClient.replacement(for: "x", provider: .gemini, in: []))
+        XCTAssertTrue(AIClient.modelGone(400, #"{"error":{"message":"This model models/gemini-2.5-flash is no longer available to new users."}}"#))
+        XCTAssertFalse(AIClient.modelGone(400, #"{"error":{"message":"Invalid JSON"}}"#))
+    }
 }

@@ -577,6 +577,7 @@
 "النشاطات": "Activities",
 "النشاطات: أين يذهب وقتك بالضبط": "Activities: exactly where your time goes",
 "النموذج": "Model",
+"النموذج %@ لم يعد متاحًا، فانتقلت تلقائيًا إلى %@.": "The model %@ is no longer available, so I switched to %@ automatically.",
 "النموذج غير موجود عند المزوّد. غيّر اسم النموذج في الإعدادات.": "The provider doesn’t have this model. Change the model name in Settings.",
 "النهاية": "End",
 "النوع": "Type",

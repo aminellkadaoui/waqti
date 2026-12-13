@@ -94,7 +94,9 @@ final class AssistantStore {
     }
 
     @MainActor private func loop() async {
-        let p = provider, model = model(p), key = keys.key(p)
+        let p = provider, key = keys.key(p)
+        var model = model(p)
+        var switched = false
         for _ in 0..<10 {
             if Task.isCancelled { return }
             var textIndex: Int?
@@ -111,6 +113,17 @@ final class AssistantStore {
                 return
             } catch {
                 if (error as? URLError)?.code == .cancelled { return }
+                // The provider retired this model: pick its newest replacement from the key's own list and retry once.
+                if !switched, p != .ollama, (error as? AIError)?.status == 404,
+                   let next = AIClient.replacement(for: model, provider: p, in: await AIClient.cloudModels(provider: p, key: key)),
+                   next != model {
+                    switched = true
+                    if let i = textIndex, i < items.count, text.isEmpty { items.remove(at: i) }
+                    items.append(Item(kind: .notice, text: String(localized: "النموذج \(model) لم يعد متاحًا، فانتقلت تلقائيًا إلى \(next).")))
+                    model = next
+                    setModel(p, next)
+                    continue
+                }
                 var msg = error.localizedDescription
                 if p == .ollama, (error as? URLError)?.code == .cannotConnectToHost {
                     msg = String(localized: "لا يعمل Ollama على هذا الجهاز. ثبّته من ollama.com وشغّله، ثم نزّل نموذجًا مثل qwen3.")

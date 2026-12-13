@@ -126,6 +126,7 @@ public sealed class AssistantStore
     private async Task Loop(CancellationToken ct)
     {
         var p = Provider; var model = Model(p); var key = Keys.Key(p);
+        var switched = false;
         for (int round = 0; round < 10; round++)
         {
             if (ct.IsCancellationRequested) return;
@@ -149,6 +150,19 @@ public sealed class AssistantStore
                 return;
             }
             catch (HttpRequestException e) { Items.Add(new Item { Kind = ItemKind.Notice, Text = e.Message }); return; }
+            catch (AIError e) when (!switched && p != AIProvider.Ollama && e.Status == 404)
+            {
+                // The provider retired this model: switch to its newest replacement from the key's own list and retry once.
+                switched = true;
+                var next = AIClient.Replacement(model, p, await AIClient.CloudModels(p, key));
+                if (next == null || next == model) { Items.Add(new Item { Kind = ItemKind.Notice, Text = e.Message }); return; }
+                if (textItem != null && text.Length == 0) Items.Remove(textItem);
+                Items.Add(new Item { Kind = ItemKind.Notice, Text = L.T("النموذج %@ لم يعد متاحًا، فانتقلت تلقائيًا إلى %@.", model, next) });
+                model = next;
+                SetModel(p, next);
+                Changed?.Invoke();
+                continue;
+            }
             catch (AIError e) { Items.Add(new Item { Kind = ItemKind.Notice, Text = e.Message }); return; }
             var valid = calls.Where(c => c.Name.Length > 0).ToList();
             var parts = new List<ChatPart>();
