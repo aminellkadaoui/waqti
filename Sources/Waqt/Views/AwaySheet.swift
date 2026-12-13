@@ -211,11 +211,11 @@ final class AwayPanel {
 
     func show(_ content: AnyView) {
         close()
-        let host = NSHostingView(rootView: AnyView(
+        let host = NSHostingView(rootView: PanelEnvironment.wrap(AnyView(
             content
                 .environment(\.closePopup, { AwayPanel.shared.close() })
                 .environment(\.layoutDirection, AppLanguage.direction)
-        ))
+        )))
         let size = host.fittingSize
         let p = KeyPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
         p.level = .floating; p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = true

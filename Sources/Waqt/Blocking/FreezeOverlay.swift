@@ -30,7 +30,7 @@ final class FreezeOverlay {
             w.backgroundColor = .black
             w.isReleasedWhenClosed = false
             let view = FreezeView(until: until, title: title, allowed: allowed) { [weak self] app in self?.open(app) }
-            w.contentView = NSHostingView(rootView: view.environment(\.layoutDirection, AppLanguage.direction))
+            w.contentView = NSHostingView(rootView: PanelEnvironment.wrap(AnyView(view.environment(\.layoutDirection, AppLanguage.direction))))
             w.setFrame(screen.frame, display: true)
             w.orderFrontRegardless()
             windows.append(w)

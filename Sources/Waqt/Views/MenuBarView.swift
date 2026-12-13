@@ -14,6 +14,8 @@ struct MenuBarLabel: View {
     @Environment(PrayerLogStore.self) private var prayerLog
     @Environment(SyncFolder.self) private var sync
     @Environment(ProjectModel.self) private var projects
+    @Environment(BlockerService.self) private var service
+    @Environment(WorkPresetStore.self) private var workPresets
     @Environment(\.openWindow) private var openWindow
     @State private var now = Date()
     private static var openedAtLaunch = false
@@ -33,12 +35,13 @@ struct MenuBarLabel: View {
                 tracker.start()
                 // Back at the Mac after being away: ask «ماذا فعلت أثناء غيابك؟» in a small floating window,
                 // even when the main window is closed (snapshot runs show it inside the window instead).
-                let (t, p, l, pr, c) = (tracker, prayers, prayerLog, projects, calendar)
+                // Every floating window (away, prayer card, notices, freeze) gets all of the app's stores,
+                // so no view inside one can ever miss one (a missing store crashes SwiftUI).
+                let (t, p, l, pr, c, b, sv, tk, f, ew, wp, ps, sy) = (tracker, prayers, prayerLog, projects, calendar, engine, service,
+                                                                      taskStore, focus, eventWork, workPresets, planSlips, sync)
+                PanelEnvironment.wrap = { v in AnyView(v.waqtEnvironment(p, c, t, b, sv, pr, tk, f, l, ew, wp, ps, sy)) }
                 if !AppDelegate.snapshotRun {
-                    tracker.onCameBack = { period in
-                        AwayPanel.shared.show(AnyView(AwaySheet(period: period)
-                            .environment(t).environment(p).environment(l).environment(pr).environment(c)))
-                    }
+                    tracker.onCameBack = { period in AwayPanel.shared.show(AnyView(AwaySheet(period: period))) }
                 }
                 // `--fake-away 45` (hidden): pretend you just came back after 45 minutes away.
                 let a = CommandLine.arguments

@@ -173,7 +173,7 @@ struct PrayerLogView: View {
                         ]))
                     }
                 }
-                .chartXSelection(value: $hoverPrayer)
+                .hoverCategory($hoverPrayer, week.map(\.name))
                 .chartYScale(domain: 0...100)
                 .chartYAxis {
                     AxisMarks(position: .leading, values: [0, 25, 50, 75, 100]) { v in

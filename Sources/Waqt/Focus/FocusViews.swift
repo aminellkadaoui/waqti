@@ -100,7 +100,7 @@ struct StartSessionSheet: View {
                 } label: {
                     HStack(spacing: 5) {
                         if isSite { SiteIcon(domain: r.title, size: 14) } else { AppIcon(bundleID: key, size: 14) }
-                        Text(r.title).lineLimit(1)
+                        Text(verbatim: chipLabel(r.title)).lineLimit(1).help(r.title)
                         if on { Image(systemName: "checkmark").font(.caption.bold()) }
                     }
                     .padding(.horizontal, 8).padding(.vertical, 4)
@@ -185,7 +185,7 @@ struct SessionReviewSheet: View {
                             HStack(spacing: 8) {
                                 Text(durationText(it.duration)).monospacedDigit().foregroundStyle(.secondary).frame(width: 60, alignment: .trailing)
                                 if let d = it.domain { SiteIcon(domain: d, size: 15) } else if let b = it.bundleID { AppIcon(bundleID: b, size: 15) }
-                                Text(it.title).lineLimit(1)
+                                Text(verbatim: chipLabel(it.title, max: 48)).lineLimit(1).help(it.title)
                                 Text(it.onTask ? "عمل" : "تشتت").font(.caption.weight(.semibold))
                                     .padding(.horizontal, 7).padding(.vertical, 1)
                                     .background((it.onTask ? Color.green : Color.red).opacity(0.2), in: Capsule())

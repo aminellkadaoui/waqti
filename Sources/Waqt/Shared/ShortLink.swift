@@ -15,3 +15,15 @@ func shortLink(_ s: String, max: Int = 34) -> String {
     let head = rest.prefix(room / 2), tail = rest.suffix(room - room / 2)
     return host + "/" + head + "…" + tail
 }
+
+/// A chip's label for an activity title: a title that is (or starts with) a link shows the short link,
+/// so a chip never grows wider than the window («https://app.notion.com/p/02-d78…(4) 02 | Notion» → «app.notion.com/p/02…»).
+func chipLabel(_ title: String, max: Int = 34) -> String {
+    let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+    if let r = t.range(of: "://") ?? (t.hasPrefix("www.") ? t.startIndex..<t.startIndex : nil) {
+        let start = t[..<r.lowerBound].lastIndex(of: " ").map { t.index(after: $0) } ?? t.startIndex
+        let url = t[start...].split(separator: " ").first.map(String.init) ?? t
+        return shortLink(url, max: max)
+    }
+    return t.count > max + 8 ? String(t.prefix(max + 7)) + "…" : t
+}

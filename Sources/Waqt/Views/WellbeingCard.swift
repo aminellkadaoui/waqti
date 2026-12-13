@@ -187,8 +187,8 @@ struct WellbeingCard: View {
                     hoverRule(s, HoverCard(title: x.title, rows: [(color, String(localized: "القيمة"), hours ? durationOrZero(v * 3600) : number((v * 10).rounded() / 10))]))
                 }
             }
-            .chartXSelection(value: sel)
-            .chartXScale(domain: labels)
+            .hoverCategory(sel, labels)
+            .chartXScale(domain: labels.isEmpty ? [""] : labels)
             .chartXAxis { AxisMarks(values: thinnedLabels(labels, max: 10)) { AxisValueLabel().font(.caption) } }
             .chartYScale(domain: 0...max(reference.map { $0.0 * 1.25 } ?? 0, (b.map { $0[keyPath: value] }.max() ?? 0) * 1.1, hours ? 0.25 : 2))
             .chartYAxis {
@@ -228,8 +228,8 @@ struct WellbeingCard: View {
                                                rows: [(ChartPalette.primary, String(localized: "جلوس متواصل"), durationText(r.1.duration))]))
                     }
                 }
-                .chartXSelection(value: sel)
-                .chartXScale(domain: labels)
+                .hoverCategory(sel, labels)
+                .chartXScale(domain: labels.isEmpty ? [""] : labels)
                 .chartXAxis { AxisMarks(values: thinnedLabels(labels, max: 12)) { AxisValueLabel().font(.caption) } }
                 .chartYScale(domain: 0...max(Wellbeing.sittingLimit / 3600 * 1.25, (st.map(\.duration).max() ?? 0) / 3600 * 1.1))
                 .chartYAxis { hoursAxis() }

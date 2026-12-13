@@ -23,4 +23,20 @@ public static class ShortLink
         var tailLen = Math.Min(rest.Length - headLen, room - room / 2);
         return host + "/" + rest[..headLen] + "…" + rest[^tailLen..];
     }
+
+    /// <summary>A chip's label for an activity title: a title that is (or starts with) a link shows the short link.</summary>
+    public static string Chip(string title, int max = 34)
+    {
+        var t = title.Trim();
+        var i = t.IndexOf("://", StringComparison.Ordinal);
+        if (i < 0 && t.StartsWith("www.", StringComparison.OrdinalIgnoreCase)) i = 0;
+        if (i >= 0)
+        {
+            var start = t.LastIndexOf(' ', Math.Max(0, i - 1)) + 1;
+            if (i == 0) start = 0;
+            var url = t[start..].Split(' ')[0];
+            return Of(url, max);
+        }
+        return t.Length > max + 8 ? t[..(max + 7)] + "…" : t;
+    }
 }

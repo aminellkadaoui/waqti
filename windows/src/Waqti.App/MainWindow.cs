@@ -342,7 +342,8 @@ public sealed class MainWindow : Window
             await System.Threading.Tasks.Task.Run(_s.RefreshServiceState);
             var health = _s.Service.Health;
             bool installed = health != Waqti.Core.Blocking.ServiceHealth.NotInstalled;
-            bool outdated = health == Waqti.Core.Blocking.ServiceHealth.Outdated || Updater.ServiceOutdated();
+            // Only a change in the service's protocol asks for UAC again; a plain app update keeps the installed service.
+            bool outdated = health == Waqti.Core.Blocking.ServiceHealth.Outdated;
             if (Waqti.Core.Blocking.ServiceCardLogic.Card(installed, outdated, _s.Settings.Onboarded, _s.Settings.ServiceCardNever) is { } kind)
                 ShowWhenFree(() => new ServiceCard(kind), 500);
         }, TimeSpan.FromSeconds(4));

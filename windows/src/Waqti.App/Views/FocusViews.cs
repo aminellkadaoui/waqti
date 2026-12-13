@@ -256,7 +256,7 @@ public sealed class StartSessionSheet : UserControl
 
     private static Control Chip(Control icon, string title, bool on, Action toggle)
     {
-        var b = Ui.Plain(Ui.H(5, icon, Ui.T(title, 12), on ? Ui.Glyph("✓", 11, Ui.Primary) : null), toggle);
+        var b = Ui.Plain(Ui.H(5, icon, Ui.Tip(Ui.T(ShortLink.Chip(title), 12), title), on ? Ui.Glyph("✓", 11, Ui.Primary) : null), toggle);
         b.Background = on ? Ui.Tint(Ui.Green, 0.22) : Ui.Fill;
         b.CornerRadius = new CornerRadius(20);
         b.Padding = new Thickness(8, 4);

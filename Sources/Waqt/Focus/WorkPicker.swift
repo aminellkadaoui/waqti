@@ -74,7 +74,7 @@ struct WorkPicker: View {
             } label: {
                 HStack(spacing: 5) {
                     AppIcon(bundleID: id, size: 14)
-                    Text(r.title).lineLimit(1)
+                    Text(verbatim: chipLabel(r.title)).lineLimit(1).help(r.title)
                     if on { Image(systemName: "checkmark").font(.caption.bold()) }
                 }
                 .padding(.leading, 8).padding(.trailing, browser ? 4 : 8).padding(.vertical, 4)

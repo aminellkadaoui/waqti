@@ -206,7 +206,7 @@ struct PeriodReportView: View {
                         ], note: b.focusPct.map { String(localized: "نسبة التركيز في الجلسات: \(Int($0))%") }))
                     }
                 }
-                .chartXSelection(value: $hoverHours)
+                .hoverCategory($hoverHours, now.buckets.map(\.label))
                 .chartXScale(domain: now.buckets.map(\.label))
                 .chartXAxis { AxisMarks(values: axisLabels) { AxisValueLabel().font(.caption) } }
                 .chartYAxis { hoursAxis() }
@@ -320,7 +320,7 @@ struct PeriodReportView: View {
                         AxisValueLabel { Text(axisHours((v.as(Double.self) ?? 0) / (trendInMinutes ? 60 : 1))).font(.caption2).monospacedDigit() }
                     }
                 }
-                .chartXSelection(value: $hoverTrend)
+                .hoverCategory($hoverTrend, now.buckets.map(\.label))
                 .frame(height: 220)
                 .environment(\.layoutDirection, .leftToRight)
                 }
@@ -362,7 +362,7 @@ struct PeriodReportView: View {
                     hoverRule(sel, HoverCard(title: hoverTitle(b), rows: [(ChartPalette.prayer, String(localized: "في وقتها"), "\(b.prayersOnTime)/\(b.prayersTotal)")]))
                 }
             }
-            .chartXSelection(value: $hoverPrayers)
+            .hoverCategory($hoverPrayers, now.buckets.map(\.label))
             .chartXScale(domain: now.buckets.map(\.label))
             .chartXAxis { AxisMarks(values: axisLabels) { AxisValueLabel().font(.caption) } }
             .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { AxisGridLine().foregroundStyle(Color.secondary.opacity(0.18)); AxisValueLabel().font(.caption2) } }
@@ -402,7 +402,7 @@ struct PeriodReportView: View {
                         ], note: String(localized: "النسبة = وقت العمل ÷ (العمل + التشتت) داخل الجلسات.")))
                     }
                 }
-                .chartXSelection(value: $hoverFocus)
+                .hoverCategory($hoverFocus, pts.map(\.label))
                 .chartXScale(domain: pts.map(\.label))
                 .chartXAxis { AxisMarks(values: thinnedLabels(pts.map(\.label), max: 10)) { AxisValueLabel().font(.caption) } }
                 .chartYScale(domain: 0...100)

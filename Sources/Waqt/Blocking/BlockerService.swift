@@ -30,8 +30,7 @@ final class BlockerService {
     var lastInstallOK = false
     var installing = false
 
-    /// Installed, but an older copy of the service: older protections, or copied from an older Waqti
-    /// (after an app update the service is replaced at the next launch, with one password prompt).
+    /// Installed, but an older copy of the service (older protections): replaced with one password prompt.
     var needsUpdate: Bool {
         installed && Self.isOutdated(daemon: installedVersion, app: installedAppVersion, currentApp: Self.appVersion)
     }
@@ -40,10 +39,11 @@ final class BlockerService {
     static var appVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0" }
 
     /// Pure, for the tests.
+    /// Only a change in the service itself (`daemonVersion`) asks for the password again: a plain app update
+    /// keeps the installed service, so people aren't asked for their Mac password after every update.
     static func isOutdated(daemon: Int, app: String?, currentApp: String) -> Bool {
-        if daemon < daemonVersion { return true }
-        guard let app, SemVer(app) != nil else { return true }
-        return UpdateLogic.isNewer(currentApp, than: app)
+        // No app-version file = installed by Waqti 0.2.26 or older, before the anti-tamper service.
+        daemon < daemonVersion || app.flatMap(SemVer.init) == nil
     }
 
     func refresh() {

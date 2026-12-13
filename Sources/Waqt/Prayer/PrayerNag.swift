@@ -136,7 +136,8 @@ final class PrayerNag {
         place(AnyView(view))
     }
 
-    private func place(_ view: AnyView) {
+    private func place(_ raw: AnyView) {
+        let view = PanelEnvironment.wrap(raw)
         // Update the same view instead of creating a new one each tick (no flicker).
         let host = self.host ?? NSHostingView(rootView: view)
         host.rootView = view

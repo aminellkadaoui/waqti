@@ -166,7 +166,7 @@ public sealed class WorkPicker : UserControl
         var id = r.BundleId ?? r.Id;
         bool on = Apps.Any(a => string.Equals(a.BundleId, id, StringComparison.OrdinalIgnoreCase));
         bool browser = BrowserUrl.IsBrowser(id);
-        var main = Ui.Plain(Ui.H(5, Ui.AppIcon(id, 14), Ui.T(r.Title, 12), on ? Ui.Glyph("✓", 11, Ui.Primary) : null), () =>
+        var main = Ui.Plain(Ui.H(5, Ui.AppIcon(id, 14), Ui.Tip(Ui.T(ShortLink.Chip(r.Title), 12), r.Title), on ? Ui.Glyph("✓", 11, Ui.Primary) : null), () =>
         {
             if (on) Apps.RemoveAll(a => string.Equals(a.BundleId, id, StringComparison.OrdinalIgnoreCase));
             else Apps.Add(new BlockedApp { BundleId = id, Name = r.Title });

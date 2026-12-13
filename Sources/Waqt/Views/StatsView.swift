@@ -290,7 +290,7 @@ struct StatsView: View {
                         hoverRule(sel, HoverCard(title: fullWeekday(d.weekday), rows: [(ChartPalette.primary, String(localized: "على الجهاز"), durationText(d.duration))]))
                     }
                 }
-                .chartXSelection(value: $hoverDay)
+                .hoverCategory($hoverDay, data.weekdays.map(\.label))
                 .chartYAxis(.hidden)
                 .chartXAxis { AxisMarks { AxisValueLabel().font(.caption2) } }
                 .environment(\.layoutDirection, .leftToRight)
@@ -321,7 +321,7 @@ struct StatsView: View {
                     hoverRule(Double(h) + 0.5, HoverCard(title: hourRange(h), rows: [(ChartPalette.primary, String(localized: "على الجهاز"), durationText(data.hours[h]))]))
                 }
             }
-            .chartXSelection(value: $hoverHour)
+            .hoverNumber($hoverHour, in: 0...24)
             .chartXScale(domain: 0...24)
             .chartYAxis(.hidden)
             .chartXAxis {
@@ -436,7 +436,7 @@ struct StatsView: View {
                     }
             }
         }
-        .chartYSelection(value: $hoverApp)
+        .hoverCategory($hoverApp, data.ranked.map(\.label), vertical: true)
         .chartXAxis(.hidden)
         .chartXScale(domain: 0...(data.ranked.map(\.duration).max() ?? 1) / 3600 * 1.3)
         .chartYAxis { AxisMarks { AxisValueLabel().font(.callout) } }
@@ -475,7 +475,7 @@ struct StatsView: View {
                     }
                 }
             }
-            .chartXSelection(value: $hoverBar)
+            .hoverDate($hoverBar, in: data.range.start...max(data.range.end, data.range.start.addingTimeInterval(60)))
             .chartXScale(domain: data.range.start...data.range.end)
             .chartXAxis {
                 AxisMarks(values: .stride(by: .day, count: max(1, data.days / 7))) { v in
@@ -513,7 +513,7 @@ struct StatsView: View {
                     }
                 }
             }
-            .chartXSelection(value: $hoverAppHour)
+            .hoverCategory($hoverAppHour, (0..<24).map(String.init))
             .chartXScale(domain: (0..<24).map(String.init))
             .chartXAxis { AxisMarks(values: ["0", "3", "6", "9", "12", "15", "18", "21"]) { AxisTick(); AxisValueLabel().font(.caption2) } }
             .chartYAxis { hoursAxis() }

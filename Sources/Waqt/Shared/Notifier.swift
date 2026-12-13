@@ -279,10 +279,10 @@ final class BannerCenter {
     }
 
     private func view(for it: BannerQueue.Item) -> AnyView {
-        AnyView(BannerView(title: it.title, text: it.body, icon: it.kind.image,
+        PanelEnvironment.wrap(AnyView(BannerView(title: it.title, text: it.body, icon: it.kind.image,
                            close: { [weak self] in self?.close(it.id, reason: "close button") },
                            hover: { [weak self] in self?.hover(it.id, $0) })
-            .environment(\.layoutDirection, AppLanguage.direction))
+            .environment(\.layoutDirection, AppLanguage.direction)))
     }
 
     private func startTimer(_ it: BannerQueue.Item) {

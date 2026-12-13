@@ -14,6 +14,10 @@ public class ShortLinkTests
         Assert.StartsWith("app.notion.com/", s);
         Assert.Contains("…", s);
         Assert.EndsWith("atab", s);
+        Assert.Equal("Xcode", ShortLink.Chip("Xcode"));
+        var c = ShortLink.Chip("https://app.notion.com/p/02-d783448bb20d82b584bf81f3feacaf2atab(4) 02 | Notion");
+        Assert.StartsWith("app.notion.com/", c);
+        Assert.True(c.Length <= 34);
     }
 }
 

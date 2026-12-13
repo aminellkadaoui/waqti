@@ -391,4 +391,10 @@ final class AssistantTests: XCTestCase {
         XCTAssertNil(AIClient.lighterModel(for: "gemini-flash-lite-latest", provider: .gemini))
         XCTAssertNil(AIClient.lighterModel(for: "qwen3", provider: .ollama))
     }
+
+    func testChipLabel() {
+        XCTAssertEqual(chipLabel("Xcode"), "Xcode")
+        let c = chipLabel("https://app.notion.com/p/02-d783448bb20d82b584bf81f3feacaf2atab(4) 02 | Notion")
+        XCTAssertTrue(c.hasPrefix("app.notion.com/") && c.count <= 34, c)
+    }
 }
