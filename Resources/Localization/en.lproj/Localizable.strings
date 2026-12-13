@@ -1293,6 +1293,13 @@
 "المفتاح محفوظ · الصق مفتاحًا جديدًا لتغييره" = "Key saved · paste a new one to change it";
 "المفتاح يُحفظ في ملف على جهازك فقط، ولا يظهر في السجلات. التكلفة على حسابك عند المزوّد." = "The key is kept in a file on your Mac only and never appears in logs. Usage is billed to your account with the provider.";
 "النموذج" = "Model";
+"%@ مشغول الآن. جرّب بعد دقيقة." = "%@ is busy right now. Try again in a minute.";
+"%@ مشغول الآن، أعيد المحاولة…" = "%@ is busy, trying again…";
+"%@ مشغول الآن، فاستخدمت %@ لهذا الرد." = "%@ is busy right now, so I used %@ for this answer.";
+"%@ مشغول جدًا الآن بسبب ضغط كبير على خوادمه، والمشكلة ليست عندك. جرّب بعد دقيقة، أو اختر مزوّدًا آخر من الأعلى." = "%@ is very busy right now because its servers are overloaded; nothing is wrong on your side. Try again in a minute, or pick another provider at the top.";
+"تعذّر الوصول إلى %@ الآن. حاول مرة أخرى بعد قليل." = "Couldn’t reach %@ right now. Try again shortly.";
+"حاول مرة أخرى" = "Try again";
+"لا يوجد اتصال بالإنترنت. تأكد من الشبكة ثم حاول مرة أخرى." = "No internet connection. Check your network and try again.";
 "النموذج %@ لم يعد متاحًا، فانتقلت تلقائيًا إلى %@." = "The model %@ is no longer available, so I switched to %@ automatically.";
 "النموذج غير موجود عند المزوّد. غيّر اسم النموذج في الإعدادات." = "The provider doesn’t have this model. Change the model name in Settings.";
 "بحث في دليل وقتي" = "Searched Waqti’s guide";

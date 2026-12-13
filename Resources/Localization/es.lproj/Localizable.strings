@@ -1293,6 +1293,13 @@
 "المفتاح محفوظ · الصق مفتاحًا جديدًا لتغييره" = "Clave guardada · pega una nueva para cambiarla";
 "المفتاح يُحفظ في ملف على جهازك فقط، ولا يظهر في السجلات. التكلفة على حسابك عند المزوّد." = "La clave se guarda en un archivo solo en tu Mac y nunca aparece en los registros. El uso se cobra en tu cuenta del proveedor.";
 "النموذج" = "Modelo";
+"%@ مشغول الآن. جرّب بعد دقيقة." = "%@ está ocupado ahora. Inténtalo en un minuto.";
+"%@ مشغول الآن، أعيد المحاولة…" = "%@ está ocupado, reintentando…";
+"%@ مشغول الآن، فاستخدمت %@ لهذا الرد." = "%@ está ocupado, así que usé %@ para esta respuesta.";
+"%@ مشغول جدًا الآن بسبب ضغط كبير على خوادمه، والمشكلة ليست عندك. جرّب بعد دقيقة، أو اختر مزوّدًا آخر من الأعلى." = "%@ está muy ocupado ahora porque sus servidores están saturados; no es un problema tuyo. Inténtalo en un minuto o elige otro proveedor arriba.";
+"تعذّر الوصول إلى %@ الآن. حاول مرة أخرى بعد قليل." = "No se pudo contactar con %@ ahora. Inténtalo de nuevo en breve.";
+"حاول مرة أخرى" = "Reintentar";
+"لا يوجد اتصال بالإنترنت. تأكد من الشبكة ثم حاول مرة أخرى." = "Sin conexión a Internet. Revisa la red e inténtalo de nuevo.";
 "النموذج %@ لم يعد متاحًا، فانتقلت تلقائيًا إلى %@." = "El modelo %@ ya no está disponible, así que cambié automáticamente a %@.";
 "النموذج غير موجود عند المزوّد. غيّر اسم النموذج في الإعدادات." = "El proveedor no tiene este modelo. Cambia el nombre del modelo en Ajustes.";
 "بحث في دليل وقتي" = "Buscó en la guía de Waqti";

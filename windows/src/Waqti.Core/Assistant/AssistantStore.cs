@@ -43,6 +43,8 @@ public sealed class AssistantStore
 
     private readonly List<ChatMessage> _history = new();
     private CancellationTokenSource? _cts;
+    /// <summary>The last answer failed for a reason worth trying again (provider busy, no internet): shows «حاول مرة ثانية».</summary>
+    public bool CanRetry { get; private set; }
     private TaskCompletionSource<bool>? _answer;
 
     public AssistantStore(Settings settings) { _settings = settings; }
@@ -91,6 +93,19 @@ public sealed class AssistantStore
             Changed?.Invoke();
             return;
         }
+        CanRetry = false;
+        Busy = true;
+        Changed?.Invoke();
+        _cts = new CancellationTokenSource();
+        _ = RunLoop(_cts.Token);
+    }
+
+    /// <summary>Sends the same conversation again (after «مشغول الحين»).</summary>
+    public void Retry()
+    {
+        if (!CanRetry || Busy) return;
+        CanRetry = false;
+        if (Items.Count > 0 && Items[^1].Kind == ItemKind.Notice) Items.RemoveAt(Items.Count - 1);
         Busy = true;
         Changed?.Invoke();
         _cts = new CancellationTokenSource();
@@ -132,6 +147,7 @@ public sealed class AssistantStore
     {
         var p = Provider; var model = Model(p); var key = Keys.Key(p);
         var switched = false;
+        int busyTries = 0; var lighter = false;
         for (int round = 0; round < 10; round++)
         {
             if (ct.IsCancellationRequested) return;
@@ -151,13 +167,51 @@ public sealed class AssistantStore
                     Changed?.Invoke();
                 }, ct);
             }
-            catch (OperationCanceledException) { return; }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (HttpRequestException e) when (p == AIProvider.Ollama && e.InnerException is SocketException)
             {
                 Items.Add(new Item { Kind = ItemKind.Notice, Text = L.T("لا يعمل Ollama على هذا الجهاز. ثبّته من ollama.com وشغّله، ثم نزّل نموذجًا مثل qwen3.") });
                 return;
             }
-            catch (HttpRequestException e) { Items.Add(new Item { Kind = ItemKind.Notice, Text = e.Message }); return; }
+            catch (HttpRequestException e)
+            {
+                // No internet or the provider can't be reached: say so plainly and offer «حاول مرة ثانية».
+                Items.Add(new Item { Kind = ItemKind.Notice, Text = e.InnerException is SocketException || e.StatusCode == null
+                    ? L.T("تعذّر الوصول إلى %@ الآن. حاول مرة أخرى بعد قليل.", p.Title()) : e.Message });
+                CanRetry = true;
+                return;
+            }
+            catch (OperationCanceledException)
+            {
+                Items.Add(new Item { Kind = ItemKind.Notice, Text = L.T("تعذّر الوصول إلى %@ الآن. حاول مرة أخرى بعد قليل.", p.Title()) });
+                CanRetry = true;
+                return;
+            }
+            catch (AIError e) when (e.Status is int st && (AIClient.IsBusy(st) || st == 429) && text.Length == 0)
+            {
+                // The provider is overloaded (503, 529…): wait and try again, then a lighter model, before giving up.
+                if (textItem != null) Items.Remove(textItem);
+                if (busyTries < (st == 429 ? 1 : 3))
+                {
+                    busyTries++;
+                    Status = L.T("%@ مشغول الآن، أعيد المحاولة…", p.Title());
+                    Changed?.Invoke();
+                    await Task.Delay(TimeSpan.FromSeconds(new[] { 2.0, 5, 10 }[busyTries - 1]), ct);
+                    round--;
+                    continue;
+                }
+                if (!lighter && AIClient.LighterModel(model, p) is string alt)
+                {
+                    lighter = true; busyTries = 0;
+                    Items.Add(new Item { Kind = ItemKind.Notice, Text = L.T("%@ مشغول الآن، فاستخدمت %@ لهذا الرد.", model, alt) });
+                    model = alt;
+                    round--;
+                    continue;
+                }
+                Items.Add(new Item { Kind = ItemKind.Notice, Text = L.T("%@ مشغول جدًا الآن بسبب ضغط كبير على خوادمه، والمشكلة ليست عندك. جرّب بعد دقيقة، أو اختر مزوّدًا آخر من الأعلى.", p.Title()) });
+                CanRetry = true;
+                return;
+            }
             catch (AIError e) when (!switched && p != AIProvider.Ollama && e.Status == 404)
             {
                 // The provider retired this model: switch to its newest replacement from the key's own list and retry once.

@@ -384,4 +384,11 @@ final class AssistantTests: XCTestCase {
         XCTAssertLessThanOrEqual(s.count, 34)
         XCTAssertTrue(s.hasPrefix("app.notion.com/") && s.contains("…") && s.hasSuffix("atab"))
     }
+
+    func testBusyProvider() {
+        XCTAssertTrue(AIClient.isBusy(503)); XCTAssertTrue(AIClient.isBusy(529)); XCTAssertFalse(AIClient.isBusy(429))
+        XCTAssertEqual(AIClient.lighterModel(for: "gemini-flash-latest", provider: .gemini), "gemini-flash-lite-latest")
+        XCTAssertNil(AIClient.lighterModel(for: "gemini-flash-lite-latest", provider: .gemini))
+        XCTAssertNil(AIClient.lighterModel(for: "qwen3", provider: .ollama))
+    }
 }

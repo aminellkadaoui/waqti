@@ -38,6 +38,8 @@ final class AssistantStore {
     private(set) var busy = false
     /// What the assistant is doing right now («جاري التفكير…», «جاري قراءة تقريرك…»), nil while its text streams.
     private(set) var status: String?
+    /// The last answer failed for a reason worth trying again (provider busy): shows «حاول مرة ثانية».
+    private(set) var canRetry = false
     var pending: Pending?
     var draft = ""
 
@@ -78,6 +80,21 @@ final class AssistantStore {
             items.append(Item(kind: .notice, text: String(localized: "أضف مفتاح \(provider.title) في الإعدادات › المساعد الذكي، أو اختر نموذجًا محليًا.")))
             return
         }
+        canRetry = false
+        busy = true
+        task = Task { @MainActor in
+            await self.loop()
+            self.busy = false
+            self.status = nil
+            self.task = nil
+        }
+    }
+
+    /// Sends the same conversation again (after «مشغول الحين»).
+    func retry() {
+        guard canRetry, !busy else { return }
+        canRetry = false
+        if items.last?.kind == .notice { items.removeLast() }
         busy = true
         task = Task { @MainActor in
             await self.loop()
@@ -108,7 +125,10 @@ final class AssistantStore {
         let p = provider, key = keys.key(p)
         var model = model(p)
         var switched = false
-        for _ in 0..<10 {
+        var busyTries = 0, lighter = false
+        var round = 0
+        while round < 10 {
+            round += 1
             if Task.isCancelled { return }
             var textIndex: Int?
             var text = ""
@@ -137,7 +157,38 @@ final class AssistantStore {
                     setModel(p, next)
                     continue
                 }
+                // The provider is overloaded (503, 529…): wait and try again, then a lighter model, before giving up.
+                if let st = (error as? AIError)?.status, AIClient.isBusy(st) || st == 429, text.isEmpty {
+                    if let i = textIndex, i < items.count { items.remove(at: i) }
+                    if busyTries < ((error as? AIError)?.status == 429 ? 1 : 3) {
+                        busyTries += 1
+                        status = String(localized: "\(p.title) مشغول الآن، أعيد المحاولة…")
+                        try? await Task.sleep(for: .seconds([2.0, 5, 10][busyTries - 1]))
+                        if Task.isCancelled { return }
+                        round -= 1
+                        continue
+                    }
+                    if !lighter, let alt = AIClient.lighterModel(for: model, provider: p) {
+                        lighter = true; busyTries = 0
+                        items.append(Item(kind: .notice, text: String(localized: "\(model) مشغول الآن، فاستخدمت \(alt) لهذا الرد.")))
+                        model = alt
+                        round -= 1
+                        continue
+                    }
+                    items.append(Item(kind: .notice, text: String(localized: "\(p.title) مشغول جدًا الآن بسبب ضغط كبير على خوادمه، والمشكلة ليست عندك. جرّب بعد دقيقة، أو اختر مزوّدًا آخر من الأعلى.")))
+                    canRetry = true
+                    return
+                }
                 var msg = error.localizedDescription
+                if let u = error as? URLError, p != .ollama {
+                    switch u.code {
+                    case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed:
+                        msg = String(localized: "لا يوجد اتصال بالإنترنت. تأكد من الشبكة ثم حاول مرة أخرى."); canRetry = true
+                    case .timedOut, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed:
+                        msg = String(localized: "تعذّر الوصول إلى \(p.title) الآن. حاول مرة أخرى بعد قليل."); canRetry = true
+                    default: break
+                    }
+                }
                 if p == .ollama, (error as? URLError)?.code == .cannotConnectToHost {
                     msg = String(localized: "لا يعمل Ollama على هذا الجهاز. ثبّته من ollama.com وشغّله، ثم نزّل نموذجًا مثل qwen3.")
                 }

@@ -35,6 +35,10 @@ struct AssistantView: View {
                 }
             }
             if let p = store.pending { confirmCard(p) }
+            if store.canRetry, !store.busy {
+                Button { store.retry() } label: { Label("حاول مرة أخرى", systemImage: "arrow.clockwise") }
+                    .controlSize(.large).padding(.bottom, 6)
+            }
             if !store.items.isEmpty, !store.busy, store.pending == nil { chips.padding(.horizontal, 16).padding(.bottom, 6) }
             input
         }

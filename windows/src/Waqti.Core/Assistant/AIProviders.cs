@@ -158,6 +158,7 @@ public static class AIClient
         {
             401 or 403 => L.T("المفتاح غير صحيح أو لا يملك صلاحية. تحقق منه في الإعدادات › المساعد الذكي.") + $" ({msg})",
             404 => L.T("النموذج غير موجود عند المزوّد. غيّر اسم النموذج في الإعدادات.") + $" ({msg})",
+            500 or 502 or 503 or 504 or 529 => L.T("%@ مشغول الآن. جرّب بعد دقيقة.", provider.Title()) + $" ({msg})",
             429 => L.T("تجاوزت حد الاستخدام عند المزوّد أو نفد الرصيد. حاول لاحقًا.") + $" ({msg})",
             _ => $"{provider.Title()} {status}: {msg}",
         };
@@ -272,6 +273,22 @@ public static class AIClient
         var o = J.Obj(("name", t.Name), ("description", t.Description));
         if (t.Schema.Get("properties") is JsonObject props && props.Count > 0) o["parameters"] = J.Clone(t.Schema);
         return o;
+    }
+
+    /// <summary>Overloaded or briefly down: worth waiting and trying again.</summary>
+    public static bool IsBusy(int status) => status is 500 or 502 or 503 or 504 or 529;
+
+    /// <summary>A smaller model of the same provider that is usually free when the main one is overloaded.</summary>
+    public static string? LighterModel(string model, AIProvider provider)
+    {
+        var m = model.ToLowerInvariant();
+        return provider switch
+        {
+            AIProvider.Gemini => m.Contains("lite") ? null : "gemini-flash-lite-latest",
+            AIProvider.Claude => m.Contains("haiku") ? null : "claude-haiku-5-5",
+            AIProvider.OpenAI => m.Contains("mini") ? null : "gpt-5-mini",
+            _ => null,
+        };
     }
 
     /// <summary>The provider says this model no longer exists (404, or Gemini's 400 "no longer available").</summary>

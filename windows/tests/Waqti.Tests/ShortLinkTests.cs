@@ -16,3 +16,15 @@ public class ShortLinkTests
         Assert.EndsWith("atab", s);
     }
 }
+
+public class BusyProviderTests
+{
+    [Fact]
+    public void BusyAndLighter()
+    {
+        Assert.True(Waqti.Core.Assistant.AIClient.IsBusy(503));
+        Assert.False(Waqti.Core.Assistant.AIClient.IsBusy(429));
+        Assert.Equal("gemini-flash-lite-latest", Waqti.Core.Assistant.AIClient.LighterModel("gemini-flash-latest", Waqti.Core.Assistant.AIProvider.Gemini));
+        Assert.Null(Waqti.Core.Assistant.AIClient.LighterModel("qwen3", Waqti.Core.Assistant.AIProvider.Ollama));
+    }
+}

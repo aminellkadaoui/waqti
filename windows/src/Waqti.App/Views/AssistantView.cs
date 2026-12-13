@@ -225,6 +225,7 @@ public sealed class AssistantView : Screen
                 Ui.H(8, Ui.Btn(L.T("نفّذ"), () => Store.Confirm(true), prominent: true), Ui.Btn(L.T("لا"), () => Store.Confirm(false))));
             _bottomStack.Children.Add(Ui.Card(card, 14, 12, Ui.FillStrong));
         }
+        if (Store.CanRetry && !Store.Busy) _bottomStack.Children.Add(Ui.Btn(L.T("حاول مرة أخرى"), () => Store.Retry(), prominent: true));
         if (Store.Items.Count > 0 && !Store.Busy && Store.Waiting == null) _bottomStack.Children.Add(Chips());
         _bottomStack.Children.Add(_line);
         var action = Store.Busy

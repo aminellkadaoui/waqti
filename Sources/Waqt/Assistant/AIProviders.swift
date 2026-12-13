@@ -123,6 +123,7 @@ enum AIClient {
         switch status {
         case 401, 403: return String(localized: "المفتاح غير صحيح أو لا يملك صلاحية. تحقق منه في الإعدادات › المساعد الذكي.") + " (\(msg))"
         case 404: return String(localized: "النموذج غير موجود عند المزوّد. غيّر اسم النموذج في الإعدادات.") + " (\(msg))"
+        case 500, 502, 503, 504, 529: return String(localized: "\(provider.title) مشغول الآن. جرّب بعد دقيقة.") + " (\(msg))"
         case 429: return String(localized: "تجاوزت حد الاستخدام عند المزوّد أو نفد الرصيد. حاول لاحقًا.") + " (\(msg))"
         default: return "\(provider.title) \(status): \(msg)"
         }
@@ -243,6 +244,20 @@ enum AIClient {
         var o: [String: JSONValue] = ["name": .string(t.name), "description": .string(t.description)]
         if let props = t.schema["properties"]?.object, !props.isEmpty { o["parameters"] = t.schema }
         return .object(o)
+    }
+
+    /// Overloaded or briefly down: worth waiting and trying again.
+    static func isBusy(_ status: Int) -> Bool { [500, 502, 503, 504, 529].contains(status) }
+
+    /// A smaller model of the same provider that is usually free when the main one is overloaded.
+    static func lighterModel(for model: String, provider: AIProvider) -> String? {
+        let m = model.lowercased()
+        switch provider {
+        case .gemini: return m.contains("lite") ? nil : "gemini-flash-lite-latest"
+        case .claude: return m.contains("haiku") ? nil : "claude-haiku-5-5"
+        case .openai: return m.contains("mini") ? nil : "gpt-5-mini"
+        case .ollama: return nil
+        }
     }
 
     /// The provider says this model no longer exists (404, or Gemini's 400 "no longer available").
