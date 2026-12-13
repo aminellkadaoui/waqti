@@ -219,7 +219,7 @@ public sealed class BlockEditor : UserControl
         x.IsEnabled = removable;
         DockPanel.SetDock(x, Dock.Right);
         row.Children.Add(x);
-        var label = Ui.H(6, Ui.Glyph(icon, 13, Ui.Secondary), Ui.T(s, 13), note == null ? null : Ui.Caption(note));
+        var label = Ui.H(6, Ui.Glyph(icon, 13, Ui.Secondary), Ui.Tip(Ui.T(ShortLink.Of(s, 48), 13), s), note == null ? null : Ui.Caption(note));
         label.FlowDirection = FlowDirection.LeftToRight;
         label.HorizontalAlignment = L.IsRightToLeft ? HorizontalAlignment.Right : HorizontalAlignment.Left;
         row.Children.Add(label);
@@ -253,7 +253,7 @@ public sealed class BlockEditor : UserControl
             var x = Ui.IconBtn("xmark", () => { var r = (_draft.Keywords ?? new()).Where(k => k != w).ToList(); _draft.Keywords = r.Count == 0 ? null : r; Render(); },
                 _locked ? L.T("مقفل: لا يمكن الحذف") : L.T("إزالة"), 9);
             x.IsEnabled = !_locked;
-            chips.Children.Add(new Border { Background = Ui.Tint(Ui.Red, 0.16), CornerRadius = new CornerRadius(12), Padding = new Thickness(9, 2, 3, 2), Margin = new Thickness(0, 0, 6, 6), Child = Ui.H(4, Ui.T(w, 12), x) });
+            chips.Children.Add(new Border { Background = Ui.Tint(Ui.Red, 0.16), CornerRadius = new CornerRadius(12), Padding = new Thickness(9, 2, 3, 2), Margin = new Thickness(0, 0, 6, 6), Child = Ui.H(4, Ui.Tip(Ui.T(ShortLink.Of(w), 12), w), x) });
         }
         return Ui.Card(Ui.V(6, Ui.H(6, Ui.Glyph("text", 14, Ui.Primary), Ui.T(L.T("كلمات محظورة"), 14, FontWeight.SemiBold)),
             Ui.Sec(L.T("تُحظر أي صفحة في عنوانها أو اسم تبويبها هذه الكلمة، وتُخفى أي نافذة تطبيق في عنوانها."), 12, wrap: true),

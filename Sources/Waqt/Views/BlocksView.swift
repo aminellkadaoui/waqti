@@ -685,7 +685,7 @@ struct BlockEditorSheet: View {
     private func row(_ s: String, symbol: String, note: String? = nil, removable: Bool, remove: @escaping () -> Void) -> some View {
         HStack(spacing: 6) {
             Image(systemName: symbol).foregroundStyle(.secondary).frame(width: 16)
-            Text(verbatim: s).lineLimit(1).truncationMode(.middle).environment(\.layoutDirection, .leftToRight)
+            Text(verbatim: shortLink(s, max: 48)).lineLimit(1).truncationMode(.middle).environment(\.layoutDirection, .leftToRight).help(s)
             if let note { Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
             Spacer(minLength: 4)
             Button(action: remove) { Image(systemName: "xmark.circle.fill") }
@@ -707,7 +707,7 @@ struct BlockEditorSheet: View {
                 FlowLayout(spacing: 6) {
                     ForEach(words, id: \.self) { w in
                         HStack(spacing: 4) {
-                            Text(verbatim: w)
+                            Text(verbatim: shortLink(w)).lineLimit(1).help(w)
                             Button { let r = words.filter { $0 != w }; draft.keywords = r.isEmpty ? nil : r } label: { Image(systemName: "xmark").font(.caption2) }
                                 .buttonStyle(.plain).disabled(locked).help(locked ? "مقفل: لا يمكن الحذف" : "إزالة")
                         }

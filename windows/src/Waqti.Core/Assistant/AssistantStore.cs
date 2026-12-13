@@ -17,19 +17,24 @@ namespace Waqti.Core.Assistant;
 /// there, so `Changed` is always raised on the UI thread.</summary>
 public sealed class AssistantStore
 {
-    public enum ItemKind { User, Assistant, Action, ActionError, Notice }
+    public enum ItemKind { User, Assistant, Action, ActionError, Notice, Card }
     public sealed class Item
     {
         public Guid Id { get; } = Guid.NewGuid();
         public ItemKind Kind { get; init; }
         public string Text { get; set; } = "";
+        public ChatCard? Card { get; init; }
     }
+    /// <summary>A tool result the chat shows with Waqti's own screens (the stats dashboard), not as text.</summary>
+    public sealed record ChatCard(DateTime From, DateTime To, JsonNode Value);
     public sealed record Pending(ToolCall Call, string Text, bool Locking);
 
     private readonly Settings _settings;
     public AssistantKeys Keys { get; private set; } = AssistantKeys.Load();
     public List<Item> Items { get; } = new();
     public bool Busy { get; private set; }
+    /// <summary>What the assistant is doing right now («جاري التفكير…», «جاري قراءة تقريرك…»), null while its text streams.</summary>
+    public string? Status { get; private set; }
     public Pending? Waiting { get; private set; }
     public string Draft { get; set; } = "";
     /// <summary>Recent actions done through MCP (Claude Desktop / Claude Code).</summary>
@@ -97,7 +102,7 @@ public sealed class AssistantStore
         try { await Loop(ct); }
         catch (Exception e) when (e is not OperationCanceledException) { Items.Add(new Item { Kind = ItemKind.Notice, Text = e.Message }); }
         catch (OperationCanceledException) { }
-        finally { Busy = false; _cts = null; Changed?.Invoke(); }
+        finally { Busy = false; Status = null; _cts = null; Changed?.Invoke(); }
     }
 
     public void Stop()
@@ -133,11 +138,14 @@ public sealed class AssistantStore
             Item? textItem = null;
             var text = "";
             List<ToolCall> calls;
+            Status = L.T("جاري التفكير…");
+            Changed?.Invoke();
             try
             {
                 calls = await AIClient.Turn(p, model, key, SystemPrompt(DateTime.Now), _history, ToolCatalog.All, piece =>
                 {
                     text += piece;
+                    Status = null;
                     if (textItem == null) { textItem = new Item { Kind = ItemKind.Assistant, Text = text }; Items.Add(textItem); }
                     else textItem.Text = text;
                     Changed?.Invoke();
@@ -198,11 +206,40 @@ public sealed class AssistantStore
                 return new ToolResult { Value = J.Obj(("declined", "The user said no. Don't do it; ask what they want instead. / رفض المستخدم.")), IsError = true };
             }
         }
+        Status = ToolStatus(c.Name);
+        Changed?.Invoke();
         var r = tools.Call(c.Name, c.Args);
+        if (c.Name == "report" && !r.IsError && ParseDate(r.Value.Get("from").Str()) is DateTime from && ParseDate(r.Value.Get("to").Str()) is DateTime to)
+        {
+            var title = r.Value.Get("period").Str() == "today" ? L.T("تقرير اليوم") : L.T("تقرير الأسبوع");
+            Items.Add(new Item { Kind = ItemKind.Card, Text = title, Card = new ChatCard(from, to, J.Clone(r.Value)!) });
+            Status = L.T("جاري تحليل الأرقام…");
+            Changed?.Invoke();
+            return r;
+        }
         Items.Add(new Item { Kind = r.IsError ? ItemKind.ActionError : ItemKind.Action, Text = r.IsError ? r.ErrorText : r.Summary });
         Changed?.Invoke();
         return r;
     }
+
+    /// <summary>A date written by J.Date, back in local time.</summary>
+    public static DateTime? ParseDate(string? s) =>
+        s != null && DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d.LocalDateTime : null;
+
+    /// <summary>The live line under the chat while a tool runs.</summary>
+    public static string ToolStatus(string name) => name switch
+    {
+        "report" => L.T("جاري قراءة تقريرك…"),
+        "list_tasks" or "get_task" => L.T("جاري قراءة مهامك…"),
+        "add_task" or "complete_task" => L.T("جاري تحديث مهامك…"),
+        "prayer_times_today" or "mark_prayer" => L.T("جاري مراجعة مواقيت الصلاة…"),
+        "list_block_lists" or "list_block_templates" => L.T("جاري قراءة قوائم الحظر…"),
+        "create_block_list" or "update_block_list" or "set_block_enabled" => L.T("جاري تجهيز قائمة الحظر…"),
+        "calendar_events_today" => L.T("جاري قراءة التقويم…"),
+        "app_guide" => L.T("جاري البحث في دليل وقتي…"),
+        "feature_usage_audit" => L.T("جاري فحص استخدامك للتطبيق…"),
+        _ => name.Contains("focus") ? L.T("جاري تجهيز جلسة التركيز…") : L.T("جاري التنفيذ…"),
+    };
 
     /// <summary>What the assistant wants to do, in plain words for the confirmation card.</summary>
     public static (string text, bool locking) Describe(ToolCall c, WaqtToolbox t)
@@ -238,9 +275,34 @@ public sealed class AssistantStore
         "- A locked block list can only get stricter. Never try to remove, loosen or switch off a locked list; explain that only the user can unlock it in Waqti › Blocks.\n" +
         "- For «how do I…» questions use the guide below (or app_guide) and say where the button is.\n" +
         "- «هل أستخدم كل قوة التطبيق؟» → call feature_usage_audit and list what's unused with one how-to line each.\n" +
+        "- After the report tool, the app already shows the user the full stats dashboard (tiles, charts, top apps and sites) above your answer. Don't repeat its numbers or list the apps; give 2–4 short insights and one practical suggestion.\n" +
+        "- Format with light Markdown: short paragraphs, \"-\" bullets, **bold** for the key number. At most one \"###\" heading. No tables, no \"---\" lines, no emoji in headings.\n" +
         "- A block list for a kind of work (e.g. «الدراسة» for studying): block distracting sites and apps, allow what the work needs; don't lock unless asked.\n" +
         "- Programs on Windows are identified by their program file name, e.g. discord.exe.\n" +
         "Waqti guide:\n" + AppGuide.Compact();
+
+    /// <summary>`--fake-chat-report` (hidden, with --snapshot): a weekly summary with its stats card and a formatted answer.</summary>
+    public void LoadReportSample()
+    {
+        var to = DateTime.Now; var from = to.Date.AddDays(-6);
+        var value = J.Obj(("period", "last 7 days"), ("from", J.Date(from)), ("to", J.Date(to)), ("focus_sessions", 6), ("focus_minutes", 245),
+            ("distraction_minutes_in_sessions", 38), ("focus_percent", 87),
+            ("prayers", J.Obj(("total", 35), ("prayed", 33), ("on_time", 29))),
+            ("tasks_done", J.Strings(new[] { "قراءة", "اجتماع الفريق", "مذاكرة", "رياضة", "تخطيط الأسبوع" })));
+        Items.Clear();
+        Items.Add(new Item { Kind = ItemKind.User, Text = L.T("لخّص أسبوعي") });
+        Items.Add(new Item { Kind = ItemKind.Card, Text = L.T("تقرير الأسبوع"), Card = new ChatCard(from, to, value) });
+        Items.Add(new Item
+        {
+            Kind = ItemKind.Assistant,
+            Text = "### أسبوع جيد في التركيز\nركّزت **87%** من وقت جلساتك، وهذا أعلى من المعتاد.\n\n" +
+                   "- أكثر وقت التشتت كان في المتصفح بعد العصر.\n- أنجزت 5 مهام، أكثرها في أول الأسبوع.\n\n" +
+                   "1. Brave Browser: ساعتان و10 دقائق\n2. Notion: ساعة و20 دقيقة\n\n" +
+                   "> جرّب جلسة 50 دقيقة بعد العصر مع قائمة حظر «الدراسة».",
+        });
+        Busy = true;
+        Status = L.T("جاري التفكير…");
+    }
 
     /// <summary>`--fake-chat` (hidden, with --snapshot): a sample conversation to check the layout.</summary>
     public void LoadSample()

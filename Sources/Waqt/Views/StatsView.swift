@@ -165,6 +165,9 @@ struct StatsView: View {
 
     @State private var range = DateRangePreset.last7.range()
     @State private var data = StatsData()
+    /// Inside the assistant's chat: the same dashboard for a fixed period, stacked for the narrow column,
+    /// without its own scroll view or toolbar.
+    var embeddedRange: DateInterval? = nil
     @State private var loadedRevision = 0
     /// `--chart-unit day|hour` (hidden launch argument) opens the per-app card on that split, for screenshots.
     @State private var unit: ChartUnit = {
@@ -174,6 +177,27 @@ struct StatsView: View {
     }()
 
     var body: some View {
+        if let fixed = embeddedRange { embedded(fixed) } else { screen }
+    }
+
+    @ViewBuilder private func embedded(_ fixed: DateInterval) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if data.total > 0 {
+                Grid(horizontalSpacing: 10, verticalSpacing: 10) {
+                    GridRow { totalTile; weekdayTile; hoursTile }
+                    GridRow { focusTile; plannedTile; appCountTile }
+                }
+                perAppChart
+                StatsRankCard(title: "التطبيقات", symbol: "app", list: data.appsList, total: data.total, isApp: true)
+                if !data.sitesList.isEmpty {
+                    StatsRankCard(title: "المواقع", symbol: "globe", list: data.sitesList, total: data.sitesTotal, isApp: false)
+                }
+            }
+        }
+        .onAppear { range = fixed; reload() }
+    }
+
+    private var screen: some View {
         Group {
             if data.total == 0 {
                 ContentUnavailableView {
@@ -578,7 +602,7 @@ struct StatsData {
 
 // MARK: - Building blocks
 
-private struct StatsTile<Content: View>: View {
+struct StatsTile<Content: View>: View {
     let title: LocalizedStringKey
     @ViewBuilder var content: Content
 
@@ -594,7 +618,7 @@ private struct StatsTile<Content: View>: View {
     }
 }
 
-private struct StatsTileEmpty: View {
+struct StatsTileEmpty: View {
     let text: LocalizedStringKey
     var body: some View {
         Text(text)
@@ -606,7 +630,7 @@ private struct StatsTileEmpty: View {
 
 /// Ranked list with a bar per row: name · bar · time · share. Apps keep the colours of the per-app chart
 /// (top five), the rest are grey; sites are one colour (there is nothing to tell apart).
-private struct StatsRankCard: View {
+struct StatsRankCard: View {
     let title: LocalizedStringKey
     let symbol: String
     let list: [Stats.Slice]

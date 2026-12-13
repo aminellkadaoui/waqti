@@ -104,6 +104,9 @@ public static class Ui
 
     // MARK: Text
 
+    /// <summary>A hover tooltip (the full link behind a shortened chip).</summary>
+    public static TC Tip<TC>(TC c, string tip) where TC : Avalonia.Controls.Control { Avalonia.Controls.ToolTip.SetTip(c, tip); return c; }
+
     public static TextBlock T(string text, double size = 13, FontWeight weight = FontWeight.Normal, IBrush? fg = null, bool wrap = false)
         => new()
         {

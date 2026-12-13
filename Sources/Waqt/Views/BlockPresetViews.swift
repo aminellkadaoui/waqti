@@ -66,7 +66,7 @@ struct SiteRulesPane: View {
                     FlowLayout(spacing: 6) {
                         ForEach(extra, id: \.self) { e in
                             Button { draft.exceptions.removeAll { $0 == e } } label: {
-                                HStack(spacing: 4) { Text(verbatim: e).environment(\.layoutDirection, .leftToRight); Image(systemName: "xmark").font(.caption2) }
+                                HStack(spacing: 4) { Text(verbatim: shortLink(e)).lineLimit(1).environment(\.layoutDirection, .leftToRight).help(e); Image(systemName: "xmark").font(.caption2) }
                                     .font(.callout).padding(.horizontal, 8).padding(.vertical, 3)
                                     .background(Color.green.opacity(0.2), in: Capsule())
                             }

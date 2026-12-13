@@ -368,4 +368,20 @@ final class AssistantTests: XCTestCase {
         XCTAssertTrue(AIClient.modelGone(400, #"{"error":{"message":"This model models/gemini-2.5-flash is no longer available to new users."}}"#))
         XCTAssertFalse(AIClient.modelGone(400, #"{"error":{"message":"Invalid JSON"}}"#))
     }
+
+    func testChatMarkdownBlocks() {
+        let b = ChatMarkdown.blocks("### عنوان\nسطر أول\nسطر ثان\n\n* نقطة\n  - فرعية\n1. Brave: 4 ساعات\n---\n> نصيحة\n| أ | ب |\n|---|---|\n| 1 | 2 |\n```\ncode\n```")
+        XCTAssertEqual(b, [.heading(3, "عنوان"), .paragraph("سطر أول\nسطر ثان"), .bullet(0, "نقطة"), .bullet(1, "فرعية"),
+                           .numbered(0, "1.", "Brave: 4 ساعات"), .rule, .quote("نصيحة"), .table([["أ", "ب"], ["1", "2"]]), .code("code")])
+        XCTAssertTrue(String(ChatMarkdown.inline("Brave: 4 ساعات").characters).hasPrefix("\u{200F}"))
+        XCTAssertFalse(String(ChatMarkdown.inline("Brave only").characters).hasPrefix("\u{200F}"))
+        XCTAssertEqual(AssistantStore.toolStatus("report"), String(localized: "جاري قراءة تقريرك…"))
+    }
+
+    func testShortLink() {
+        XCTAssertEqual(shortLink("https://www.youtube.com/"), "youtube.com")
+        let s = shortLink("https://app.notion.com/p/02-d783448bb20d82b584bf81f3feacaf2atab")
+        XCTAssertLessThanOrEqual(s.count, 34)
+        XCTAssertTrue(s.hasPrefix("app.notion.com/") && s.contains("…") && s.hasSuffix("atab"))
+    }
 }

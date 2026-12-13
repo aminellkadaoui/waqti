@@ -68,6 +68,8 @@ enum JSONValue: Codable, Equatable, Hashable {
     static func str(_ s: String?) -> JSONValue { s.map { .string($0) } ?? .null }
     static func num(_ n: Int) -> JSONValue { .number(Double(n)) }
     static func date(_ d: Date?) -> JSONValue { d.map { .string(ISO8601DateFormatter.local.string(from: $0)) } ?? .null }
+    /// A date written by `date(_:)`.
+    var dateValue: Date? { string.flatMap { ISO8601DateFormatter.local.date(from: $0) } }
 }
 
 extension JSONValue: ExpressibleByStringLiteral, ExpressibleByBooleanLiteral, ExpressibleByIntegerLiteral,

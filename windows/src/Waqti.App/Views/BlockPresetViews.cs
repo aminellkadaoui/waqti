@@ -94,7 +94,7 @@ public sealed class SiteRulesPane : UserControl
         var extra = new WrapPanel();
         foreach (var e in _draft.Exceptions.Where(e => e.StartsWith(site.Host + "/") && !site.Chips.Any(c => c.Pattern == e)).ToList())
         {
-            var b = Ui.Plain(Ui.H(4, Ui.T(e, 12), Ui.Glyph("xmark", 9, Ui.Secondary)), () => { _draft.Exceptions.Remove(e); Changed(); }, L.T("إزالة"));
+            var b = Ui.Plain(Ui.H(4, Ui.Tip(Ui.T(ShortLink.Of(e), 12), e), Ui.Glyph("xmark", 9, Ui.Secondary)), () => { _draft.Exceptions.Remove(e); Changed(); }, L.T("إزالة"));
             b.Background = Ui.Tint(Ui.Green, 0.2); b.CornerRadius = new CornerRadius(12); b.Padding = new Thickness(8, 3); b.Margin = new Thickness(0, 0, 6, 6);
             b.FlowDirection = FlowDirection.LeftToRight;
             extra.Children.Add(b);

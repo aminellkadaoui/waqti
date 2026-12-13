@@ -95,6 +95,21 @@ public sealed class StatsView : Screen
     private enum Unit { All, Day, Hour }
     private (DateTime start, DateTime end) _range = DateRange.Range(RangePreset.Last7);
     private Unit _unit = Unit.All;
+    /// <summary>Inside the assistant's chat: the same dashboard for a fixed period, stacked for the narrow column,
+    /// without its own scroll view or toolbar (the Mac's `embeddedRange`).</summary>
+    private readonly bool _embedded;
+
+    public StatsView() { }
+    public StatsView((DateTime start, DateTime end) embeddedRange) { _range = embeddedRange; _embedded = true; Render(); }
+
+    /// <summary>A dashboard tile: caption, then its body (shared with the assistant's report card).</summary>
+    public static Control Tile(string title, params Control?[] body)
+    {
+        var c = Ui.Card(Ui.V(4, new[] { (Control?)Ui.Caption(title) }.Concat(body).ToArray()), 12);
+        c.Margin = new Thickness(6);
+        return c;
+    }
+    public static TextBlock Big(string s, IBrush? fg = null) => Ui.T(s, 26, FontWeight.SemiBold, fg);
 
     public override void OnPulse(int tick) { if (tick % 30 == 0 && _range.end > DateTime.Now) Render(); }
 
@@ -105,6 +120,7 @@ public sealed class StatsView : Screen
         var end = _range.end < DateTime.Now ? _range.end : DateTime.Now;
         var events = end > _range.start ? S.Events(_range.start, end) : new List<ActivityEvent>();
         var total = Stats.Total(events);
+        if (_embedded) return total == 0 ? new Panel() : Dashboard(events, total, end);
         var top = Ui.Bar(new Control[] { Ui.ScreenTitle(L.T("الإحصائيات")) },
             new Control[] { DateRange.Picker(_range, r => { _range = r; Render(); }) });
         top.Margin = new Thickness(16, 14, 16, 8);
@@ -116,6 +132,13 @@ public sealed class StatsView : Screen
             root.Children.Add(Ui.Empty(L.T("لا يوجد نشاط في هذه الفترة"), L.T("اختر فترة أخرى من الأعلى، أو اعمل قليلًا ثم عُد."), "chart"));
             return root;
         }
+        root.Children.Add(Ui.Scroll(Dashboard(events, total, end)));
+        return root;
+    }
+
+    /// <summary>Tiles, time per app and the ranked lists: side by side on the screen, stacked in the chat.</summary>
+    private Control Dashboard(List<ActivityEvent> events, double total, DateTime end)
+    {
         int days = Stats.DayCount(_range.start, _range.end);
         var dayTotals = new SortedDictionary<DateTime, double>();
         foreach (var e in events) foreach (var (bucket, sec) in Stats.Slices(e, BucketUnit.Day)) dayTotals[bucket] = (dayTotals.TryGetValue(bucket, out var dv) ? dv : 0) + sec;
@@ -124,9 +147,6 @@ public sealed class StatsView : Screen
         var colors = new Dictionary<string, IBrush>();
         for (int i = 0; i < apps.Count; i++) colors[apps[i].Key] = apps[i].Key == Stats.OtherLabel ? Ui.Gray : Ui.ChartColor(i);
         IBrush ColorOf(string key) => colors.TryGetValue(key, out var c) ? c : Ui.Gray;
-
-        Control Tile(string title, params Control?[] body) { var c = Ui.Card(Ui.V(4, new[] { (Control?)Ui.Caption(title) }.Concat(body).ToArray()), 12); c.Margin = new Thickness(6); return c; }
-        TextBlock Big(string s, IBrush? fg = null) => Ui.T(s, 26, FontWeight.SemiBold, fg);
 
         // Busiest weekdays: the peak in full colour and named above.
         var byDay = Stats.ByWeekday(events);
@@ -175,15 +195,18 @@ public sealed class StatsView : Screen
 
         var perApp = PerAppCard(events, apps, ColorOf, total, activeDays);
         perApp.Margin = new Thickness(6);
+        var appsList = Stats.TopApps(events, 50);
+        var appsCard = RankCard(L.T("التطبيقات"), "app", appsList, total, true, null, ColorOf);
+        var sitesList = Stats.TopSites(events, 50);
+        if (_embedded)
+            return Ui.V(0, tiles, perApp, appsCard,
+                sitesList.Count > 0 ? RankCard(L.T("المواقع"), "globe", sitesList, sitesList.Sum(x => x.Seconds), false, null, ColorOf) : null);
         var topRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
         topRow.Children.Add(tiles);
         Grid.SetColumn(perApp, 1);
         topRow.Children.Add(perApp);
 
         var ranks = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
-        var appsList = Stats.TopApps(events, 50);
-        var appsCard = RankCard(L.T("التطبيقات"), "app", appsList, total, true, null, ColorOf);
-        var sitesList = Stats.TopSites(events, 50);
         var sitesCard = RankCard(L.T("المواقع"), "globe", sitesList, sitesList.Sum(x => x.Seconds), false,
             S.Settings.TrackBrowserUrls ? L.T("لا توجد مواقع في هذه الفترة") : L.T("تتبع المواقع متوقف. شغّله من الإعدادات."), ColorOf);
         ranks.Children.Add(appsCard);
@@ -192,8 +215,7 @@ public sealed class StatsView : Screen
 
         var v = Ui.V(10, Ui.Heading(L.T("الإحصائيات: %@", Format.Duration(total)), 22), topRow, ranks);
         v.Margin = new Thickness(10, 0, 10, 16);
-        root.Children.Add(Ui.Scroll(v));
-        return root;
+        return v;
     }
 
     /// <summary>«الوقت لكل تطبيق»: the whole period ranked, per day (stacked, total on top), or per hour of the day.</summary>

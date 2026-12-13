@@ -30,6 +30,8 @@ public static class Snapshot
         Running = true;
         Waqti.Core.Assistant.AssistantKeys.ReadOnly = true;
         Views.AssistantView.FakeChat = args.Contains("--fake-chat");
+        Views.AssistantView.FakeChatReport = args.Contains("--fake-chat-report");
+        Views.AssistantView.ChatTop = args.Contains("--chat-top");
         Views.BlocksView.DemoPreset = args.Contains("--demo-preset");
         // `--snapshot-all <dir> [--prefix win]`: every section in one run, saved as <prefix>-<theme>-<section>.png.
         var allDir = Arg(args, "--snapshot-all");

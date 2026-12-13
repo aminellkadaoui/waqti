@@ -9,10 +9,18 @@ final class AssistantStore {
     static let shared = AssistantStore()
 
     struct Item: Identifiable, Equatable {
-        enum Kind: Equatable { case user, assistant, action(isError: Bool), notice }
+        enum Kind: Equatable { case user, assistant, action(isError: Bool), notice, card }
         var id = UUID()
         var kind: Kind
         var text: String
+        var card: ChatCard? = nil
+    }
+
+    /// A tool result the chat shows with Waqti's own screens (the stats dashboard), not as text.
+    struct ChatCard: Equatable {
+        var from: Date
+        var to: Date
+        var value: JSONValue
     }
 
     struct Pending: Identifiable {
@@ -28,6 +36,8 @@ final class AssistantStore {
     var keys = AssistantKeys.load()
     private(set) var items: [Item] = []
     private(set) var busy = false
+    /// What the assistant is doing right now («جاري التفكير…», «جاري قراءة تقريرك…»), nil while its text streams.
+    private(set) var status: String?
     var pending: Pending?
     var draft = ""
 
@@ -72,6 +82,7 @@ final class AssistantStore {
         task = Task { @MainActor in
             await self.loop()
             self.busy = false
+            self.status = nil
             self.task = nil
         }
     }
@@ -101,11 +112,13 @@ final class AssistantStore {
             if Task.isCancelled { return }
             var textIndex: Int?
             var text = ""
+            status = String(localized: "جاري التفكير…")
             let calls: [ToolCall]
             do {
                 calls = try await AIClient.turn(provider: p, model: model, key: key, system: Self.systemPrompt(), messages: history,
                                                 tools: ToolCatalog.all) { piece in
                     text += piece
+                    self.status = nil
                     if let i = textIndex, i < self.items.count { self.items[i].text = text }
                     else { self.items.append(Item(kind: .assistant, text: text)); textIndex = self.items.count - 1 }
                 }
@@ -160,13 +173,37 @@ final class AssistantStore {
                 return ToolResult(value: ["declined": "The user said no. Don't do it; ask what they want instead. / رفض المستخدم."], isError: true, summary: "")
             }
         }
+        status = Self.toolStatus(c.name)
         let r = tools.call(c.name, c.args)
+        if c.name == "report", !r.isError, let from = r.value["from"]?.dateValue, let to = r.value["to"]?.dateValue {
+            let title = r.value["period"]?.string == "today" ? String(localized: "تقرير اليوم") : String(localized: "تقرير الأسبوع")
+            items.append(Item(kind: .card, text: title, card: ChatCard(from: from, to: to, value: r.value)))
+            status = String(localized: "جاري تحليل الأرقام…")
+            return r
+        }
         if ToolCatalog.spec(c.name)?.effect != .read || r.isError {
             items.append(Item(kind: .action(isError: r.isError), text: r.isError ? (r.value["error"]?.string ?? r.summary) : r.summary))
         } else {
             items.append(Item(kind: .action(isError: false), text: r.summary))
         }
         return r
+    }
+
+    /// The live line under the chat while a tool runs.
+    static func toolStatus(_ name: String) -> String {
+        switch name {
+        case "report": String(localized: "جاري قراءة تقريرك…")
+        case "list_tasks", "get_task": String(localized: "جاري قراءة مهامك…")
+        case "add_task", "complete_task": String(localized: "جاري تحديث مهامك…")
+        case "prayer_times_today", "mark_prayer": String(localized: "جاري مراجعة مواقيت الصلاة…")
+        case "list_block_lists", "list_block_templates": String(localized: "جاري قراءة قوائم الحظر…")
+        case "create_block_list", "update_block_list", "set_block_enabled": String(localized: "جاري تجهيز قائمة الحظر…")
+        case "calendar_events_today": String(localized: "جاري قراءة التقويم…")
+        case "app_guide": String(localized: "جاري البحث في دليل وقتي…")
+        case "feature_usage_audit": String(localized: "جاري فحص استخدامك للتطبيق…")
+        default:
+            name.contains("focus") ? String(localized: "جاري تجهيز جلسة التركيز…") : String(localized: "جاري التنفيذ…")
+        }
     }
 
     /// What the assistant wants to do, in plain words for the confirmation card.
@@ -205,6 +242,8 @@ final class AssistantStore {
         - A locked block list can only get stricter. Never try to remove, loosen or switch off a locked list; explain that only the user can unlock it in Waqti › Blocks.
         - For «how do I…» questions use the guide below (or app_guide) and say where the button is.
         - «هل أستخدم كل قوة التطبيق؟» → call feature_usage_audit and list what's unused with one how-to line each.
+        - After the report tool, the app already shows the user the full stats dashboard (tiles, charts, top apps and sites) above your answer. Don't repeat its numbers or list the apps; give 2–4 short insights and one practical suggestion.
+        - Format with light Markdown: short paragraphs, "-" bullets, **bold** for the key number. At most one "###" heading. No tables, no "---" lines, no emoji in headings.
         - A block list for a kind of work (e.g. «الدراسة» for studying): block distracting sites and apps, allow what the work needs; don't lock unless asked.
         Waqti guide:
         \(AppGuide.compact())
@@ -212,6 +251,33 @@ final class AssistantStore {
     }
 
     // MARK: Snapshot sample
+
+    /// `--fake-chat-report` (hidden, with --snapshot): a weekly summary with its stats card and a formatted answer.
+    func loadReportSample() {
+        let to = Date(), from = Calendar.current.date(byAdding: .day, value: -6, to: Calendar.current.startOfDay(for: to))!
+        let value: JSONValue = ["from": .date(from), "to": .date(to), "focus_sessions": 6, "focus_minutes": 245,
+                                "distraction_minutes_in_sessions": 38, "focus_percent": 87,
+                                "prayers": ["total": 35, "prayed": 33, "on_time": 29],
+                                "tasks_done": ["قراءة", "اجتماع الفريق", "مذاكرة", "رياضة", "تخطيط الأسبوع"]]
+        items = [
+            Item(kind: .user, text: String(localized: "لخّص أسبوعي")),
+            Item(kind: .card, text: String(localized: "تقرير الأسبوع"), card: ChatCard(from: from, to: to, value: value)),
+            Item(kind: .assistant, text: """
+            ### أسبوع جيد في التركيز
+            ركّزت **87%** من وقت جلساتك، وهذا أعلى من المعتاد.
+
+            - أكثر وقت التشتت كان في المتصفح بعد العصر.
+            - أنجزت 5 مهام، أكثرها في أول الأسبوع.
+
+            1. Safari: ساعتان و10 دقائق
+            2. Notion: ساعة و20 دقيقة
+
+            > جرّب جلسة 50 دقيقة بعد العصر مع قائمة حظر «الدراسة».
+            """),
+        ]
+        busy = true
+        status = String(localized: "جاري التفكير…")
+    }
 
     /// `--fake-chat` (hidden, with --snapshot): a sample conversation to check the layout.
     func loadSample() {

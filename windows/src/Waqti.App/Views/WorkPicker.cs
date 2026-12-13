@@ -137,7 +137,7 @@ public sealed class WorkPicker : UserControl
             {
                 var site = s;
                 bool hasParts = SiteFeatureCatalog.For(site).Count > 0;
-                var row = Ui.H(4, Ui.SiteIcon(Host(site), 14), Ui.T(site, 12),
+                var row = Ui.H(4, Ui.SiteIcon(Host(site), 14), Ui.Tip(Ui.T(ShortLink.Of(site), 12), site),
                     hasParts ? Ui.IconBtn(_openSite == site ? "chevron.up" : "chevron.down", () => { _openSite = _openSite == site ? null : site; Render(); },
                         L.T("اختر الأجزاء التي تستخدمها من هذا الموقع"), 9) : null,
                     Ui.IconBtn("xmark", () => { Sites.Remove(site); Render(); }, L.T("حذف"), 9));
@@ -190,7 +190,7 @@ public sealed class WorkPicker : UserControl
         {
             bool on = Sites.Contains(d);
             var dom = d;
-            var c = Ui.Plain(Ui.H(4, Ui.SiteIcon(d, 14), Ui.T(d, 12), Ui.Caption(Format.Duration(t)), on ? Ui.Glyph("✓", 11, Ui.Primary) : null), () =>
+            var c = Ui.Plain(Ui.H(4, Ui.SiteIcon(d, 14), Ui.Tip(Ui.T(ShortLink.Of(d), 12), d), Ui.Caption(Format.Duration(t)), on ? Ui.Glyph("✓", 11, Ui.Primary) : null), () =>
             {
                 if (on) Sites.Remove(dom); else Sites.Add(dom);
                 Render();

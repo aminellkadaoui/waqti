@@ -35,7 +35,8 @@ struct WorkPicker: View {
                     ForEach(sites, id: \.self) { s in
                         HStack(spacing: 4) {
                             SiteIcon(domain: siteHost(s), size: 14)
-                            Text(s).lineLimit(1)
+                            Text(verbatim: shortLink(s)).lineLimit(1).truncationMode(.middle)
+                                .environment(\.layoutDirection, .leftToRight).help(s)
                             if !SiteFeatures.features(for: s).isEmpty {
                                 Button { resign(); openSite = openSite == s ? nil : s } label: {
                                     Image(systemName: openSite == s ? "chevron.up" : "chevron.down").font(.caption2.bold())
@@ -163,7 +164,7 @@ struct WorkPicker: View {
                 Toggle(isOn: siteBinding(key)) {
                     HStack(spacing: 6) {
                         SiteIcon(domain: siteHost(key), size: 16)
-                        Text(t.title == t.url ? siteHost(key) : t.title).lineLimit(1).truncationMode(.tail)
+                        Text(t.title == t.url ? siteHost(key) : t.title).lineLimit(1).truncationMode(.tail).help(t.url)
                         Spacer(minLength: 6)
                         Text(siteHost(key)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
@@ -176,7 +177,7 @@ struct WorkPicker: View {
                     let on = sites.contains(d)
                     Button { resign(); if on { sites.removeAll { $0 == d } } else { sites.append(d) } } label: {
                         HStack(spacing: 4) {
-                            SiteIcon(domain: d, size: 14); Text(d); Text(durationText(t)).font(.caption).foregroundStyle(.secondary)
+                            SiteIcon(domain: d, size: 14); Text(verbatim: shortLink(d)).lineLimit(1).help(d); Text(durationText(t)).font(.caption).foregroundStyle(.secondary)
                             if on { Image(systemName: "checkmark").font(.caption.bold()) }
                         }
                         .padding(.horizontal, 8).padding(.vertical, 4)

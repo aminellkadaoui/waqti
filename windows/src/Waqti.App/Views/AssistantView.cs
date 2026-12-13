@@ -1,14 +1,20 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Transformation;
 using Avalonia.Threading;
 using Waqti.App.Platform;
 using Waqti.Core;
 using Waqti.Core.Assistant;
+using Waqti.Core.Tracking;
 
 namespace Waqti.App.Views;
 
@@ -18,6 +24,10 @@ public sealed class AssistantView : Screen
 {
     /// <summary>`--fake-chat` (with --snapshot): show a sample chat.</summary>
     public static bool FakeChat;
+    /// <summary>`--fake-chat-report` (with --snapshot): a weekly summary with its stats card.</summary>
+    public static bool FakeChatReport;
+    /// <summary>`--chat-top` (with --snapshot): stay at the top of the chat to check the first card.</summary>
+    public static bool ChatTop;
     private static AssistantStore Store => AssistantHost.Store;
     private readonly TextBox _input;
     private readonly ContentControl _chat = new();
@@ -27,7 +37,8 @@ public sealed class AssistantView : Screen
 
     public AssistantView()
     {
-        if (FakeChat && Store.Items.Count == 0) Store.LoadSample();
+        if (FakeChatReport && Store.Items.Count == 0) Store.LoadReportSample();
+        else if (FakeChat && Store.Items.Count == 0) Store.LoadSample();
         _input = new TextBox
         {
             Watermark = L.T("اكتب طلبك… مثل: ابدأ جلسة مذاكرة 50 دقيقة"), AcceptsReturn = false, TextWrapping = TextWrapping.Wrap,
@@ -99,11 +110,18 @@ public sealed class AssistantView : Screen
         v.HorizontalAlignment = HorizontalAlignment.Stretch;
         if (Store.Items.Count == 0) v.Children.Add(Welcome());
         foreach (var it in Store.Items) v.Children.Add(Row(it));
-        if (Store.Busy && Store.Waiting == null) v.Children.Add(new ProgressBar { IsIndeterminate = true, Width = 80, Height = 4, HorizontalAlignment = HorizontalAlignment.Left });
+        // Report cards hold the stats dashboard: kept between refreshes (a streamed answer refreshes many times a second).
+        foreach (var id in _cards.Keys.Where(k => Store.Items.All(i => i.Id != k)).ToList()) _cards.Remove(id);
+        if (Store.Busy && Store.Waiting == null && Store.Status is string st)
+        {
+            if (_thinking.Parent is Panel tp) tp.Children.Remove(_thinking);
+            _thinking.Status = st;
+            v.Children.Add(_thinking);
+        }
         var holder = new Border { Child = v, HorizontalAlignment = HorizontalAlignment.Stretch, MaxWidth = 800 };
         holder.Width = double.NaN;
         _chat.Content = new Grid { Children = { holder } };
-        Dispatcher.UIThread.Post(() => _scroll?.ScrollToEnd(), DispatcherPriority.Background);
+        if (!ChatTop) Dispatcher.UIThread.Post(() => _scroll?.ScrollToEnd(), DispatcherPriority.Background);
     }
 
     private Control Welcome()
@@ -134,9 +152,10 @@ public sealed class AssistantView : Screen
         return w;
     }
 
-    private static string Plain(string s) => s.Replace("**", "").Replace("`", "");
+    private readonly Dictionary<Guid, ReportCard> _cards = new();
+    private readonly ThinkingLine _thinking = new();
 
-    private static Control Row(AssistantStore.Item it)
+    private Control Row(AssistantStore.Item it)
     {
         switch (it.Kind)
         {
@@ -151,12 +170,15 @@ public sealed class AssistantView : Screen
             }
             case AssistantStore.ItemKind.Assistant:
             {
-                var t = new SelectableTextBlock { Text = Plain(it.Text), FontSize = 13, Foreground = Ui.Primary, TextWrapping = TextWrapping.Wrap };
-                return new Border
-                {
-                    Child = t, Background = Ui.FillStrong, CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 8),
-                    HorizontalAlignment = HorizontalAlignment.Left, MaxWidth = 620, Margin = new Thickness(0, 0, 60, 0),
-                };
+                var md = ChatMarkdownView.Build(it.Text);
+                md.Margin = new Thickness(0, 4);
+                return md;
+            }
+            case AssistantStore.ItemKind.Card when it.Card is AssistantStore.ChatCard c:
+            {
+                if (!_cards.TryGetValue(it.Id, out var card)) _cards[it.Id] = card = new ReportCard(c, it.Text);
+                if (card.Parent is Panel cp) cp.Children.Remove(card);
+                return card;
             }
             case AssistantStore.ItemKind.Action:
             case AssistantStore.ItemKind.ActionError:
@@ -210,6 +232,283 @@ public sealed class AssistantView : Screen
             : Ui.IconBtn("send", Send, L.T("إرسال"), 22);
         action.IsEnabled = Store.Busy || (_input.Text ?? "").Trim().Length > 0;
         _actionHost.Content = action;
+    }
+}
+
+/// <summary>The assistant's Markdown as real blocks (the Mac's ChatMarkdown view): headings, paragraphs, bullet and
+/// numbered lists, quotes, code and simple tables, parsed by Waqti.Core's ChatMarkdown. A block with Arabic in it runs
+/// right to left even in an English window, so «Brave Browser: 4 ساعات» stays in reading order.</summary>
+public static class ChatMarkdownView
+{
+    private static readonly FontFamily Mono = new("Cascadia Mono, Consolas, Menlo, monospace");
+
+    public static Control Build(string text)
+    {
+        var v = Ui.V(8);
+        foreach (var b in ChatMarkdown.Blocks(text)) v.Children.Add(Block(b));
+        return v;
+    }
+
+    private static Control Block(MdBlock b)
+    {
+        switch (b)
+        {
+            case MdBlock.Heading h:
+            {
+                var t = Text(h.Text, h.Level <= 1 ? 20 : h.Level == 2 ? 17 : 15, h.Level <= 2 ? FontWeight.Bold : FontWeight.SemiBold);
+                t.Margin = new Thickness(0, 4, 0, 0);
+                return Dir(t, h.Text);
+            }
+            case MdBlock.Paragraph p: return Dir(Text(p.Text), p.Text);
+            case MdBlock.Bullet bl: return Dir(Marked(Ui.T(bl.Depth == 0 ? "•" : "◦", 13, FontWeight.Normal, Ui.Secondary), bl.Text, bl.Depth), bl.Text);
+            case MdBlock.Numbered n:
+            {
+                var num = Ui.T(n.Number, 13, FontWeight.Normal, Ui.Secondary);
+                num.MinWidth = 18;
+                return Dir(Marked(num, n.Text, n.Depth), n.Text);
+            }
+            case MdBlock.Quote q:
+            {
+                var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+                g.Children.Add(new Border { Width = 3, CornerRadius = new CornerRadius(1.5), Background = Ui.Tertiary, VerticalAlignment = VerticalAlignment.Stretch });
+                var t = Text(q.Text, fg: Ui.Secondary);
+                t.Margin = new Thickness(10, 0, 0, 0);
+                Grid.SetColumn(t, 1);
+                g.Children.Add(t);
+                return Dir(g, q.Text);
+            }
+            case MdBlock.Code c:
+                return new Border
+                {
+                    Background = Ui.Well, CornerRadius = new CornerRadius(8), Padding = new Thickness(10),
+                    Child = new SelectableTextBlock
+                    {
+                        Text = c.Text, FontFamily = Mono, FontSize = 12, Foreground = Ui.Primary, TextWrapping = TextWrapping.Wrap,
+                        FlowDirection = FlowDirection.LeftToRight,
+                    },
+                };
+            case MdBlock.Table tb:
+            {
+                int cols = tb.Rows.Max(r => r.Count);
+                var g = new Grid { ColumnDefinitions = new ColumnDefinitions(string.Join(",", Enumerable.Range(0, cols).Select(i => i == cols - 1 ? "*" : "Auto"))) };
+                int row = 0;
+                for (int i = 0; i < tb.Rows.Count; i++)
+                {
+                    g.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                    for (int j = 0; j < tb.Rows[i].Count; j++)
+                    {
+                        var t = Text(tb.Rows[i][j], weight: i == 0 ? FontWeight.SemiBold : FontWeight.Normal);
+                        t.TextWrapping = TextWrapping.Wrap;
+                        t.Margin = new Thickness(0, 3, j == cols - 1 ? 0 : 14, 3);
+                        Grid.SetRow(t, row); Grid.SetColumn(t, j);
+                        g.Children.Add(t);
+                    }
+                    row++;
+                    if (i == 0)
+                    {
+                        g.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                        var line = Ui.Separator();
+                        line.Margin = new Thickness(0, 2);
+                        Grid.SetRow(line, row); Grid.SetColumnSpan(line, cols);
+                        g.Children.Add(line);
+                        row++;
+                    }
+                }
+                var all = string.Join(" ", tb.Rows.SelectMany(r => r));
+                return Dir(new Border { Child = g, Background = Ui.Fill, CornerRadius = new CornerRadius(8), Padding = new Thickness(10) }, all);
+            }
+            default:
+            {
+                var line = Ui.Separator();
+                line.Margin = new Thickness(0, 2);
+                return line;
+            }
+        }
+    }
+
+    /// <summary>Bullet or number, then the wrapped text, indented by depth.</summary>
+    private static Control Marked(TextBlock mark, string text, int depth)
+    {
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(depth * 18, 0, 0, 0) };
+        mark.VerticalAlignment = VerticalAlignment.Top;
+        mark.LineHeight = Math.Round(13 * 1.6);
+        g.Children.Add(mark);
+        var t = Text(text);
+        t.Margin = new Thickness(8, 0, 0, 0);
+        Grid.SetColumn(t, 1);
+        g.Children.Add(t);
+        return g;
+    }
+
+    private static T Dir<T>(T c, string text) where T : Control
+    {
+        if (ChatMarkdown.HasArabic(text)) c.FlowDirection = FlowDirection.RightToLeft;
+        return c;
+    }
+
+    /// <summary>Selectable, wrapped text with its bold, italic and code runs.</summary>
+    private static SelectableTextBlock Text(string s, double size = 13, FontWeight weight = FontWeight.Normal, IBrush? fg = null)
+    {
+        var t = new SelectableTextBlock
+        {
+            FontSize = size, FontWeight = weight, Foreground = fg ?? Ui.Primary, TextWrapping = TextWrapping.Wrap,
+            LineHeight = Math.Round(size * 1.6), VerticalAlignment = VerticalAlignment.Top,
+        };
+        t.Inlines ??= new InlineCollection();
+        foreach (var r in ChatMarkdown.Inline(s))
+        {
+            var run = new Run(r.Text);
+            if (r.Bold) run.FontWeight = FontWeight.Bold;
+            if (r.Italic) run.FontStyle = FontStyle.Italic;
+            if (r.Code) { run.FontFamily = Mono; run.FontSize = size - 1; run.Background = Ui.Well; }
+            t.Inlines.Add(run);
+        }
+        return t;
+    }
+}
+
+/// <summary>«جاري التفكير…» with a light sweeping across the words (the Mac's ThinkingLine), so a slow reply never
+/// looks frozen. A long plain wait moves through a few phrases, every 4 seconds.</summary>
+public sealed class ThinkingLine : UserControl
+{
+    private readonly TextBlock _text = Ui.T("", 13);
+    private readonly Control _icon = Ui.Glyph("sparkles", 15, Ui.Accent);
+    private readonly ScaleTransform _scale = new(1, 1);
+    private readonly LinearGradientBrush _shine = new()
+    {
+        StartPoint = new RelativePoint(1, 0.5, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 0.5, RelativeUnit.Relative),
+    };
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(33) };
+    private string _status = "";
+    private DateTime _since = DateTime.Now;
+
+    private static string[] Waiting => new[] { L.T("جاري التفكير…"), L.T("أراجع بياناتك…"), L.T("أجهّز الرد…") };
+
+    public ThinkingLine()
+    {
+        _icon.RenderTransform = _scale;
+        _icon.RenderTransformOrigin = RelativePoint.Center;
+        _text.Foreground = _shine;
+        Content = Ui.H(8, _icon, _text);
+        Margin = new Thickness(0, 4);
+        _timer.Tick += (_, _) => Tick();
+        AttachedToVisualTree += (_, _) => { Tick(); _timer.Start(); };
+        DetachedFromVisualTree += (_, _) => _timer.Stop();
+    }
+
+    public string Status
+    {
+        get => _status;
+        set { if (value == _status) return; _status = value; _since = DateTime.Now; Tick(); }
+    }
+
+    private static Color ColorOf(IBrush b, double alpha = 1) =>
+        b is ISolidColorBrush s ? Color.FromArgb((byte)(s.Color.A * alpha), s.Color.R, s.Color.G, s.Color.B) : Colors.Gray;
+
+    private void Tick()
+    {
+        var t = (DateTime.Now - _since).TotalSeconds;
+        var w = Waiting;
+        _text.Text = _status == w[0] ? w[Math.Min(w.Length - 1, (int)(t / 4))] : _status;
+        double x = t % 1.6;
+        var baseColor = ColorOf(Ui.Secondary);
+        var shine = ColorOf(Ui.Primary);
+        double a = Math.Clamp(x - 0.5, 0, 1), b = Math.Clamp(x - 0.25, 0, 1), c = Math.Clamp(x, 0, 1);
+        _shine.GradientStops = new GradientStops
+        {
+            new GradientStop(baseColor, 0), new GradientStop(baseColor, a), new GradientStop(shine, b),
+            new GradientStop(baseColor, c), new GradientStop(baseColor, 1),
+        };
+        var k = 0.85 + 0.15 * Math.Sin(t * 3);
+        _scale.ScaleX = k; _scale.ScaleY = k;
+    }
+}
+
+/// <summary>The «report» tool result as Waqti's own screens (the Mac's ReportCard): the session, prayer and task
+/// numbers on top, then the statistics dashboard itself (same tiles, charts and app/site lists) for that period.
+/// The header folds it away with the app's ease (cubic-bezier 0.75, 0, 0.25, 1).</summary>
+public sealed class ReportCard : UserControl
+{
+    private static readonly Easing Ease = new SplineEasing(0.75, 0, 0.25, 1);
+    private static readonly TimeSpan Duration = TimeSpan.FromMilliseconds(350);
+    private readonly Border _body;
+    private readonly Control _chevron;
+    private bool _open = true;
+    private int _turn;
+
+    public ReportCard(AssistantStore.ChatCard card, string title)
+    {
+        var v = card.Value;
+        int N(string k) => v.Get(k).Int() ?? 0;
+        var pr = v.Get("prayers");
+        var done = v.Get("tasks_done").Array()?.Select(x => x.Str()).OfType<string>().ToList() ?? new List<string>();
+        var tiles = new UniformGrid { Rows = 1, Columns = 4 };
+        tiles.Children.Add(StatsView.Tile(L.T("جلسات التركيز"), StatsView.Big(N("focus_sessions").ToString()),
+            Ui.Sec(Format.Duration(N("focus_minutes") * 60.0))));
+        tiles.Children.Add(v.Get("focus_percent").Int() is int p
+            ? StatsView.Tile(L.T("نسبة التركيز"), StatsView.Big($"{p}%"), Ui.Sec(L.T("تشتت %@", Format.Duration(N("distraction_minutes_in_sessions") * 60.0))))
+            : StatsView.Tile(L.T("نسبة التركيز"), Ui.Sec(L.T("لا جلسات بعد"), 13, wrap: true)));
+        tiles.Children.Add(StatsView.Tile(L.T("الصلاة في وقتها"), StatsView.Big($"{pr.Get("on_time").Int() ?? 0}/{pr.Get("total").Int() ?? 0}"),
+            Ui.Sec(L.T("صُلّيت %lld", pr.Get("prayed").Int() ?? 0))));
+        var taskTile = Ui.V(1, done.Take(3).Select(t => (Control?)Ui.Caption(t)).ToArray());
+        tiles.Children.Add(StatsView.Tile(L.T("مهام منجزة"), StatsView.Big(done.Count.ToString()), taskTile));
+
+        var to = card.To > card.From.AddMinutes(1) ? card.To : card.From.AddMinutes(1);
+        var body = Ui.V(0, tiles, new StatsView((card.From, to)));
+        body.Margin = new Thickness(-6, 6, -6, -6);
+        _body = new Border { Child = body, ClipToBounds = true };
+
+        _chevron = Ui.Glyph("chevron.down", 13, Ui.Secondary);
+        _chevron.RenderTransformOrigin = RelativePoint.Center;
+        _chevron.RenderTransform = TransformOperations.Parse("rotate(0deg)");
+        var head = Ui.Bar(new Control?[] { Ui.Glyph("chart", 15, Ui.Accent), Ui.Headline(title), Ui.Sec(Period(card.From, card.To), 12) }, new[] { _chevron });
+        var toggle = Ui.Plain(head, Toggle);
+        toggle.Padding = new Thickness(0);
+        toggle.HorizontalAlignment = HorizontalAlignment.Stretch;
+
+        Content = new Border
+        {
+            Child = Ui.V(0, toggle, _body), Padding = new Thickness(14), CornerRadius = new CornerRadius(14),
+            Background = Ui.Stripe, BorderBrush = Ui.Line, BorderThickness = new Thickness(1),
+        };
+    }
+
+    private static string Period(DateTime from, DateTime to)
+    {
+        string F(DateTime d) => d.ToString("d MMM", L.Culture);
+        return from.Date == to.Date ? F(from) : $"{F(from)} – {F(to)}";
+    }
+
+    private void Toggle()
+    {
+        _open = !_open;
+        int turn = ++_turn;
+        var easeT = new Transitions
+        {
+            new DoubleTransition { Property = HeightProperty, Duration = Duration, Easing = Ease },
+            new DoubleTransition { Property = OpacityProperty, Duration = Duration, Easing = Ease },
+        };
+        _chevron.Transitions ??= new Transitions { new TransformOperationsTransition { Property = RenderTransformProperty, Duration = Duration, Easing = Ease } };
+        // Folded, the chevron points along the reading direction (left in Arabic).
+        _chevron.RenderTransform = TransformOperations.Parse(_open ? "rotate(0deg)" : L.IsRightToLeft ? "rotate(90deg)" : "rotate(-90deg)");
+        if (_open)
+        {
+            _body.IsVisible = true;
+            var w = Math.Max(100, Bounds.Width - 30);
+            _body.Child!.Measure(new Size(w, double.PositiveInfinity));
+            var target = _body.Child.DesiredSize.Height;
+            _body.Transitions = null; _body.Height = 0; _body.Opacity = 0;
+            _body.Transitions = easeT;
+            _body.Height = target; _body.Opacity = 1;
+            DispatcherTimer.RunOnce(() => { if (turn != _turn) return; _body.Transitions = null; _body.Height = double.NaN; }, Duration + TimeSpan.FromMilliseconds(30));
+        }
+        else
+        {
+            _body.Transitions = null; _body.Height = _body.Bounds.Height;
+            _body.Transitions = easeT;
+            _body.Height = 0; _body.Opacity = 0;
+            DispatcherTimer.RunOnce(() => { if (turn != _turn) return; _body.Transitions = null; _body.IsVisible = false; }, Duration + TimeSpan.FromMilliseconds(30));
+        }
     }
 }
 
