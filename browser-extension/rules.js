@@ -125,7 +125,19 @@
     return out.join('\n');
   }
 
-  var api = { parse: parse, specificity: specificity, matches: matches, decide: decide, sameSite: sameSite, hideCSS: hideCSS };
+  /// One page, several addresses: Instagram shows a post/reel at /reel/ID, /reels/ID, /p/ID or /user/reel/ID
+  /// (a logged-in browser moves /reel/ID to /reels/ID right after it opens). Returns "instagram.com/post/ID"
+  /// for those, else null. Used to keep «opened from outside» on the same post when the site rewrites its address.
+  function pageAlias(url) {
+    var at = split(url);
+    if (!at || !hostMatches(at.host, 'instagram.com')) return null;
+    var p = at.parts, kinds = { reel: 1, reels: 1, p: 1, tv: 1 };
+    if (p.length >= 2 && kinds[p[0]]) return 'instagram.com/post/' + p[1];
+    if (p.length >= 3 && kinds[p[1]]) return 'instagram.com/post/' + p[2];
+    return null;
+  }
+
+  var api = { parse: parse, specificity: specificity, matches: matches, decide: decide, sameSite: sameSite, hideCSS: hideCSS, pageAlias: pageAlias };
   root.WaqtiRules = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -9,6 +9,8 @@
   // the address bar) or from another site's link. Only that first address counts as outside;
   // moving on inside the site (YouTube's next video) does not.
   const key = (u) => {
+    const alias = R.pageAlias ? R.pageAlias(u) : null;
+    if (alias) return alias + '|';
     try {
       const x = new URL(u);
       return x.hostname.replace(/^www\./, '') + x.pathname.replace(/\/+$/, '') + '|' + (x.searchParams.get('v') || '');
@@ -18,6 +20,10 @@
   try { refHost = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) { refHost = ''; }
   const outsideKey = (!refHost || !R.sameSite(refHost, location.hostname)) ? key(location.href) : null;
   const fromOutside = (u) => outsideKey !== null && key(u) === outsideKey;
+  // The address the page was opened at from outside. When the site rewrites it to another address of the
+  // same page (Instagram: /reel/ID → /reels/ID), the decision keeps using the opened address, so a reel
+  // sent as a link stays open while the next reel in the scroll is checked by its own address.
+  const outsideURL = outsideKey !== null ? location.href : null;
 
   let state = null;
   let lastURL = '';
@@ -40,7 +46,8 @@
     setHideCSS(rules ? R.hideCSS(location.hostname, rules) : '');
     if (!rules) return;
     const url = location.href;
-    const d = R.decide(url, fromOutside(url), rules, document.title);
+    const outside = fromOutside(url);
+    const d = R.decide(outside && outsideURL ? outsideURL : url, outside, rules, document.title);
     if (!d.blocked) return;
     leaving = true;
     try { chrome.runtime.sendMessage({ t: 'blocked' }, () => void chrome.runtime.lastError); } catch (e) { /* extension reloaded */ }
