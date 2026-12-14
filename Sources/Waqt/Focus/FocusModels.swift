@@ -221,7 +221,9 @@ final class FocusStore {
     var sessions: [FocusSession] = [] { didSet { save() } }
     /// Session waiting for its review (shown as a sheet).
     var reviewing: FocusSession?
-    var showStart = false
+    var showStart = false { didSet { if !showStart { editingID = nil } } }
+    /// The running session being edited in the start sheet (nil = the sheet starts a new session).
+    var editingID: UUID?
     var startTitle = ""
     var startTaskID: UUID?
     /// Duration picked on the Focus screen (25/50/90), used by the start sheet.
@@ -318,6 +320,15 @@ final class FocusStore {
         self.eventWork = eventWork
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.tick() }
         PrayerNag.shared.onAnswered = { [weak self] in self?.offerResumeIfReady() }
+        tick()
+    }
+
+    /// Opens the start sheet on the running session to change its name, length, work apps/sites or block list.
+    func openEdit(_ id: UUID) { editingID = id; showStart = true }
+
+    /// Applies an edit to a session and re-applies its blocking at once.
+    func edit(_ id: UUID, _ change: (inout FocusSession) -> Void) {
+        update(id, change)
         tick()
     }
 

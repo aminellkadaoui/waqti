@@ -52,8 +52,8 @@ public sealed class SessionsView : Screen
         Control go = running == null
             ? Ui.Btn(L.T("ابدأ الجلسة"), () => S.RequestStartSession(_title), prominent: true)
             : running.IsPaused
-                ? Ui.H(8, Ui.Btn(L.T("استئناف"), () => { S.Focus.Resume(running.Id); S.Nag.CloseResume(); Render(); }, prominent: true), Ui.Btn(L.T("إنهاء الجلسة"), () => { S.Focus.Finish(running.Id); S.Nag.CloseResume(); Render(); }))
-                : Ui.Btn(L.T("إنهاء الجلسة"), () => { S.Focus.Finish(running.Id); Render(); });
+                ? Ui.H(8, Ui.Btn(L.T("استئناف"), () => { S.Focus.Resume(running.Id); S.Nag.CloseResume(); Render(); }, prominent: true), Ui.Btn(L.T("تعديل"), () => S.RequestEditSession(running)), Ui.Btn(L.T("إنهاء الجلسة"), () => { S.Focus.Finish(running.Id); S.Nag.CloseResume(); Render(); }))
+                : Ui.H(8, Ui.Btn(L.T("تعديل الجلسة"), () => S.RequestEditSession(running)), Ui.Btn(L.T("إنهاء الجلسة"), () => { S.Focus.Finish(running.Id); Render(); }));
         go.HorizontalAlignment = HorizontalAlignment.Center;
         startCol.Children.Add(go);
         var startCard = Ui.Card(startCol, 16, 12);
@@ -90,7 +90,7 @@ public sealed class SessionsView : Screen
             ? new Control[] { Ui.T(L.T("متوقفة للصلاة: %@ · بقي %@", running.Title, Format.Duration(running.Remaining())), 13, FontWeight.Normal, Ui.Orange),
                 Ui.Btn(L.T("استئناف"), () => { S.Focus.Resume(running.Id); S.Nag.CloseResume(); Render(); }, prominent: true) }
             : running != null
-            ? new Control[] { Ui.T(L.T("جارية: %@ · تنتهي %@", running.Title, Format.Clock(running.PlannedEnd)), 13, FontWeight.Normal, Ui.Green), Ui.Btn(L.T("إنهاء الجلسة"), () => { S.Focus.Finish(running.Id); Render(); }) }
+            ? new Control[] { Ui.T(L.T("جارية: %@ · تنتهي %@", running.Title, Format.Clock(running.PlannedEnd)), 13, FontWeight.Normal, Ui.Green), Ui.Btn(L.T("تعديل"), () => S.RequestEditSession(running)), Ui.Btn(L.T("إنهاء الجلسة"), () => { S.Focus.Finish(running.Id); Render(); }) }
             : new Control[] { Ui.Btn(L.T("ابدأ جلسة"), () => S.RequestStartSession(_title), prominent: true) };
         var header = Ui.Bar(new Control[] { Ui.ScreenTitle(L.T("جلسات التركيز")) }, trailing);
         header.Margin = new Thickness(20, 20, 20, 8);
@@ -146,6 +146,22 @@ public sealed class StartSessionSheet : UserControl
     private Guid? _preset;
     private bool _presetTouched;
     private bool _endBeforePrayer;
+    /// <summary>Set when this sheet edits the running session instead of starting a new one.</summary>
+    private readonly FocusSession? _editing;
+
+    /// <summary>Edits the running session: starts from what it has now; the length counts from now.</summary>
+    public StartSessionSheet(FocusSession editing)
+    {
+        _editing = editing; _title = editing.Title; _taskId = editing.TaskId;
+        _minutes = Math.Max(5, (int)Math.Round((editing.PlannedEnd - DateTime.Now).TotalMinutes));
+        _apps.AddRange(editing.WorkApps); _sites.AddRange(editing.WorkSites);
+        _keywords = string.Join(L.T("، "), editing.Keywords);
+        _block = editing.BlockDistractions; _preset = editing.PresetId; _presetTouched = true;
+        var evs = S.Events(DateTime.Now.AddDays(-7), DateTime.Now);
+        _recentApps = ActivitySummary.Applications(evs).Take(14).ToList();
+        _recentSites = ActivitySummary.Websites(evs).Take(14).ToList();
+        Render();
+    }
 
     public StartSessionSheet(string title, Guid? taskId)
     {
@@ -171,10 +187,10 @@ public sealed class StartSessionSheet : UserControl
             // The list used last for this title, unless one was picked by hand.
             if (!_presetTouched) _preset = S.Settings.RememberedPreset(s);
         });
-        var mins = new[] { 25, 50, 90, 120, 180 };
+        var mins = new[] { 25, 50, 90, 120, 180 }.Append(_minutes).Distinct().OrderBy(m => m).ToArray();
         var dur = Ui.Combo(mins.Select(m => L.T("%lld دقيقة", m)).ToList(), Array.IndexOf(mins, _minutes), i => { _minutes = mins[i]; Render(); }, 160);
         var kw = Ui.Field(_keywords, L.T("مثال: اسم المشروع، التقرير"), s => _keywords = s);
-        _start = Ui.Btn(L.T("ابدأ الجلسة"), Start, prominent: true);
+        _start = _editing == null ? Ui.Btn(L.T("ابدأ الجلسة"), Start, prominent: true) : Ui.Btn(L.T("حفظ التعديلات"), SaveEdit, prominent: true);
         _start.IsEnabled = _title.Trim().Length > 0;
 
         var chipsApps = new WrapPanel();
@@ -202,7 +218,7 @@ public sealed class StartSessionSheet : UserControl
         add.FlowDirection = FlowDirection.LeftToRight;
 
         Content = Ui.V(14,
-            Ui.Heading(L.T("جلسة تركيز جديدة"), 22),
+            Ui.Heading(_editing == null ? L.T("جلسة تركيز جديدة") : L.T("تعديل الجلسة"), 22),
             Ui.Section(null,
                 Ui.FormRow(L.T("على ماذا ستعمل؟"), Sized(titleBox, 300)),
                 Ui.FormRow(L.T("المدة"), dur)),
@@ -269,6 +285,25 @@ public sealed class StartSessionSheet : UserControl
         if (Sites.Normalize(_extra) is string s && !_sites.Contains(s)) _sites.Add(s);
         _extra = "";
         Render();
+    }
+
+    private void SaveEdit()
+    {
+        if (_editing is not FocusSession e) return;
+        var kw = _keywords.Split(new[] { '،', ',' }, StringSplitOptions.RemoveEmptyEntries).Select(k => k.Trim()).Where(k => k.Length > 0).ToList();
+        var end = DateTime.Now.AddMinutes(_minutes);
+        if (_endBeforePrayer && PrayerPause.Crossing(DateTime.Now, end, S.Prayers.Occurrences(), S.Settings.PrayerPrepMinutes) is PrayerOccurrence o)
+        {
+            var prep = PrayerPause.PrepTime(o, S.Settings.PrayerPrepMinutes);
+            end = prep > DateTime.Now.AddMinutes(1) ? prep : DateTime.Now.AddMinutes(1);
+        }
+        if (_block) S.Settings.RememberPreset(_preset, _title);
+        e.Title = _title.Trim(); e.PlannedEnd = end;
+        e.WorkApps = _apps.ToList(); e.WorkSites = _sites.ToList(); e.Keywords = kw;
+        e.BlockDistractions = _block; e.PresetId = _block ? _preset : null;
+        S.Focus.Edit(e);
+        MainWindow.Current.ClosePopup();
+        MainWindow.Current.Select(AppSection.Sessions, force: true);
     }
 
     private void Start()

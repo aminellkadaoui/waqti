@@ -129,9 +129,9 @@ final class PrayerLogStore {
 
 /// «سجل الصلاة»: today's prayers with what happened, and the week's on-time rate per prayer.
 struct PrayerLogView: View {
-    @Environment(PrayerStore.self) private var prayers
-    @Environment(ActivityTracker.self) private var tracker
-    @Environment(PrayerLogStore.self) private var log
+    @Store private var prayers: PrayerStore
+    @Store private var tracker: ActivityTracker
+    @Store private var log: PrayerLogStore
     @State private var day = Calendar.current.startOfDay(for: .now)
     @State private var checks: [PrayerCheck] = []
     @State private var hoverPrayer: String?

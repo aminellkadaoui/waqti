@@ -128,6 +128,9 @@ public sealed class AppState
     }
 
     public void RequestStartSession(string title = "", Guid? taskId = null) => StartSessionRequested?.Invoke(title, taskId);
+    public event Action<FocusSession>? EditSessionRequested;
+    /// <summary>Opens the start sheet on the running session to change its name, length, work apps/sites or block list.</summary>
+    public void RequestEditSession(FocusSession s) => EditSessionRequested?.Invoke(s);
 
     private void Tick()
     {

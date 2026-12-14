@@ -53,9 +53,9 @@ struct MainView: View {
         if let i = a.firstIndex(of: "--section"), i + 1 < a.count, let s = AppSection(rawValue: a[i + 1]) { return s }
         return .activities
     }()
-    @Environment(ProjectModel.self) private var projects
-    @Environment(CalendarSync.self) private var calendar
-    @Environment(ActivityTracker.self) private var tracker
+    @Store private var projects: ProjectModel
+    @Store private var calendar: CalendarSync
+    @Store private var tracker: ActivityTracker
     @State private var totals: [String: TimeInterval] = [:]
     @State private var showOnboarding = false
     @State private var showPrayerMissing = false
@@ -63,9 +63,9 @@ struct MainView: View {
     @State private var serviceCard: ServiceCardItem?
     private static var checkedPrayersAtLaunch = false
     private static var checkedServiceAtLaunch = false
-    @Environment(BlockerService.self) private var service
-    @Environment(FocusStore.self) private var focus
-    @Environment(PrayerStore.self) private var prayers
+    @Store private var service: BlockerService
+    @Store private var focus: FocusStore
+    @Store private var prayers: PrayerStore
 
     var body: some View {
         @Bindable var tracker = tracker
@@ -98,7 +98,11 @@ struct MainView: View {
             // `--fake-prayer-warning` (hidden, with --snapshot): the start sheet with a prayer 16 minutes away.
             .task { if CommandLine.arguments.contains("--fake-prayer-warning") { focus.startTitle = "مذاكرة"; focus.startMinutes = 50; if !CommandLine.arguments.contains("--no-sheet") { focus.showStart = true } } }
             // `--open-start-sheet` (hidden, with --snapshot): the session start sheet with its «قائمة الحظر» picker.
-            .task { if CommandLine.arguments.contains("--open-start-sheet") { focus.startTitle = "الكتابة"; focus.showStart = true } }
+            // `--open-edit-sheet`: the same sheet editing the running session.
+            .task {
+                if CommandLine.arguments.contains("--open-start-sheet") { focus.startTitle = "الكتابة"; focus.showStart = true }
+                if CommandLine.arguments.contains("--open-edit-sheet"), let r = focus.running { focus.openEdit(r.id) }
+            }
             .task { Updater.shared.start() }
             .onReceive(NotificationCenter.default.publisher(for: .showOnboarding)) { _ in showOnboarding = true }
     }
@@ -249,7 +253,7 @@ struct MainView: View {
 
 /// Bottom of the sidebar: «العصر بعد 1:14:55» and «الاستعداد عند 14:40».
 struct SidebarPrayerFooter: View {
-    @Environment(PrayerStore.self) private var prayers
+    @Store private var prayers: PrayerStore
 
     var body: some View {
         if let next = prayers.next() {
@@ -284,7 +288,7 @@ struct ComingSoonView: View {
 }
 
 struct SettingsView: View {
-    @Environment(ActivityTracker.self) private var tracker
+    @Store private var tracker: ActivityTracker
 
     var body: some View {
         @Bindable var tracker = tracker
@@ -335,7 +339,7 @@ struct SettingsView: View {
 
 /// «المزامنة مع الآيفون» › «عبر شبكة Wi-Fi»: pairing (code + QR) and paired iPhones (ios/SYNC.md).
 struct LANSyncSettings: View {
-    @Environment(SyncFolder.self) private var sync
+    @Store private var sync: SyncFolder
 
     var body: some View {
         @Bindable var lan = sync.lan
@@ -386,7 +390,7 @@ struct LANSyncSettings: View {
 
 /// «أو عبر iCloud Drive»: the folder in iCloud Drive that the iPhone app reads (ios/SYNC.md).
 struct SyncSettings: View {
-    @Environment(SyncFolder.self) private var sync
+    @Store private var sync: SyncFolder
 
     var body: some View {
         Text("مجانًا وبدون خادم: يكتب وقتي مهامك وجلساتك وملخص يومك ومواقيت الصلاة في مجلد على iCloud Drive، ويقرؤها تطبيق الآيفون من هناك. المهام والجلسات تُزامَن في الاتجاهين كل دقيقتين.")

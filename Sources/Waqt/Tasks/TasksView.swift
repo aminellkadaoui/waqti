@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 /// «المهام»: a Notion-like database page. Title, view tabs, Filter / Sort / Search / New,
 /// then the rows as List, Table or Board. A click opens the task in a side peek.
 struct TasksView: View {
-    @Environment(TaskStore.self) private var store
+    @Store private var store: TaskStore
     @State private var viewID: UUID?
     @State private var search = ""
     @State private var searching = false
@@ -316,7 +316,7 @@ struct SubtaskCount: View {
 
 /// «تحويل إلى مهمة فرعية…»: pick the task it goes under (not itself, not one of its own sub-tasks).
 struct ParentPicker: View {
-    @Environment(TaskStore.self) private var store
+    @Store private var store: TaskStore
     @Environment(\.dismiss) private var dismiss
     let taskID: UUID
     @State private var query = ""
@@ -361,7 +361,7 @@ extension View {
 }
 
 private struct DeleteTaskDialog: ViewModifier {
-    @Environment(TaskStore.self) private var store
+    @Store private var store: TaskStore
     @Binding var id: UUID?
     let deleted: (UUID) -> Void
 
@@ -424,7 +424,7 @@ struct DueLabel: View {
 }
 
 struct FilterPopover: View {
-    @Environment(TaskStore.self) private var store
+    @Store private var store: TaskStore
     let viewID: UUID
     var body: some View {
         if let i = store.views.firstIndex(where: { $0.id == viewID }) {
@@ -462,7 +462,7 @@ struct FilterPopover: View {
 }
 
 struct SortPopover: View {
-    @Environment(TaskStore.self) private var store
+    @Store private var store: TaskStore
     let viewID: UUID
     var body: some View {
         if let i = store.views.firstIndex(where: { $0.id == viewID }) {

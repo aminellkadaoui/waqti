@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 /// (search the ministry table → AI → upload) and, off by default, a temporary approximate calculation.
 /// Used in onboarding, in the prayer screen and in the «إضافة المواقيت» popup.
 struct PrayerSourceSetup: View {
-    @Environment(PrayerStore.self) private var prayers
+    @Store private var prayers: PrayerStore
     @Binding var country: String
     var onDone: (() -> Void)? = nil
 
@@ -214,7 +214,7 @@ struct PrayerSourceSetup: View {
 /// Three steps with «ابدأ» / «التالي» / «رجوع»: search the ministry table, turn it into the app's CSV
 /// with any AI, upload it. The app itself calls no AI and no search engine: it only opens links in the browser.
 struct OfficialFileWizard: View {
-    @Environment(PrayerStore.self) private var prayers
+    @Store private var prayers: PrayerStore
     let country: String
     @Binding var city: String
     var onImported: () -> Void = {}
@@ -540,7 +540,7 @@ private struct CloseCircle: View {
 
 /// Red, not closable, pinned at the top of the main window content.
 struct PrayerAlertBanner: View {
-    @Environment(PrayerStore.self) private var prayers
+    @Store private var prayers: PrayerStore
     let onAdd: () -> Void
 
     var body: some View {

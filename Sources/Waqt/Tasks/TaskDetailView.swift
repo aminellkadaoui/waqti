@@ -4,16 +4,16 @@ import SwiftUI
 /// The task opened in a side peek, like a Notion page: big title, properties, then the body
 /// (notes and checklist). Changes save as you type.
 struct TaskDetailView: View {
-    @Environment(TaskStore.self) private var store
-    @Environment(BlockEngine.self) private var engine
-    @Environment(FocusStore.self) private var focus
+    @Store private var store: TaskStore
+    @Store private var engine: BlockEngine
+    @Store private var focus: FocusStore
     let taskID: UUID
     let close: () -> Void
     /// Opens another task in the same peek (a sub-task, or the parent from the breadcrumb).
     var open: (UUID) -> Void = { _ in }
     @FocusState private var focused: UUID?
     @State private var focusMinutes = 25
-    @Environment(CalendarSync.self) private var calendar
+    @Store private var calendar: CalendarSync
     @State private var editingEvent: EventDraft?
     @State private var newSubtask = ""
     @FocusState private var subtaskFieldFocused: Bool

@@ -5,11 +5,11 @@ import SwiftUI
 /// Pick one or more activities in the order you did them (prayer, rest, food, walk, sport, calendar events, your own);
 /// each gets its own part of the away time, which you can adjust.
 struct AwaySheet: View {
-    @Environment(ActivityTracker.self) private var tracker
-    @Environment(PrayerStore.self) private var prayers
-    @Environment(PrayerLogStore.self) private var prayerLog
-    @Environment(ProjectModel.self) private var projects
-    @Environment(CalendarSync.self) private var calendar
+    @Store private var tracker: ActivityTracker
+    @Store private var prayers: PrayerStore
+    @Store private var prayerLog: PrayerLogStore
+    @Store private var projects: ProjectModel
+    @Store private var calendar: CalendarSync
     @Environment(\.dismiss) private var systemDismiss
     @Environment(\.closePopup) private var closePopup
     private func dismiss() { if let c = closePopup { c() } else { systemDismiss() } }

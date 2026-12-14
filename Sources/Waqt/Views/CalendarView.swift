@@ -6,12 +6,12 @@ import SwiftUI
 /// Outlook… accounts added in System Settings), as a week. Events can be added, changed and
 /// deleted here and sync back everywhere. Prayer times and block hours are layered on top.
 struct CalendarView: View {
-    @Environment(CalendarSync.self) private var calendar
-    @Environment(PrayerStore.self) private var prayers
-    @Environment(BlockEngine.self) private var engine
-    @Environment(PlanSlipStore.self) private var planSlips
-    @Environment(PrayerLogStore.self) private var prayerLog
-    @Environment(ActivityTracker.self) private var tracker
+    @Store private var calendar: CalendarSync
+    @Store private var prayers: PrayerStore
+    @Store private var engine: BlockEngine
+    @Store private var planSlips: PlanSlipStore
+    @Store private var prayerLog: PrayerLogStore
+    @Store private var tracker: ActivityTracker
 
     @State private var weekStart = CalendarView.sunday(of: .now)
 
@@ -290,20 +290,20 @@ extension EventDraft: Hashable {}
 
 /// New / edit event sheet. Saving writes to the Mac's calendar, which syncs to Google, iCloud, Notion Calendar…
 struct EventEditor: View {
-    @Environment(CalendarSync.self) private var calendar
+    @Store private var calendar: CalendarSync
     @Environment(\.dismiss) private var systemDismiss
     @Environment(\.closePopup) private var closePopup
     private func dismiss() { if let c = closePopup { c() } else { systemDismiss() } }
     @State var draft: EventDraft
     let saved: () -> Void
     @State private var error: String?
-    @Environment(EventWorkStore.self) private var eventWork
-    @Environment(ActivityTracker.self) private var tracker
+    @Store private var eventWork: EventWorkStore
+    @Store private var tracker: ActivityTracker
     @State private var work = EventWork(key: "", scope: .sameTitle)
     @State private var keywords = ""
     @State private var recentApps: [ActivityRow] = []
-    @Environment(PrayerStore.self) private var prayerTimes
-    @Environment(PrayerLogStore.self) private var prayerLogForEditor
+    @Store private var prayerTimes: PrayerStore
+    @Store private var prayerLogForEditor: PrayerLogStore
     /// The event falls in a prayer's time (getting ready → end of its on-time window): don't ask for work apps.
     private var duringPrayer: String? {
         prayerTimes.occurrences().first { o in
@@ -471,7 +471,7 @@ struct EventEditor: View {
 
 /// Shown until the calendar is connected: what to do for each kind of calendar.
 struct ConnectCalendarView: View {
-    @Environment(CalendarSync.self) private var calendar
+    @Store private var calendar: CalendarSync
 
     static func openInternetAccounts() {
         let urls = ["x-apple.systempreferences:com.apple.Internet-Accounts-Settings.extension",
@@ -513,7 +513,7 @@ struct ConnectCalendarView: View {
 /// «تقويم جديد…»: creates a real calendar in one of the accounts on this Mac (iCloud, Google…).
 struct NewCalendarSheet: View {
     var onDone: () -> Void
-    @Environment(CalendarSync.self) private var calendar
+    @Store private var calendar: CalendarSync
     @Environment(\.closePopup) private var closePopup
     @State private var name = ""
     @State private var color = Color.blue

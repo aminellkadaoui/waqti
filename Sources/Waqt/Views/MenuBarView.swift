@@ -103,10 +103,10 @@ struct MenuBarLabel: View {
 }
 
 struct MenuBarView: View {
-    @Environment(FocusStore.self) private var focus
-    @Environment(PrayerStore.self) private var prayers
-    @Environment(ActivityTracker.self) private var tracker
-    @Environment(BlockEngine.self) private var engine
+    @Store private var focus: FocusStore
+    @Store private var prayers: PrayerStore
+    @Store private var tracker: ActivityTracker
+    @Store private var engine: BlockEngine
     @Environment(\.openWindow) private var openWindow
     @State private var todayTotal: TimeInterval = 0
     @State private var focusMinutes = 25
@@ -212,8 +212,8 @@ struct MenuBarView: View {
 struct SessionLiveCard: View {
     let session: FocusSession
     let openMain: () -> Void
-    @Environment(FocusStore.self) private var focus
-    @Environment(ActivityTracker.self) private var tracker
+    @Store private var focus: FocusStore
+    @Store private var tracker: ActivityTracker
     @State private var report = SessionReport()
     @State private var now = Date()
     private let tick = Timer.publish(every: 10, on: .main, in: .common).autoconnect()

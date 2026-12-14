@@ -4,7 +4,7 @@ import SwiftUI
 /// «العافية» in Reports: movement, sitting, breaks, meals, rest, prayers as natural breaks and late nights,
 /// from computer activity and the away entries added by hand (`Wellbeing`). Gentle wording, no medical claims.
 struct WellbeingCard: View {
-    @Environment(ActivityTracker.self) private var tracker
+    @Store private var tracker: ActivityTracker
     let interval: DateInterval
     let period: PeriodReportView.Period
 

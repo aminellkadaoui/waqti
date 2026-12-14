@@ -6,8 +6,8 @@ import UniformTypeIdentifiers
 // lock's settings; and the challenges that open a locked block (random text, math, password, reason).
 
 struct LockStep: View {
-    @Environment(PrayerStore.self) private var prayers
-    @Environment(SyncFolder.self) private var sync
+    @Store private var prayers: PrayerStore
+    @Store private var sync: SyncFolder
     @Binding var lock: BlockLock
     let original: BlockLock
     /// The block is locked now: only the same lock, made stricter.
@@ -295,7 +295,7 @@ enum QRPrint {
 /// The challenge before a locked block can be changed: random text, math problems, the other person's
 /// password, or a written reason. Typing fields refuse paste, drop and big insertions.
 struct UnlockSheet: View {
-    @Environment(BlockEngine.self) private var engine
+    @Store private var engine: BlockEngine
     @Environment(\.dismiss) private var dismiss
     let blockID: UUID
     let onUnlock: () -> Void

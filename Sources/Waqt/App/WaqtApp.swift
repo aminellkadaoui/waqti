@@ -40,6 +40,11 @@ struct WaqtApp: App {
         let workPresets = WorkPresetStore(); _workPresets = State(initialValue: workPresets)
         let planSlips = PlanSlipStore(); _planSlips = State(initialValue: planSlips)
         let sync = SyncFolder(); _sync = State(initialValue: sync)
+        StoreRegistry.register(store); StoreRegistry.register(calendar); StoreRegistry.register(tracker)
+        StoreRegistry.register(blocks); StoreRegistry.register(service); StoreRegistry.register(projects)
+        StoreRegistry.register(tasks); StoreRegistry.register(focus); StoreRegistry.register(prayerLog)
+        StoreRegistry.register(eventWork); StoreRegistry.register(workPresets); StoreRegistry.register(planSlips)
+        StoreRegistry.register(sync)
         // Every popup, sheet and floating window gets all the stores attached directly (see PanelEnvironment),
         // set here before any view exists.
         PanelEnvironment.wrap = { v in AnyView(v.waqtEnvironment(store, calendar, tracker, blocks, service, projects, tasks, focus, prayerLog, eventWork, workPresets, planSlips, sync)) }

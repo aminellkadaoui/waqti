@@ -7,14 +7,14 @@ import SwiftUI
 /// into smaller units (hours, days, weeks, months), focus progress over the period, and top
 /// apps, sites and projects.
 struct PeriodReportView: View {
-    @Environment(ActivityTracker.self) private var tracker
-    @Environment(FocusStore.self) private var focus
-    @Environment(TaskStore.self) private var tasks
-    @Environment(ProjectModel.self) private var projects
-    @Environment(CalendarSync.self) private var calendar
-    @Environment(PrayerStore.self) private var prayers
-    @Environment(PrayerLogStore.self) private var prayerLog
-    @Environment(PlanSlipStore.self) private var planSlips
+    @Store private var tracker: ActivityTracker
+    @Store private var focus: FocusStore
+    @Store private var tasks: TaskStore
+    @Store private var projects: ProjectModel
+    @Store private var calendar: CalendarSync
+    @Store private var prayers: PrayerStore
+    @Store private var prayerLog: PrayerLogStore
+    @Store private var planSlips: PlanSlipStore
     @State private var series: Set<Series> = [.focus, .distraction, .device]
 
     /// Lines the person can switch on and off in the trends chart.

@@ -1418,4 +1418,6 @@ T = [
     ('صُلّيت %lld', '%lld prayed', '%lld accomplies', '%lld rezadas'),
     ('مهام منجزة', 'Tasks done', 'Tâches faites', 'Tareas hechas'),
     ('لا جلسات بعد', 'No sessions yet', 'Aucune session pour l’instant', 'Aún no hay sesiones'),
+    ('تعديل الجلسة', 'Edit session', 'Modifier la session', 'Editar sesión'),
+    ('حفظ التعديلات', 'Save changes', 'Enregistrer', 'Guardar cambios'),
 ]

@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 
 /// «قائمة الحظر»: which block list a session or quick focus uses (nil = all lists together).
 struct PresetPicker: View {
-    @Environment(BlockEngine.self) private var engine
+    @Store private var engine: BlockEngine
     @Binding var selection: UUID?
     var compact = false
 
@@ -209,7 +209,7 @@ struct ExtensionHelpSheet: View {
 // MARK: - Making a list with AI, import and export
 
 struct BlockListWizardSheet: View {
-    @Environment(BlockEngine.self) private var engine
+    @Store private var engine: BlockEngine
     @Environment(\.dismiss) private var dismiss
     var onCreated: (UUID) -> Void = { _ in }
     @State private var copied = false
@@ -418,7 +418,7 @@ enum BlockTemplates {
 /// «القوالب»: every list as a card (icon, what it blocks at a glance, «ابدأ 50 د», «تعديل», «نسخة»),
 /// then the ready-made templates not added yet, and making a list with AI.
 struct TemplatesPane: View {
-    @Environment(BlockEngine.self) private var engine
+    @Store private var engine: BlockEngine
     var onEdit: (UUID) -> Void
     var onWizard: () -> Void
     var onMessage: (String) -> Void

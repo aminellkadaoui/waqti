@@ -10,11 +10,11 @@ struct WorkPicker: View {
     @Binding var sites: [String]
     @Binding var excluded: [String]
     @Binding var keywords: String
-    @Environment(WorkPresetStore.self) private var presets
+    @Store private var presets: WorkPresetStore
     @State private var openSite: String?
     @State private var naming = false
     @State private var presetName = ""
-    @Environment(ActivityTracker.self) private var tracker
+    @Store private var tracker: ActivityTracker
     @State private var recentApps: [ActivityRow] = []
     @State private var events: [ActivityEvent] = []
     @State private var openBrowser: String?

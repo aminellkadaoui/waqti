@@ -5,13 +5,13 @@ import SwiftUI
 /// Timing-style Activities screen: toolbar date navigator, timeline band on top,
 /// "All Activities: Xh" header with a 3-way mode switch, and the activity outline below.
 struct ActivitiesView: View {
-    @Environment(ActivityTracker.self) private var tracker
-    @Environment(PrayerStore.self) private var prayers
-    @Environment(CalendarSync.self) private var calendar
-    @Environment(FocusStore.self) private var focus
-    @Environment(EventWorkStore.self) private var eventWork
-    @Environment(ProjectModel.self) private var projects
-    @Environment(PrayerLogStore.self) private var prayerLog
+    @Store private var tracker: ActivityTracker
+    @Store private var prayers: PrayerStore
+    @Store private var calendar: CalendarSync
+    @Store private var focus: FocusStore
+    @Store private var eventWork: EventWorkStore
+    @Store private var projects: ProjectModel
+    @Store private var prayerLog: PrayerLogStore
 
     enum Mode: String, CaseIterable { case unified = "موحّد", category = "حسب الفئة", chronological = "زمني"
         var title: String {

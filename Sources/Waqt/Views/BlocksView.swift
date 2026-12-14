@@ -6,8 +6,8 @@ import UniformTypeIdentifiers
 /// status («مقفل حتى 18:00», «في استراحة 4 د», «يبدأ 21:00»). Every part of a card opens the block's
 /// step editor on its step: ماذا تحظر · متى · الاستراحة · القفل. A second tab shows the lists as templates.
 struct BlocksView: View {
-    @Environment(BlockEngine.self) private var engine
-    @Environment(BlockerService.self) private var service
+    @Store private var engine: BlockEngine
+    @Store private var service: BlockerService
 
     enum Tab: String, CaseIterable { case blocks, templates, freeze
         var title: String {
@@ -359,7 +359,7 @@ struct BlocksView: View {
 // MARK: - Freeze (Frozen Turkey-like)
 
 struct FreezePane: View {
-    @Environment(BlockEngine.self) private var engine
+    @Store private var engine: BlockEngine
     @State private var minutes = 30
     @State private var confirm = false
     @State private var cells = Set<WeekCell>()
@@ -459,9 +459,9 @@ enum BlockEditorStep: Int, CaseIterable, Identifiable {
 /// One sheet with four steps: 1 ماذا تحظر (sites and apps together), 2 متى, 3 الاستراحة, 4 القفل, then a
 /// one-line summary and «حفظ». A new block goes step by step; an existing one can jump to any step.
 struct BlockEditorSheet: View {
-    @Environment(BlockEngine.self) private var engine
-    @Environment(CalendarSync.self) private var calendar
-    @Environment(PrayerStore.self) private var prayers
+    @Store private var engine: BlockEngine
+    @Store private var calendar: CalendarSync
+    @Store private var prayers: PrayerStore
     @Environment(\.dismiss) private var dismiss
     let blockID: UUID
     var startStep: BlockEditorStep = .what

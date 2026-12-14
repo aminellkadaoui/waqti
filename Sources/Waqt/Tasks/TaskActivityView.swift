@@ -3,11 +3,11 @@ import SwiftUI
 /// Inside a task: what happened while you worked on it. Built from the focus sessions started
 /// for this task: focus %, the apps and sites used, distraction, time away, and your notes.
 struct TaskActivityView: View {
-    @Environment(FocusStore.self) private var focus
-    @Environment(ActivityTracker.self) private var tracker
+    @Store private var focus: FocusStore
+    @Store private var tracker: ActivityTracker
     let taskID: UUID
-    @Environment(TaskStore.self) private var store
-    @Environment(CalendarSync.self) private var calendar
+    @Store private var store: TaskStore
+    @Store private var calendar: CalendarSync
 
     private var sessions: [FocusSession] { focus.sessions.filter { $0.taskID == taskID } }
 

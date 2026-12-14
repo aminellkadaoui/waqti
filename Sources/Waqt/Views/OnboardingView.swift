@@ -2,10 +2,10 @@ import SwiftUI
 
 /// First run: five short steps, each with one clear action. Can be skipped and reopened from Settings.
 struct OnboardingView: View {
-    @Environment(ActivityTracker.self) private var tracker
-    @Environment(CalendarSync.self) private var calendar
-    @Environment(PrayerStore.self) private var prayers
-    @Environment(BlockerService.self) private var service
+    @Store private var tracker: ActivityTracker
+    @Store private var calendar: CalendarSync
+    @Store private var prayers: PrayerStore
+    @Store private var service: BlockerService
     @Environment(\.dismiss) private var systemDismiss
     @Environment(\.closePopup) private var closePopup
     private func dismiss() { if let c = closePopup { c() } else { systemDismiss() } }

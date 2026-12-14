@@ -1404,3 +1404,5 @@
 "صُلّيت %lld" = "%lld prayed";
 "مهام منجزة" = "Tasks done";
 "لا جلسات بعد" = "No sessions yet";
+"تعديل الجلسة" = "Edit session";
+"حفظ التعديلات" = "Save changes";

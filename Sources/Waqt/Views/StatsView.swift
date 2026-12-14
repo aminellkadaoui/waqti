@@ -144,8 +144,8 @@ private struct DateRangePopover: View {
 // MARK: - Stats screen
 
 struct StatsView: View {
-    @Environment(ActivityTracker.self) private var tracker
-    @Environment(CalendarSync.self) private var calendar
+    @Store private var tracker: ActivityTracker
+    @Store private var calendar: CalendarSync
     @State private var hoverDay: String?
     @State private var hoverHour: Double?
     @State private var hoverBar: Date?

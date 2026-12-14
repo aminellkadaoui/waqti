@@ -4,9 +4,9 @@ import SwiftUI
 
 /// Every permission the app needs, each with why, its state, and one button. A green check when done.
 struct PermissionsView: View {
-    @Environment(ActivityTracker.self) private var tracker
-    @Environment(CalendarSync.self) private var calendar
-    @Environment(BlockerService.self) private var service
+    @Store private var tracker: ActivityTracker
+    @Store private var calendar: CalendarSync
+    @Store private var service: BlockerService
     @State private var browser: BrowserPermission.State = .unknown
     @State private var notifications = Notifier.status
     private let tick = Timer.publish(every: 2, on: .main, in: .common).autoconnect()

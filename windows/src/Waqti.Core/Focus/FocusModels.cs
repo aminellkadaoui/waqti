@@ -305,6 +305,13 @@ public sealed class FocusStore
         Save();
     }
 
+    /// <summary>Saves a change made to a session (the running one edited from «تعديل الجلسة»).</summary>
+    public void Edit(FocusSession s)
+    {
+        s.UpdatedAt = DateTime.Now;
+        Save();
+    }
+
     public void Finish(Guid id, bool review = true)
     {
         var s = Sessions.FirstOrDefault(x => x.Id == id);

@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 /// Timing-style Reports screen: report preview (outline) + inspector with preset, grouping, options and export.
 struct ReportsView: View {
-    @Environment(ActivityTracker.self) private var tracker
+    @Store private var tracker: ActivityTracker
 
     enum Preset: String, CaseIterable, Identifiable {
         case timesheet = "جدول وقت حسب اليوم", perApp = "الوقت لكل تطبيق", perSite = "الوقت لكل موقع", raw = "كل النشاطات الخام"

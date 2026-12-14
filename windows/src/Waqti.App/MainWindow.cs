@@ -89,6 +89,7 @@ public sealed class MainWindow : Window
         state.AwayEnded += p => ShowPopup(new AwaySheet(p), 480);
         state.ReviewSession += s => ShowPopup(new SessionReviewSheet(s), 640);
         state.StartSessionRequested += (title, task) => ShowPopup(new StartSessionSheet(title, task), 620);
+        state.EditSessionRequested += s => ShowPopup(new StartSessionSheet(s), 620);
         Closing += (_, e) =>
         {
             // Closing the window keeps Waqti running in the tray (tracking, blocking and prayer alerts go on).

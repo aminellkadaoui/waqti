@@ -18,7 +18,7 @@ enum ServiceCardLogic {
 /// The card: one button, one macOS password prompt (the existing `BlockerService.install()`), no manual steps.
 struct ServiceSetupCard: View {
     let kind: ServiceCardLogic.Kind
-    @Environment(BlockerService.self) private var service
+    @Store private var service: BlockerService
     @Environment(\.closePopup) private var closePopup
     @State private var tried = false
     static let neverKey = "serviceCard.never"

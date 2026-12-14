@@ -3,8 +3,8 @@ import SwiftUI
 
 /// Start a focus session: what is work in THIS session, project keywords, duration.
 struct StartSessionSheet: View {
-    @Environment(FocusStore.self) private var focus
-    @Environment(ActivityTracker.self) private var tracker
+    @Store private var focus: FocusStore
+    @Store private var tracker: ActivityTracker
     @Environment(\.dismiss) private var systemDismiss
     @Environment(\.closePopup) private var closePopup
     private func dismiss() { if let c = closePopup { c() } else { systemDismiss() } }
@@ -23,8 +23,11 @@ struct StartSessionSheet: View {
     @State private var endBeforePrayer = false
     @State private var preset: UUID?
     @State private var presetTouched = false
-    @Environment(PrayerStore.self) private var prayers
-    @Environment(BlockEngine.self) private var engine
+    @Store private var prayers: PrayerStore
+    @Store private var engine: BlockEngine
+
+    /// Set when this sheet edits the running session instead of starting a new one.
+    private var editing: FocusSession? { focus.editingID.flatMap { id in focus.sessions.first { $0.id == id } } }
 
     private var plannedEnd: Date {
         durationMode == 1 ? max(endAt, Date().addingTimeInterval(300)) : Date().addingTimeInterval(TimeInterval(max(5, minutes) * 60))
@@ -32,7 +35,7 @@ struct StartSessionSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("جلسة تركيز جديدة").font(Typo.heading(22))
+            Text(editing == nil ? "جلسة تركيز جديدة" : "تعديل الجلسة").font(Typo.heading(22))
             Form {
                 TextField("على ماذا ستعمل؟", text: $title, prompt: Text("مثال: مذاكرة الفصل الثالث"))
                 Picker("المدة", selection: $durationMode) {
@@ -79,9 +82,10 @@ struct StartSessionSheet: View {
                 if !presetTouched, let p = FocusStore.rememberedPreset(for: title), engine.presets.contains(where: { $0.id == p }) { preset = p }
             }
             HStack {
-                Button("إلغاء") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("إلغاء") { focus.editingID = nil; dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
-                Button("ابدأ الجلسة") { start() }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                Button(editing == nil ? "ابدأ الجلسة" : "حفظ التعديلات") { if editing == nil { start() } else { saveEdit() } }
+                    .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
                     .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
@@ -112,6 +116,21 @@ struct StartSessionSheet: View {
     }
 
     private func load() {
+        if let e = editing {
+            // Editing the running session: start from what it has now; the length counts from now.
+            title = e.title
+            durationMode = 0
+            minutes = max(5, Int((e.plannedEnd.timeIntervalSinceNow / 60).rounded()))
+            endAt = max(e.plannedEnd, Date().addingTimeInterval(300))
+            pickedApps = e.workApps; pickedSites = e.workSites; pickedExcluded = e.excludedSites ?? []
+            keywords = e.keywords.joined(separator: String(localized: "، "))
+            blockDistractions = e.blockDistractions; preset = e.presetID; presetTouched = true
+            let since = Calendar.current.date(byAdding: .day, value: -7, to: .now)!
+            let evs = (try? tracker.db?.events(from: since, to: .now)) ?? []
+            recentApps = Array(ActivitySummary.applications(evs).prefix(14))
+            recentSites = Array(ActivitySummary.websites(evs).prefix(14))
+            return
+        }
         title = focus.startTitle
         if let m = focus.startMinutes { minutes = m; durationMode = 0 }
         endBeforePrayer = focus.startEndBeforePrayer; focus.startEndBeforePrayer = false
@@ -140,6 +159,24 @@ struct StartSessionSheet: View {
         extraSite = ""
     }
 
+    private func saveEdit() {
+        guard let e = editing else { return }
+        let kw = keywords.split(whereSeparator: { "،,".contains($0) }).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        var end = plannedEnd
+        if endBeforePrayer, let o = PrayerPause.crossing(start: Date(), end: end, occurrences: PrayerPause.occurrences(prayers)) {
+            end = max(Date().addingTimeInterval(60), PrayerPause.prepTime(o))
+        }
+        focus.edit(e.id) { s in
+            s.title = title.trimmingCharacters(in: .whitespaces)
+            s.plannedEnd = end
+            s.workApps = pickedApps; s.workSites = pickedSites; s.excludedSites = pickedExcluded; s.keywords = kw
+            s.blockDistractions = blockDistractions; s.presetID = blockDistractions ? preset : nil
+        }
+        if blockDistractions { FocusStore.rememberPreset(preset, for: title) }
+        focus.editingID = nil
+        dismiss()
+    }
+
     private func start() {
         let apps = pickedApps
         let kw = keywords.split(whereSeparator: { "،,".contains($0) }).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
@@ -160,8 +197,8 @@ struct StartSessionSheet: View {
 
 /// End-of-session review: the numbers, what took the time, and the person's own rating.
 struct SessionReviewSheet: View {
-    @Environment(FocusStore.self) private var focus
-    @Environment(ActivityTracker.self) private var tracker
+    @Store private var focus: FocusStore
+    @Store private var tracker: ActivityTracker
     @Environment(\.dismiss) private var systemDismiss
     @Environment(\.closePopup) private var closePopup
     private func dismiss() { if let c = closePopup { c() } else { systemDismiss() } }
@@ -251,12 +288,12 @@ struct SessionReviewSheet: View {
 
 /// «الجلسات»: history of focus sessions with their focus % and the person's own rating.
 struct SessionsView: View {
-    @Environment(FocusStore.self) private var focus
-    @Environment(ActivityTracker.self) private var tracker
-    @Environment(PlanSlipStore.self) private var planSlips
-    @Environment(BlockEngine.self) private var blocks
-    @Environment(PrayerStore.self) private var prayers
-    @Environment(PrayerLogStore.self) private var prayerLog
+    @Store private var focus: FocusStore
+    @Store private var tracker: ActivityTracker
+    @Store private var planSlips: PlanSlipStore
+    @Store private var blocks: BlockEngine
+    @Store private var prayers: PrayerStore
+    @Store private var prayerLog: PrayerLogStore
     @AppStorage("focusScreenMinutes") private var minutes = 25
     @State private var cardEndBeforePrayer = false
     @State private var cardPreset: UUID?
@@ -284,9 +321,11 @@ struct SessionsView: View {
                 if let r = focus.running, r.isPaused {
                     Text("متوقفة للصلاة: \(r.title) · بقي \(durationText(r.remaining()))").foregroundStyle(.orange)
                     Button("استئناف") { focus.resume(r.id) }.buttonStyle(.borderedProminent)
+                    Button("تعديل") { focus.openEdit(r.id) }
                     Button("إنهاء الجلسة") { focus.finish(r.id) }
                 } else if let r = focus.running {
                     Text("جارية: \(r.title) · تنتهي \(clockFormatter.string(from: r.plannedEnd))").foregroundStyle(.green)
+                    Button("تعديل") { focus.openEdit(r.id) }
                     Button("إنهاء الجلسة") { focus.finish(r.id) }
                 } else {
                     Button { focus.showStart = true } label: { Label("ابدأ جلسة", systemImage: "scope") }.buttonStyle(.borderedProminent)
@@ -382,10 +421,14 @@ extension SessionsView {
             } else if let r = focus.running, r.isPaused {
                 HStack {
                     Button("استئناف") { focus.resume(r.id) }.buttonStyle(.borderedProminent)
+                    Button("تعديل") { focus.openEdit(r.id) }
                     Button("إنهاء الجلسة") { focus.finish(r.id) }
                 }
             } else if let r = focus.running {
-                Button("إنهاء الجلسة") { focus.finish(r.id) }
+                HStack {
+                    Button("تعديل الجلسة") { focus.openEdit(r.id) }
+                    Button("إنهاء الجلسة") { focus.finish(r.id) }
+                }
             }
         }
         .padding(14)
@@ -492,7 +535,7 @@ struct FlowLayout: Layout {
 
 /// History row: the apps and sites used during a session, each one can be labelled for that session's time.
 struct SessionLabelMenu: View {
-    @Environment(ActivityTracker.self) private var tracker
+    @Store private var tracker: ActivityTracker
     let session: FocusSession
     var body: some View {
         Menu {
@@ -513,8 +556,8 @@ struct SessionLabelMenu: View {
 /// «الصلاة أولًا» in the start UI: a session that would run over a prayer's get-ready time
 /// stops for it (default) or ends before it; starting inside a prayer's time says so.
 struct PrayerCrossingNotice: View {
-    @Environment(PrayerStore.self) private var prayers
-    @Environment(PrayerLogStore.self) private var log
+    @Store private var prayers: PrayerStore
+    @Store private var log: PrayerLogStore
     let end: Date
     @Binding var endBefore: Bool
     var compact = false

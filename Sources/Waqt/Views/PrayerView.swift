@@ -3,8 +3,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct PrayerView: View {
-    @Environment(PrayerStore.self) private var prayers
-    @Environment(CalendarSync.self) private var calendar
+    @Store private var prayers: PrayerStore
+    @Store private var calendar: CalendarSync
     @State private var importing = false
     @State private var message: String?
     @State private var monthID: String?
@@ -215,9 +215,9 @@ struct PrayerView: View {
 // MARK: - Today: the next prayer with a live countdown, then today's list (like the landing-page demo)
 
 struct PrayerTodayOverview: View {
-    @Environment(PrayerStore.self) private var prayers
-    @Environment(PrayerLogStore.self) private var log
-    @Environment(ActivityTracker.self) private var tracker
+    @Store private var prayers: PrayerStore
+    @Store private var log: PrayerLogStore
+    @Store private var tracker: ActivityTracker
     @State private var checks: [String: PrayerCheck] = [:]
 
     private var today: [PrayerStore.Occurrence] {
@@ -369,8 +369,8 @@ struct PrepStripes: View {
 // MARK: - Calendar panel (inspector on the trailing side)
 
 struct CalendarPanel: View {
-    @Environment(PrayerStore.self) private var prayers
-    @Environment(CalendarSync.self) private var calendar
+    @Store private var prayers: PrayerStore
+    @Store private var calendar: CalendarSync
     @State private var result: String?
     @State private var prepTick = 0
 
@@ -422,7 +422,7 @@ struct CalendarPanel: View {
 }
 
 struct PrayerOptionRow: View {
-    @Environment(PrayerStore.self) private var prayers
+    @Store private var prayers: PrayerStore
     let prayer: Prayer
 
     var body: some View {
