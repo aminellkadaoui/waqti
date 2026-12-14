@@ -376,6 +376,15 @@ final class BlockEngine {
 
     // MARK: Editing with locks
 
+    /// True when a session's block list (or, for «كل القوائم», any list) is locked, whether or not the list is
+    /// switched on by itself: editing the session may then only make its blocking stricter.
+    func presetLocked(_ preset: UUID?) -> Bool {
+        let lists = presets.filter { preset == nil || $0.id == preset }
+        return (lists.isEmpty ? presets : lists).contains {
+            LockCheck.check($0.lock, now: trustedNow, prayerDone: $0.lock.kind == .prayer && prayerUnlocked($0.lock)) != .free
+        }
+    }
+
     func lockState(_ b: BlockList) -> LockCheck {
         guard b.enabled else { return .free }
         return LockCheck.check(b.lock, now: trustedNow, prayerDone: b.lock.kind == .prayer && prayerUnlocked(b.lock))

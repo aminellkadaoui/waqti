@@ -1066,6 +1066,7 @@
 "فُتح قفل «%@»": "«%@» unlocked",
 "قائمة": "List",
 "قائمة الحظر": "Block list",
+"قائمة الحظر مقفلة: تقدر تزيد الحظر أو تمدّد الجلسة، لكن ما تقدر تخففه. ما يفتح محظورًا لن يُضاف كعمل.": "The block list is locked: you can block more or extend the session, but not loosen it. Anything that would open something blocked won’t be added as work.",
 "قبل %lld د": "%lld min ago",
 "قبل الأذان (الاستعداد)": "Before the adhan (get ready)",
 "قد يسألك الماك أول مرة: «هل تريد السماح لـ Waqti بقبول الاتصالات الواردة؟». اختر «السماح».": "The first time, the PC may ask whether Waqti may accept incoming network connections. Choose “Allow”.",

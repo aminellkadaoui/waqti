@@ -354,6 +354,15 @@ public sealed class BlockEngine
 
     // MARK: Editing with locks
 
+    /// <summary>True when a session's block list (or, for «كل القوائم», any list) is locked, whether or not the list
+    /// is switched on by itself: editing the session may then only make its blocking stricter.</summary>
+    public bool PresetLocked(Guid? preset)
+    {
+        var lists = Presets.Where(b => preset == null || b.Id == preset).ToList();
+        return (lists.Count == 0 ? Presets : lists).Any(b =>
+            LockCheck.Check(b.Lock, prayerDone: b.Lock.Kind == LockKind.Prayer && PrayerUnlocked(b.Lock)).State != LockState.Free);
+    }
+
     public LockCheck LockStateOf(BlockList b) =>
         b.Enabled ? LockCheck.Check(b.Lock, prayerDone: b.Lock.Kind == LockKind.Prayer && PrayerUnlocked(b.Lock)) : LockCheck.Free;
 

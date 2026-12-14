@@ -29,6 +29,9 @@ struct StartSessionSheet: View {
     /// Set when this sheet edits the running session instead of starting a new one.
     private var editing: FocusSession? { focus.editingID.flatMap { id in focus.sessions.first { $0.id == id } } }
 
+    /// Editing a session whose block list is locked: the edit may only make it stricter (like the list itself).
+    private var lockedEdit: Bool { editing.map { $0.blockDistractions && engine.presetLocked($0.presetID) } ?? false }
+
     private var plannedEnd: Date {
         durationMode == 1 ? max(endAt, Date().addingTimeInterval(300)) : Date().addingTimeInterval(TimeInterval(max(5, minutes) * 60))
     }
@@ -58,9 +61,15 @@ struct StartSessionSheet: View {
                 }
                 PrayerCrossingNotice(end: plannedEnd, endBefore: $endBeforePrayer)
                 Section {
+                    if lockedEdit {
+                        Label("قائمة الحظر مقفلة: تقدر تزيد الحظر أو تمدّد الجلسة، لكن ما تقدر تخففه. ما يفتح محظورًا لن يُضاف كعمل.", systemImage: "lock.fill")
+                            .font(.callout).foregroundStyle(.orange)
+                    }
                     Toggle("احجب المشتتات طوال الجلسة (من قوائم الحظر، ما عدا ما اخترته كعمل)", isOn: $blockDistractions)
+                        .disabled(lockedEdit)
                     if blockDistractions {
                         PresetPicker(selection: Binding(get: { preset }, set: { preset = $0; presetTouched = true }))
+                            .disabled(lockedEdit)
                         let rules = engine.contents(preset: preset).webRules
                         if rules.needsExtension && !ExtensionBridge.shared.installed { ExtensionNotice() }
                     }
@@ -166,11 +175,24 @@ struct StartSessionSheet: View {
         if endBeforePrayer, let o = PrayerPause.crossing(start: Date(), end: end, occurrences: PrayerPause.occurrences(prayers)) {
             end = max(Date().addingTimeInterval(60), PrayerPause.prepTime(o))
         }
+        var apps = pickedApps, sites = pickedSites, excluded = pickedExcluded
+        var block = blockDistractions, list = blockDistractions ? preset : nil
+        if lockedEdit {
+            // A locked list may only get stricter: same list, blocking stays on, no earlier end, and nothing new
+            // counted as work may open what the list blocks.
+            let blocked = engine.contents(preset: e.presetID)
+            func opens(_ w: String) -> Bool { blocked.sites.contains { $0 == w || $0.hasPrefix(w + "/") || w.hasPrefix($0) } }
+            sites = sites.filter { e.workSites.contains($0) || !opens($0) }
+            apps = apps.filter { a in e.workApps.contains { $0.bundleID == a.bundleID } || !blocked.apps.contains { $0.bundleID == a.bundleID } }
+            excluded = Array(Set(excluded).union(e.excludedSites ?? [])).sorted()
+            block = true; list = e.presetID
+            end = max(end, e.plannedEnd)
+        }
         focus.edit(e.id) { s in
             s.title = title.trimmingCharacters(in: .whitespaces)
             s.plannedEnd = end
-            s.workApps = pickedApps; s.workSites = pickedSites; s.excludedSites = pickedExcluded; s.keywords = kw
-            s.blockDistractions = blockDistractions; s.presetID = blockDistractions ? preset : nil
+            s.workApps = apps; s.workSites = sites; s.excludedSites = excluded; s.keywords = kw
+            s.blockDistractions = block; s.presetID = list
         }
         if blockDistractions { FocusStore.rememberPreset(preset, for: title) }
         focus.editingID = nil

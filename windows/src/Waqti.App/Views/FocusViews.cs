@@ -232,8 +232,9 @@ public sealed class StartSessionSheet : UserControl
                 Ui.Caption(L.T("المواقع")), chipsSites,
                 Ui.H(8, add, Ui.Btn(L.T("إضافة"), AddSite, small: true)),
                 Ui.Caption(L.T("كل شيء آخر يُحسب تشتتًا. مثلًا: إن كنت تكتب تقريرًا وتحتاج Instagram للبحث، اختره هنا."), wrap: true)),
-            Ui.Check(L.T("احجب المشتتات طوال الجلسة (من قوائم الحظر، ما عدا ما اخترته كعمل)"), _block, v => { _block = v; Render(); }),
-            _block ? Ui.FormRow(L.T("قائمة الحظر"), PresetPicker.Build(_preset, id => { _preset = id; _presetTouched = true; }, 240)) : null,
+            LockedEdit ? Ui.T(L.T("قائمة الحظر مقفلة: تقدر تزيد الحظر أو تمدّد الجلسة، لكن ما تقدر تخففه. ما يفتح محظورًا لن يُضاف كعمل."), 13, FontWeight.Normal, Ui.Orange) : null,
+            Disabled(Ui.Check(L.T("احجب المشتتات طوال الجلسة (من قوائم الحظر، ما عدا ما اخترته كعمل)"), _block, v => { _block = v; Render(); }), LockedEdit),
+            _block ? Ui.FormRow(L.T("قائمة الحظر"), Disabled(PresetPicker.Build(_preset, id => { _preset = id; _presetTouched = true; }, 240), LockedEdit)) : null,
             Ui.Bar(new Control[] { Ui.Btn(L.T("إلغاء"), () => MainWindow.Current.ClosePopup()) }, new Control[] { _start }));
         Padding = new Thickness(20);
     }
@@ -287,6 +288,11 @@ public sealed class StartSessionSheet : UserControl
         Render();
     }
 
+    /// <summary>Editing a session whose block list is locked: the edit may only make it stricter (like the list itself).</summary>
+    private bool LockedEdit => _editing is FocusSession e && e.BlockDistractions && S.Engine.PresetLocked(e.PresetId);
+
+    private static T Disabled<T>(T c, bool off) where T : Control { if (off) c.IsEnabled = false; return c; }
+
     private void SaveEdit()
     {
         if (_editing is not FocusSession e) return;
@@ -298,9 +304,22 @@ public sealed class StartSessionSheet : UserControl
             end = prep > DateTime.Now.AddMinutes(1) ? prep : DateTime.Now.AddMinutes(1);
         }
         if (_block) S.Settings.RememberPreset(_preset, _title);
+        var apps = _apps.ToList(); var sites = _sites.ToList();
+        bool block = _block; var list = _block ? _preset : null;
+        if (LockedEdit)
+        {
+            // A locked list may only get stricter: same list, blocking stays on, no earlier end, and nothing new
+            // counted as work may open what the list blocks.
+            var blocked = S.Engine.Contents(e.PresetId);
+            bool Opens(string w) => blocked.Sites.Any(x => x == w || x.StartsWith(w + "/") || w.StartsWith(x));
+            sites = sites.Where(w => e.WorkSites.Contains(w) || !Opens(w)).ToList();
+            apps = apps.Where(a => e.WorkApps.Any(o => o.BundleId == a.BundleId) || !blocked.Apps.Any(o => o.BundleId == a.BundleId)).ToList();
+            block = true; list = e.PresetId;
+            if (end < e.PlannedEnd) end = e.PlannedEnd;
+        }
         e.Title = _title.Trim(); e.PlannedEnd = end;
-        e.WorkApps = _apps.ToList(); e.WorkSites = _sites.ToList(); e.Keywords = kw;
-        e.BlockDistractions = _block; e.PresetId = _block ? _preset : null;
+        e.WorkApps = apps; e.WorkSites = sites; e.Keywords = kw;
+        e.BlockDistractions = block; e.PresetId = list;
         S.Focus.Edit(e);
         MainWindow.Current.ClosePopup();
         MainWindow.Current.Select(AppSection.Sessions, force: true);

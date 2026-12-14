@@ -1406,3 +1406,4 @@
 "لا جلسات بعد" = "Aún no hay sesiones";
 "تعديل الجلسة" = "Editar sesión";
 "حفظ التعديلات" = "Guardar cambios";
+"قائمة الحظر مقفلة: تقدر تزيد الحظر أو تمدّد الجلسة، لكن ما تقدر تخففه. ما يفتح محظورًا لن يُضاف كعمل." = "La lista de bloqueo está bloqueada: puedes bloquear más o alargar la sesión, pero no aflojarla. Lo que abriría algo bloqueado no se añadirá como trabajo.";

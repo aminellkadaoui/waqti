@@ -1066,6 +1066,7 @@
 "فُتح قفل «%@»": "« %@ » déverrouillé",
 "قائمة": "Liste",
 "قائمة الحظر": "Liste de blocage",
+"قائمة الحظر مقفلة: تقدر تزيد الحظر أو تمدّد الجلسة، لكن ما تقدر تخففه. ما يفتح محظورًا لن يُضاف كعمل.": "La liste de blocage est verrouillée : vous pouvez bloquer plus ou prolonger la session, mais pas l’assouplir. Ce qui ouvrirait un élément bloqué ne sera pas ajouté comme travail.",
 "قبل %lld د": "il y a %lld min",
 "قبل الأذان (الاستعداد)": "Avant l’adhan (préparation)",
 "قد يسألك الماك أول مرة: «هل تريد السماح لـ Waqti بقبول الاتصالات الواردة؟». اختر «السماح».": "La première fois, le PC peut demander si Waqti peut accepter les connexions entrantes. Choisissez « Autoriser ».",
