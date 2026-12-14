@@ -19,7 +19,10 @@
   let refHost = '';
   try { refHost = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) { refHost = ''; }
   const outsideKey = (!refHost || !R.sameSite(refHost, location.hostname)) ? key(location.href) : null;
-  const fromOutside = (u) => outsideKey !== null && key(u) === outsideKey;
+  // The tab's own memory (background.js) catches a reel link whose page Instagram reloaded on itself.
+  let tabAlias = null, tabReady = false;
+  const fromTab = (u) => !!tabAlias && !!R.pageAlias && R.pageAlias(u) === tabAlias;
+  const fromOutside = (u) => (outsideKey !== null && key(u) === outsideKey) || fromTab(u);
   // The address the page was opened at from outside. When the site rewrites it to another address of the
   // same page (Instagram: /reel/ID → /reels/ID), the decision keeps using the opened address, so a reel
   // sent as a link stays open while the next reel in the scroll is checked by its own address.
@@ -41,13 +44,14 @@
   }
 
   function apply() {
-    if (leaving || !state) return;
+    if (leaving || !state || !tabReady) return;
     const rules = state.active ? state.rules : null;
     setHideCSS(rules ? R.hideCSS(location.hostname, rules) : '');
     if (!rules) return;
     const url = location.href;
     const outside = fromOutside(url);
-    const d = R.decide(outside && outsideURL ? outsideURL : url, outside, rules, document.title);
+    const opened = outsideKey !== null && key(url) === outsideKey ? outsideURL : (fromTab(url) && R.outsideAddress ? R.outsideAddress(url) : null);
+    const d = R.decide(outside && opened ? opened : url, outside, rules, document.title);
     if (!d.blocked) return;
     leaving = true;
     try { chrome.runtime.sendMessage({ t: 'blocked' }, () => void chrome.runtime.lastError); } catch (e) { /* extension reloaded */ }
@@ -60,6 +64,7 @@
   let lastTitle = '';
   function check() {
     if (location.href === lastURL && document.title === lastTitle) return;
+    if (location.href !== lastURL) { try { chrome.runtime.sendMessage({ t: 'nav', url: location.href }, () => void chrome.runtime.lastError); } catch (e) { /* extension reloaded */ } }
     lastURL = location.href;
     lastTitle = document.title;
     apply();
@@ -75,6 +80,11 @@
       if (area === 'local' && changes.waqti) { state = changes.waqti.newValue || null; apply(); }
     });
   } catch (e) { return; }
+  const ready = () => { if (!tabReady) { tabReady = true; apply(); } };
+  try {
+    chrome.runtime.sendMessage({ t: 'nav', url: location.href }, (r) => { void chrome.runtime.lastError; tabAlias = (r && r.alias) || null; ready(); });
+  } catch (e) { ready(); }
+  setTimeout(ready, 700);
   poll();
   setInterval(check, 400);
   setInterval(() => { if (document.visibilityState === 'visible') poll(); }, 5000);
