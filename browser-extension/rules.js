@@ -137,7 +137,15 @@
     return null;
   }
 
-  var api = { parse: parse, specificity: specificity, matches: matches, decide: decide, sameSite: sameSite, hideCSS: hideCSS, pageAlias: pageAlias };
+  /// The address a page opened from outside is judged by: Instagram's /reels/ID (the Reels tab showing one reel,
+  /// where a logged-in browser lands even from a /reel/ID link) counts as that reel's own page /reel/ID.
+  function outsideAddress(url) {
+    var at = split(url);
+    if (!at || !hostMatches(at.host, 'instagram.com') || at.parts.length < 2 || at.parts[0] !== 'reels') return url;
+    return 'https://www.instagram.com/reel/' + at.parts[1] + '/';
+  }
+
+  var api = { parse: parse, specificity: specificity, matches: matches, decide: decide, sameSite: sameSite, hideCSS: hideCSS, pageAlias: pageAlias, outsideAddress: outsideAddress };
   root.WaqtiRules = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

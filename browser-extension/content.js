@@ -23,7 +23,7 @@
   // The address the page was opened at from outside. When the site rewrites it to another address of the
   // same page (Instagram: /reel/ID → /reels/ID), the decision keeps using the opened address, so a reel
   // sent as a link stays open while the next reel in the scroll is checked by its own address.
-  const outsideURL = outsideKey !== null ? location.href : null;
+  const outsideURL = outsideKey !== null ? (R.outsideAddress ? R.outsideAddress(location.href) : location.href) : null;
 
   let state = null;
   let lastURL = '';
