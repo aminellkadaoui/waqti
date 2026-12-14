@@ -9,7 +9,10 @@ actor FaviconCache {
     private var failed: Set<String> = []
     private let folder = PrayerStore.defaultFolder.appendingPathComponent("favicons", isDirectory: true)
 
-    func icon(for domain: String) async -> NSImage? {
+    func icon(for rawDomain: String) async -> NSImage? {
+        // Only a bare host ("youtube.com"): a path, a space or an odd character must never reach URL(string:).
+        let domain = Self.host(rawDomain)
+        guard !domain.isEmpty else { return nil }
         if let m = memory[domain] { return m }
         if failed.contains(domain) { return nil }
         let file = folder.appendingPathComponent(domain + ".png")
@@ -35,7 +38,8 @@ actor FaviconCache {
             let html = String(decoding: data.prefix(200_000), as: UTF8.self)
             if let rx = try? NSRegularExpression(pattern: "<link[^>]+rel=[\"'][^\"']*icon[^\"']*[\"'][^>]*>", options: .caseInsensitive) {
                 for m in rx.matches(in: html, range: NSRange(html.startIndex..., in: html)) {
-                    let tag = String(html[Range(m.range, in: html)!])
+                    guard let r = Range(m.range, in: html) else { continue }
+                    let tag = String(html[r])
                     if let h = tag.range(of: "href=[\"']([^\"']+)[\"']", options: .regularExpression) {
                         let raw = tag[h].dropFirst(6).dropLast()
                         if let u = URL(string: String(raw), relativeTo: home)?.absoluteURL, !u.absoluteString.hasSuffix(".svg") { out.append(u) }
@@ -43,9 +47,19 @@ actor FaviconCache {
                 }
             }
         }
-        out.append(URL(string: "https://\(domain)/apple-touch-icon.png")!)
-        out.append(URL(string: "https://\(domain)/favicon.ico")!)
+        if let u = URL(string: "https://\(domain)/apple-touch-icon.png") { out.append(u) }
+        if let u = URL(string: "https://\(domain)/favicon.ico") { out.append(u) }
         return out
+    }
+
+    /// "https://www.YouTube.com/shorts x" -> "www.youtube.com"; anything that is not a plain host -> "".
+    static func host(_ raw: String) -> String {
+        var s = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if let r = s.range(of: "://") { s = String(s[r.upperBound...]) }
+        s = String(s.prefix { $0 != "/" && $0 != "?" && $0 != "#" && $0 != ":" })
+        let ok = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789.-")
+        guard !s.isEmpty, s.unicodeScalars.allSatisfy({ ok.contains($0) }), URL(string: "https://\(s)/") != nil else { return "" }
+        return s
     }
 }
 

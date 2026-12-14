@@ -124,7 +124,7 @@ internal static class Icons
     private static async Task<Bitmap?> LoadFavicon(string domain)
     {
         var cache = Paths.File(Path.Combine("favicons", Safe(domain) + ".png"));
-        if (File.Exists(cache)) return new Bitmap(cache);
+        if (File.Exists(cache)) { try { return new Bitmap(cache); } catch { try { File.Delete(cache); } catch { } } }
         foreach (var url in await Candidates(domain))
         {
             try
@@ -151,7 +151,8 @@ internal static class Icons
     private static async Task<List<Uri>> Candidates(string domain)
     {
         var list = new List<Uri>();
-        var home = new Uri($"https://{domain}/");
+        // A name that is not a plain host (a space, an odd character) just gets no logo, never an exception.
+        if (!Uri.TryCreate($"https://{domain}/", UriKind.Absolute, out var home) || home.Host.Length == 0) return list;
         try
         {
             var html = await Http.GetStringAsync(home);
