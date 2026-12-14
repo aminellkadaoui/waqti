@@ -1407,3 +1407,8 @@
 "تعديل الجلسة" = "Edit session";
 "حفظ التعديلات" = "Save changes";
 "قائمة الحظر مقفلة: تقدر تزيد الحظر أو تمدّد الجلسة، لكن ما تقدر تخففه. ما يفتح محظورًا لن يُضاف كعمل." = "The block list is locked: you can block more or extend the session, but not loosen it. Anything that would open something blocked won’t be added as work.";
+"نوم" = "Sleep";
+"بعد الفجر" = "After Fajr";
+"منتصف الليل" = "Midnight";
+"يبدأ اليوم" = "The day starts";
+"بعد الفجر: السهر بعد منتصف الليل يُحسب من يومك، واليوم الجديد يبدأ مع الفجر." = "After Fajr: staying up past midnight counts toward your day, and the new day starts at Fajr.";

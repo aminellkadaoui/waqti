@@ -218,7 +218,7 @@ public sealed class App : Application
         else title = L.T("وقتي");
         if ((now - _totalAt).TotalSeconds > 30)
         {
-            _todayTotal = ActivitySummary.Total(state.Events(DateTime.Today, now));
+            _todayTotal = ActivitySummary.Total(state.Events(WorkDay.Boundary(WorkDay.Today), now).Where(e => e.BundleId != ActivityLabels.ManualBundle));
             _totalAt = now;
         }
         _tray.ToolTipText = $"{title}\n{L.T("على الجهاز اليوم: %@", Format.Duration(_todayTotal))}";

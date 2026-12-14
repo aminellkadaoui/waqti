@@ -69,7 +69,10 @@ public sealed class AwaySheet : UserControl
         _p = p;
         _plan = new AwayPlan(p.Start, p.End);
         _suggestions = Suggestions();
-        foreach (var s in _suggestions.Take(Math.Max(0, InitialPicks))) _plan.Add(s.name, s.prayerId);
+        // A long absence (3 h or more) is most likely sleep: pick «نوم», not the first prayer or calendar event.
+        var sleep = _suggestions.FirstOrDefault(x => AwayKinds.Of(x.name) == AwayKind.Sleep);
+        if (InitialPicks == 1 && (p.End - p.Start).TotalHours >= 3 && sleep.name != null) _plan.Add(sleep.name, sleep.prayerId);
+        else foreach (var s in _suggestions.Take(Math.Max(0, InitialPicks))) _plan.Add(s.name, s.prayerId);
         Padding = new Thickness(22);
         Render();
     }
@@ -82,7 +85,8 @@ public sealed class AwaySheet : UserControl
         foreach (var e in S.Calendar.Events(_p.Start, _p.End).Where(e => !e.AllDay && e.Title.Length > 0))
             if (!s.Any(x => x.name == e.Title)) s.Add((e.Title, null));
         s = s.Take(4).ToList();
-        foreach (var x in new[] { L.T("استراحة"), L.T("طعام"), L.T("مشي"), L.T("رياضة") })
+        if ((_p.End - _p.Start).TotalHours >= 3) s.Insert(0, (L.T("نوم"), null));
+        foreach (var x in new[] { L.T("نوم"), L.T("استراحة"), L.T("طعام"), L.T("مشي"), L.T("رياضة") })
             if (!s.Any(y => y.name == x)) s.Add((x, null));
         return s;
     }

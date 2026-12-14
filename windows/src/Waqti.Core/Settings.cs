@@ -14,6 +14,8 @@ public sealed partial class Settings
     // Tracking
     public bool TrackingPaused { get; set; }
     public bool AskWhenBack { get; set; } = true;
+    /// <summary>"fajr" (default) or "midnight": where a day begins for stats and the timeline (Mac: dayBeginsAt).</summary>
+    public string DayBeginsAt { get; set; } = "fajr";
     public int IdleMinutes { get; set; } = 5;
     public bool TrackBrowserUrls { get; set; } = true;
 

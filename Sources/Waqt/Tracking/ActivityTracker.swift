@@ -176,6 +176,7 @@ struct AwayPeriod: Identifiable, Equatable {
     var start: Date
     var end: Date
     var id: Date { start }
+    var duration: TimeInterval { end.timeIntervalSince(start) }
 }
 
 extension BrowserURL {

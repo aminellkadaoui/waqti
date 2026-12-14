@@ -128,7 +128,10 @@ public sealed class ReportItem
 public sealed class SessionReport
 {
     public double OnTask { get; set; }
+    /// <summary>Distraction: neither the session's work nor one of its work apps/sites.</summary>
     public double OffTask { get; set; }
+    /// <summary>In a work app or site, but on another project (its keywords don't show): not a distraction.</summary>
+    public double OtherWork { get; set; }
     public double Away { get; set; }
     public List<ReportItem> Items { get; set; } = new();
     public double LongestStreak { get; set; }
@@ -171,6 +174,21 @@ public static class FocusRules
         return s.Keywords.Any(k => k.Length > 0 && hay.Contains(k.ToLowerInvariant()));
     }
 
+    /// <summary>In one of the session's work apps or work sites (whatever project the window shows).</summary>
+    public static bool IsWorkTool(ActivityEvent e, FocusSession s)
+    {
+        if (s.WorkApps.Any(a => string.Equals(a.BundleId, e.BundleId, StringComparison.OrdinalIgnoreCase))) return true;
+        var d = e.Domain;
+        return d != null && s.WorkSites.Any(w => Sites.Matches(w, d, e.Url)) && !SiteFeatures.IsExcluded(s.ExcludedSites ?? new(), d, e.Url);
+    }
+
+    /// <summary>Distraction inside a plan: neither on task nor in a work app/site, unless labelled by hand.</summary>
+    public static bool IsDistraction(ActivityEvent e, FocusSession s)
+    {
+        if (ActivityLabels.Shared.Label(e) is LabelKind l) return l == LabelKind.Distraction;
+        return !IsOnTask(e, s) && !IsWorkTool(e, s);
+    }
+
     public static SessionReport Report(FocusSession s, IEnumerable<ActivityEvent> events)
     {
         events = s.ActiveEvents(events);
@@ -181,11 +199,12 @@ public static class FocusRules
         foreach (var e in events.OrderBy(e => e.Start))
         {
             bool on = IsOnTask(e, s);
-            if (on) r.OnTask += e.Seconds; else r.OffTask += e.Seconds;
-            var key = (e.Domain ?? e.BundleId) + (on ? "|on" : "|off");
+            bool bad = !on && IsDistraction(e, s);
+            if (on) r.OnTask += e.Seconds; else if (bad) r.OffTask += e.Seconds; else r.OtherWork += e.Seconds;
+            var key = (e.Domain ?? e.BundleId) + (bad ? "|off" : "|on");
             if (!grouped.TryGetValue(key, out var it))
             {
-                it = new ReportItem { Id = key, Title = e.Domain ?? e.AppName, BundleId = e.Domain == null ? e.BundleId : null, Domain = e.Domain, OnTask = on };
+                it = new ReportItem { Id = key, Title = e.Domain ?? e.AppName, BundleId = e.Domain == null ? e.BundleId : null, Domain = e.Domain, OnTask = !bad };
                 grouped[key] = it;
             }
             it.Seconds += e.Seconds;
@@ -195,7 +214,7 @@ public static class FocusRules
             r.LongestStreak = Math.Max(r.LongestStreak, streak);
             lastEnd = on ? e.End : null;
         }
-        r.Away = Math.Max(0, s.ActiveTime(now: s.EndedAt == null ? DateTime.Now : s.End.AddSeconds(1)).TotalSeconds - r.OnTask - r.OffTask);
+        r.Away = Math.Max(0, s.ActiveTime(now: s.EndedAt == null ? DateTime.Now : s.End.AddSeconds(1)).TotalSeconds - r.OnTask - r.OffTask - r.OtherWork);
         r.Items = grouped.Values.OrderByDescending(i => i.Seconds).ToList();
         return r;
     }

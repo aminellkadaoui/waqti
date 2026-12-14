@@ -495,7 +495,7 @@ struct PeriodReportView: View {
                 let r = FocusRules.report(x, events: part.filter { $0.end > x.start && $0.start < x.end })
                 on += r.onTask; off += r.offTask
                 // Prayer pauses count neither as focus nor as away.
-                away += max(0, x.activeTime(from: t, to: next) - r.onTask - r.offTask)
+                away += max(0, x.activeTime(from: t, to: next) - r.onTask - r.offTask - r.otherWork)
             }
             let occ = prayers.occurrences().filter { $0.date >= t && $0.date < next && $0.date <= Date() }
             let checks = occ.map { prayerLog.check($0, events: evs) }

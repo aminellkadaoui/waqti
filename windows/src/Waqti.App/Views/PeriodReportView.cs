@@ -151,7 +151,7 @@ public sealed class PeriodReportView : Screen
                 var rep = FocusRules.Report(x, part.Where(e => e.End > x.Start && e.Start < x.End).ToList());
                 on += rep.OnTask; off += rep.OffTask;
                 // Prayer pauses count neither as focus nor as away.
-                away += Math.Max(0, x.ActiveTime(t, next).TotalSeconds - rep.OnTask - rep.OffTask);
+                away += Math.Max(0, x.ActiveTime(t, next).TotalSeconds - rep.OnTask - rep.OffTask - rep.OtherWork);
             }
             var checks = occurrences.Where(o => o.Date >= t && o.Date < next && o.Date <= DateTime.Now)
                 .Select(o => S.PrayerLog.Check(o, events, S.Settings.PrayerGrace)).ToList();

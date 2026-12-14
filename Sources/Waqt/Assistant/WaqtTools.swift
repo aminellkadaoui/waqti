@@ -239,8 +239,10 @@ final class WaqtToolbox {
     static func files(folder: URL = PrayerStore.defaultFolder) -> WaqtToolbox {
         let blocks = (try? Data(contentsOf: folder.appendingPathComponent("blocks.json"))).flatMap { try? JSONDecoder().decode([BlockList].self, from: $0) } ?? []
         let db = try? ActivityDB(url: folder.appendingPathComponent("activity.sqlite"))
+        let prayers = PrayerStore(folder: folder)
+        if folder == PrayerStore.defaultFolder { prayers.feedsWorkDay = true }
         return WaqtToolbox(live: false, tasks: TaskStore(folder: folder), focus: FocusStore(folder: folder),
-                           prayers: PrayerStore(folder: folder), prayerLog: PrayerLogStore(folder: folder),
+                           prayers: prayers, prayerLog: PrayerLogStore(folder: folder),
                            getBlocks: { blocks }, setBlocks: nil,
                            lockState: { b in b.enabled ? LockCheck.check(b.lock) : .free },
                            blockStatus: { b in b.enabled ? String(localized: "يعمل الآن") : String(localized: "متوقف") },
@@ -601,7 +603,8 @@ final class WaqtToolbox {
     private func report(_ a: JSONValue) -> ToolResult {
         let cal = Calendar.current, t = now()
         let week = a["period"]?.string == "week"
-        let from = week ? cal.date(byAdding: .day, value: -6, to: cal.startOfDay(for: t))! : cal.startOfDay(for: t)
+        let today = WorkDay.label(t)   // the day begins after Fajr (WorkDay), not at midnight
+        let from = WorkDay.boundary(week ? cal.date(byAdding: .day, value: -6, to: today)! : today)
         let evs = events(from, t)
         var on = 0.0, off = 0.0, away = 0.0
         let sessions = focus.sessions.filter { $0.start >= from && $0.start < t }

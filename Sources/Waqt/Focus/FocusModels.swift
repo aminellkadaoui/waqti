@@ -172,7 +172,10 @@ enum PrayerPause {
 struct SessionReport {
     struct Item: Identifiable { var id: String; var title: String; var bundleID: String?; var domain: String?; var duration: TimeInterval; var onTask: Bool }
     var onTask: TimeInterval = 0
+    /// Distraction: neither the session's work nor one of its work apps/sites.
     var offTask: TimeInterval = 0
+    /// In a work app or site, but on another project (its keywords don't show): not a distraction.
+    var otherWork: TimeInterval = 0
     var away: TimeInterval = 0
     var items: [Item] = []
     /// Longest stretch of work without leaving it.
@@ -195,22 +198,37 @@ enum FocusRules {
         return s.keywords.contains { !$0.isEmpty && hay.contains($0.lowercased()) }
     }
 
+    /// In one of the session's work apps or work sites (whatever project the window shows).
+    /// Time there may count for another project, but it is never a distraction.
+    static func isWorkTool(_ e: ActivityEvent, _ s: FocusSession) -> Bool {
+        if s.workApps.contains(where: { $0.bundleID == e.bundleID }) { return true }
+        guard let d = e.domain, s.workSites.contains(where: { siteMatches($0, domain: d, url: e.url) }) else { return false }
+        return !SiteFeatures.isExcluded(s.excludedSites ?? [], domain: d, url: e.url)
+    }
+
+    /// Distraction inside a plan: neither on task nor in a work app/site, unless labelled by hand.
+    static func isDistraction(_ e: ActivityEvent, _ s: FocusSession, labels: ActivityLabels = .shared) -> Bool {
+        if let l = labels.label(for: e) { return l == .distraction }
+        return !isOnTask(e, s, labels: labels) && !isWorkTool(e, s)
+    }
+
     static func report(_ s: FocusSession, events: [ActivityEvent]) -> SessionReport {
         var r = SessionReport()
         var grouped: [String: SessionReport.Item] = [:]
         var streak: TimeInterval = 0, lastEnd: Date? = nil
         for e in s.activeEvents(events).sorted(by: { $0.start < $1.start }) {
             let on = isOnTask(e, s)
-            if on { r.onTask += e.duration } else { r.offTask += e.duration }
-            let key = (e.domain ?? e.bundleID) + (on ? "|on" : "|off")
-            var it = grouped[key] ?? .init(id: key, title: e.domain ?? e.appName, bundleID: e.domain == nil ? e.bundleID : nil, domain: e.domain, duration: 0, onTask: on)
+            let bad = !on && isDistraction(e, s)
+            if on { r.onTask += e.duration } else if bad { r.offTask += e.duration } else { r.otherWork += e.duration }
+            let key = (e.domain ?? e.bundleID) + (bad ? "|off" : "|on")
+            var it = grouped[key] ?? .init(id: key, title: e.domain ?? e.appName, bundleID: e.domain == nil ? e.bundleID : nil, domain: e.domain, duration: 0, onTask: !bad)
             it.duration += e.duration
             grouped[key] = it
             if on, let l = lastEnd, e.start.timeIntervalSince(l) < 90 { streak += e.duration } else if on { streak = e.duration } else { streak = 0 }
             r.longestStreak = max(r.longestStreak, streak)
             lastEnd = on ? e.end : nil
         }
-        r.away = max(0, s.activeTime() - r.onTask - r.offTask)
+        r.away = max(0, s.activeTime() - r.onTask - r.offTask - r.otherWork)
         r.items = grouped.values.sorted { $0.duration > $1.duration }
         return r
     }
@@ -462,7 +480,7 @@ final class FocusStore {
         guard distractionWarnings else { return }
         let now = Date()
         guard let db = tracker?.db, let evs = try? db.events(from: now.addingTimeInterval(-180), to: now), !evs.isEmpty else { return }
-        let off = evs.filter { !FocusRules.isOnTask($0, s) }.reduce(0) { $0 + $1.duration }
+        let off = evs.filter { FocusRules.isDistraction($0, s) }.reduce(0) { $0 + $1.duration }
         guard off >= 170, warnedAt.map({ now.timeIntervalSince($0) > 600 }) ?? true else { return }
         warnedAt = now
         let what = evs.last.map { $0.domain ?? $0.appName } ?? ""

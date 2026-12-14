@@ -68,6 +68,11 @@ public sealed class AppState
         Settings = Settings.Load();
         L.Load(Settings.Language);
         Prayers = new PrayerStore();
+        // Where a day begins for stats and the timeline: after Fajr by default (WorkDay).
+        WorkDay.Mode = Settings.DayBeginsAt == "midnight" ? DayBegins.Midnight : DayBegins.Fajr;
+        void FeedWorkDay() => WorkDay.SetFajr(Prayers.Occurrences().Where(o => o.Prayer == PrayerName.Fajr).Select(o => o.Date));
+        FeedWorkDay();
+        Prayers.Changed += FeedWorkDay;
         PrayerLog = new PrayerLogStore();
         Tracker = new ActivityTracker(Settings);
         Engine = new BlockEngine(Settings);
@@ -189,7 +194,7 @@ public sealed class AppState
         var now = DateTime.Now;
         var evs = Events(now.AddSeconds(-180), now);
         if (evs.Count == 0) return;
-        var off = evs.Where(e => !FocusRules.IsOnTask(e, s)).Sum(e => e.Seconds);
+        var off = evs.Where(e => FocusRules.IsDistraction(e, s)).Sum(e => e.Seconds);
         if (off < 170 || (now - _warnedAt).TotalMinutes < 10) return;
         _warnedAt = now;
         var last = evs[^1];

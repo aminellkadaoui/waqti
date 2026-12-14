@@ -23,7 +23,8 @@ struct ActivitiesView: View {
         }
     }
 
-    @State private var day = Calendar.current.startOfDay(for: .now)
+    /// The day shown, by its calendar date (midnight). Its real bounds follow WorkDay (from Fajr to the next Fajr).
+    @State private var dayLabel = WorkDay.label(.now)
     @State private var mode: Mode = .unified
     @State private var events: [ActivityEvent] = []
     @State private var selection: ClosedRange<Date>?
@@ -34,8 +35,9 @@ struct ActivitiesView: View {
     @State private var editingEvent: EventDraft?
     @State private var summary = DaySummary()
 
-    private var dayEnd: Date { Calendar.current.date(byAdding: .day, value: 1, to: day)! }
-    private var isToday: Bool { Calendar.current.isDateInToday(day) }
+    private var day: Date { WorkDay.boundary(dayLabel) }
+    private var dayEnd: Date { WorkDay.interval(dayLabel).end }
+    private var isToday: Bool { WorkDay.isToday(dayLabel) }
 
     private var visible: [ActivityEvent] {
         if !picks.isEmpty { return events.filter { picks.contains(TimelineBand.pickKey($0)) } }
@@ -51,7 +53,7 @@ struct ActivitiesView: View {
         VStack(spacing: 0) {
             if !tracker.hasAccessibility { accessibilityBanner }
             summaryTiles
-            TimelineBand(day: day, events: events, calendarEvents: calendarEvents(), prayers: prayerMarks(), selection: $selection, picked: $picked, onEditEvent: openEvent, isDistraction: distractionCheck(), picks: $picks)
+            TimelineBand(day: day, dayEnd: dayEnd, events: events, calendarEvents: calendarEvents(), prayers: prayerMarks(), selection: $selection, picked: $picked, onEditEvent: openEvent, isDistraction: distractionCheck(), picks: $picks)
                 .frame(height: TimelineBand.height(rows: calendarRowsCount))
                 .padding(.horizontal, 12)
                 .padding(.top, 8)
@@ -72,7 +74,7 @@ struct ActivitiesView: View {
         .toolbar { toolbar }
         .popup(item: $editingEvent) { d in EventEditor(draft: d) { reload() } }
         .onAppear { reload(); preselectIfAsked() }
-        .onChange(of: day) { selection = nil; picked = nil; picks = []; reload() }
+        .onChange(of: dayLabel) { selection = nil; picked = nil; picks = []; reload() }
         .onChange(of: projects.filter) { selection = nil; picks = []; reload() }
         .onChange(of: selection) { computeSummary() }
         .onChange(of: picks) { computeSummary() }
@@ -246,7 +248,7 @@ struct ActivitiesView: View {
         ToolbarItem(placement: .principal) {
             HStack(spacing: 4) {
                 Button { shift(-1) } label: { Image(systemName: "chevron.backward") }.help("اليوم السابق")
-                Button(dayTitle) { day = Calendar.current.startOfDay(for: .now) }
+                Button(dayTitle) { dayLabel = WorkDay.label(.now) }
                     .frame(minWidth: 120)
                 Button { shift(1) } label: { Image(systemName: "chevron.forward") }.help("اليوم التالي").disabled(isToday)
             }
@@ -261,14 +263,14 @@ struct ActivitiesView: View {
         }
     }
 
-    private func shift(_ d: Int) { day = Calendar.current.date(byAdding: .day, value: d, to: day)! }
+    private func shift(_ d: Int) { dayLabel = Calendar.current.date(byAdding: .day, value: d, to: dayLabel)! }
 
     private var dayTitle: String {
         let cal = Calendar.current
-        if cal.isDateInToday(day) { return String(localized: "اليوم") }
-        if cal.isDateInYesterday(day) { return String(localized: "أمس") }
+        if isToday { return String(localized: "اليوم") }
+        if dayLabel == cal.date(byAdding: .day, value: -1, to: WorkDay.label(.now)) { return String(localized: "أمس") }
         let f = DateFormatter(); f.locale = AppLanguage.locale; f.dateFormat = "EEEE d MMMM"
-        return f.string(from: day)
+        return f.string(from: dayLabel)
     }
 
     // MARK: Header
@@ -349,8 +351,8 @@ struct ActivitiesView: View {
         let parts = a[i + 1].split(separator: "-").map { $0.split(separator: ":").compactMap { Int($0) } }
         guard parts.count == 2, parts.allSatisfy({ $0.count == 2 }) else { return }
         let cal = Calendar.current
-        guard let s = cal.date(bySettingHour: parts[0][0], minute: parts[0][1], second: 0, of: day),
-              let e = cal.date(bySettingHour: parts[1][0], minute: parts[1][1], second: 0, of: day) else { return }
+        guard let s = cal.date(bySettingHour: parts[0][0], minute: parts[0][1], second: 0, of: dayLabel),
+              let e = cal.date(bySettingHour: parts[1][0], minute: parts[1][1], second: 0, of: dayLabel) else { return }
         let target = a.firstIndex(of: "--select-target").flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil }
         picks = Set(events.filter { $0.end > s && $0.start < e && $0.bundleID != ActivityLabels.manualBundle
             && (target == nil || $0.bundleID == target || $0.domain == target) }.map(TimelineBand.pickKey))
@@ -453,7 +455,7 @@ struct ActivitiesView: View {
             guard !plans.isEmpty else { return false }
             let mid = ev.start.addingTimeInterval(ev.end.timeIntervalSince(ev.start) / 2)
             let inside = plans.filter { $0.covers(mid) }
-            return !inside.isEmpty && !inside.contains { FocusRules.isOnTask(ev, $0) }
+            return !inside.isEmpty && inside.allSatisfy { FocusRules.isDistraction(ev, $0) }
         }
     }
 

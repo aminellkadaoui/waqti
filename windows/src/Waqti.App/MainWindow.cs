@@ -273,9 +273,10 @@ public sealed class MainWindow : Window
     /// <summary>Today's time per project for the sidebar badges.</summary>
     private void ComputeTotals()
     {
-        var day = DateTime.Today;
+        var today = WorkDay.Interval(WorkDay.Today);   // the day begins after Fajr
+        var day = today.start;
         var all = _s.Events(day, DateTime.Now);
-        var spans = _s.Calendar.Spans(day, day.AddDays(1));
+        var spans = _s.Calendar.Spans(day, today.end);
         var t = new Dictionary<string, double> { ["__all__"] = ActivitySummary.Total(all) };
         foreach (var f in _s.Calendar.Feeds) t[f.Id] = ActivitySummary.Total(CalendarStore.Pieces(all, spans, f.Id));
         t[CalendarStore.Unassigned] = ActivitySummary.Total(CalendarStore.Pieces(all, spans, CalendarStore.Unassigned));

@@ -18,7 +18,9 @@ struct TimelineBand: View {
         var ref: String? = nil
     }
 
+    /// The day's real bounds (WorkDay: from Fajr to the next Fajr).
     let day: Date
+    let dayEnd: Date
     let events: [ActivityEvent]
     let calendarEvents: [Block]
     let prayers: [(String, Date)]
@@ -64,12 +66,18 @@ struct TimelineBand: View {
     private let lanes = [String(localized: "الجهاز"), String(localized: "التقويم")]
 
     /// Visible hours: zoomed to the day's activity like Timing's "zoom to hours worked", at least 06–22.
+    /// Starts at the hour the day begins (after Fajr, or midnight); runs at least to 22:00 and as late
+    /// as the day's activity goes (past midnight when you stay up), never past the day's end.
     private var range: (start: Date, end: Date) {
         let cal = Calendar.current
-        let all = events.map(\.start) + events.map(\.end) + calendarEvents.map(\.start) + calendarEvents.map(\.end) + prayers.map(\.1)
-        let firstHour = min(6, all.filter { $0 >= day }.min().map { cal.component(.hour, from: $0) } ?? 6)
-        let lastHour = max(22, all.max().map { cal.component(.hour, from: $0) + 1 } ?? 22)
-        return (cal.date(byAdding: .hour, value: firstHour, to: day)!, cal.date(byAdding: .hour, value: min(24, lastHour), to: day)!)
+        func floorHour(_ d: Date) -> Date { cal.dateInterval(of: .hour, for: d)!.start }
+        func ceilHour(_ d: Date) -> Date { let f = floorHour(d); return f == d ? d : cal.date(byAdding: .hour, value: 1, to: f)! }
+        let all = (events.map(\.start) + events.map(\.end) + calendarEvents.map(\.start) + calendarEvents.map(\.end) + prayers.map(\.1))
+            .filter { $0 >= day && $0 <= dayEnd }
+        let start = floorHour(day)
+        let minEnd = min(dayEnd, cal.date(byAdding: .hour, value: 22, to: cal.startOfDay(for: day))!)
+        let end = min(ceilHour(dayEnd), ceilHour(max(minEnd, all.max() ?? minEnd)))
+        return (start, max(end, cal.date(byAdding: .hour, value: 1, to: start)!))
     }
 
     var body: some View {
@@ -147,7 +155,7 @@ struct TimelineBand: View {
                         .position(x: px, y: bottomY + 24)
                 }
                 // Now: a red line like Calendar, showing where the day has reached.
-                if Calendar.current.isDateInToday(day) {
+                if Date.now >= day && Date.now < dayEnd {
                     TimelineView(.periodic(from: .now, by: 30)) { ctx in
                         let nx = x(ctx.date)
                         ZStack(alignment: .topLeading) {

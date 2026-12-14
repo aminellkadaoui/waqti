@@ -293,9 +293,10 @@ public class TrackingTests
         };
         var r = FocusRules.Report(s, evs);
         Assert.Equal(25 * 60, r.OnTask, 3);
-        Assert.Equal(15 * 60, r.OffTask, 3);
+        Assert.Equal(5 * 60, r.OffTask, 3);       // only the excluded reels page is a distraction
+        Assert.Equal(10 * 60, r.OtherWork, 3);    // another project in a work app: not this work, not a distraction
         Assert.Equal(20 * 60, r.Away, 3);
-        Assert.Equal(63, r.FocusPercent);
+        Assert.Equal(83, r.FocusPercent);
     }
 
     [Fact]

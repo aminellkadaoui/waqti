@@ -60,7 +60,12 @@ struct AwaySheet: View {
             // `--fake-away-picks N` (hidden, for snapshots) selects the first N suggestions; normally the first one.
             let a = CommandLine.arguments
             let n = a.firstIndex(of: "--fake-away-picks").flatMap { $0 + 1 < a.count ? Int(a[$0 + 1]) : nil } ?? 1
-            for s in suggestions.prefix(n) { plan.add(s.name, prayerID: s.prayerID) }
+            // A long absence (3 h or more) is most likely sleep: pick «نوم», not the first prayer or calendar event.
+            if n == 1, period.duration >= 3 * 3600, let sleep = suggestions.first(where: { TimelineBand.awayKind($0.name) == .sleep }) {
+                plan.add(sleep.name, prayerID: sleep.prayerID)
+            } else {
+                for s in suggestions.prefix(n) { plan.add(s.name, prayerID: s.prayerID) }
+            }
         }
     }
 
@@ -187,7 +192,8 @@ struct AwaySheet: View {
         }
         // Prayers and calendar events first (at most 4), then the everyday ones, always offered.
         s = Array(s.prefix(4))
-        for x in [String(localized: "استراحة"), String(localized: "طعام"), String(localized: "مشي"), String(localized: "رياضة")] where !s.contains(where: { $0.name == x }) {
+        if period.duration >= 3 * 3600 { s.insert(Suggestion(name: String(localized: "نوم")), at: 0) }
+        for x in [String(localized: "نوم"), String(localized: "استراحة"), String(localized: "طعام"), String(localized: "مشي"), String(localized: "رياضة")] where !s.contains(where: { $0.name == x }) {
             s.append(Suggestion(name: x))
         }
         return s

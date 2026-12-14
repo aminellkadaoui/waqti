@@ -27,36 +27,41 @@ public static class DateRange
 
     public static (DateTime start, DateTime end) Range(RangePreset p)
     {
-        var today = DateTime.Today;
+        // Days begin after Fajr (WorkDay): «اليوم» at 02:00 is still yesterday's day, until Fajr.
+        var today = WorkDay.Today;
         var week = today.AddDays(-(int)today.DayOfWeek);
-        return p switch
+        var month = new DateTime(today.Year, today.Month, 1);
+        var (a, b) = p switch
         {
             RangePreset.Today => (today, today.AddDays(1)),
             RangePreset.Yesterday => (today.AddDays(-1), today),
             RangePreset.ThisWeek => (week, week.AddDays(7)),
             RangePreset.LastWeek => (week.AddDays(-7), week),
-            RangePreset.ThisMonth => (new DateTime(today.Year, today.Month, 1), new DateTime(today.Year, today.Month, 1).AddMonths(1)),
+            RangePreset.ThisMonth => (month, month.AddMonths(1)),
             RangePreset.Last7 => (today.AddDays(-6), today.AddDays(1)),
             _ => (today.AddDays(-29), today.AddDays(1)),
         };
+        return WorkDay.Span(a, b);
     }
 
     /// <summary>Preset name when the range matches one, otherwise "d MMMM – d MMMM yyyy".</summary>
     public static string Title((DateTime start, DateTime end) r)
     {
         foreach (var p in All) if (Range(p) == r) return Title(p);
-        var last = r.end.AddSeconds(-1);
-        if (r.start.Date == last.Date) return Format.WeekdayDayMonth(r.start);
-        var a = Format.DayMonth(r.start) + (r.start.Year != last.Year ? $" {r.start.Year}" : "");
+        var l = WorkDay.Labels(r.start, r.end);
+        var first = l.from; var last = l.to.AddDays(-1);
+        if (first == last) return Format.WeekdayDayMonth(first);
+        var a = Format.DayMonth(first) + (first.Year != last.Year ? $" {first.Year}" : "");
         return $"{a} – {Format.DayMonth(last)} {last.Year}";
     }
 
     /// <summary>Moves the range one step back (-1) or forward (+1): whole months move by a month, anything else by its own length.</summary>
     public static (DateTime start, DateTime end) Shift((DateTime start, DateTime end) r, int dir)
     {
-        if (r.start.Day == 1 && r.end == r.start.AddMonths(1)) { var s = r.start.AddMonths(dir); return (s, s.AddMonths(1)); }
+        var l = WorkDay.Labels(r.start, r.end);
+        if (l.from.Day == 1 && l.to == l.from.AddMonths(1)) { var s = l.from.AddMonths(dir); return WorkDay.Span(s, s.AddMonths(1)); }
         int n = Stats.DayCount(r.start, r.end);
-        return (r.start.AddDays(dir * n), r.end.AddDays(dir * n));
+        return WorkDay.Span(l.from.AddDays(dir * n), l.to.AddDays(dir * n));
     }
 
     /// <summary>[‹] [period ▾] [›] — the period opens presets and from/to pickers.</summary>
@@ -71,12 +76,13 @@ public static class DateRange
             if (Range(p) == range) b.Background = Ui.Tint(Ui.Accent, 0.18);
             presets.Children.Add(b);
         }
-        var from = new CalendarDatePicker { SelectedDate = range.start, SelectedDateFormat = CalendarDatePickerFormat.Custom, CustomDateFormatString = "yyyy-MM-dd", FlowDirection = FlowDirection.LeftToRight };
-        var to = new CalendarDatePicker { SelectedDate = range.end.AddDays(-1), SelectedDateFormat = CalendarDatePickerFormat.Custom, CustomDateFormatString = "yyyy-MM-dd", FlowDirection = FlowDirection.LeftToRight };
+        var labels = WorkDay.Labels(range.start, range.end);
+        var from = new CalendarDatePicker { SelectedDate = labels.from, SelectedDateFormat = CalendarDatePickerFormat.Custom, CustomDateFormatString = "yyyy-MM-dd", FlowDirection = FlowDirection.LeftToRight };
+        var to = new CalendarDatePicker { SelectedDate = labels.to.AddDays(-1), SelectedDateFormat = CalendarDatePickerFormat.Custom, CustomDateFormatString = "yyyy-MM-dd", FlowDirection = FlowDirection.LeftToRight };
         // The pickers also report their first value when they appear: only real changes count.
         void Set((DateTime start, DateTime end) r) { if (r != range) set(r); }
-        from.SelectedDateChanged += (_, _) => { if (from.SelectedDate is DateTime d) Set((d.Date, range.end > d.Date ? range.end : d.Date.AddDays(1))); };
-        to.SelectedDateChanged += (_, _) => { if (to.SelectedDate is DateTime d) Set((range.start < d.Date ? range.start : d.Date, d.Date.AddDays(1))); };
+        from.SelectedDateChanged += (_, _) => { if (from.SelectedDate is DateTime d) Set(WorkDay.Span(d.Date, labels.to > d.Date ? labels.to : d.Date.AddDays(1))); };
+        to.SelectedDateChanged += (_, _) => { if (to.SelectedDate is DateTime d) Set(WorkDay.Span(labels.from < d.Date ? labels.from : d.Date, d.Date.AddDays(1))); };
         var popover = Ui.H(16, presets, Ui.V(8, Ui.T(L.T("من"), 12, FontWeight.SemiBold), from, Ui.T(L.T("إلى"), 12, FontWeight.SemiBold), to));
         var title = Ui.Btn(Title(range), () => { });
         title.MinWidth = 150;
@@ -118,7 +124,8 @@ public sealed class StatsView : Screen
     protected override Control Build()
     {
         var end = _range.end < DateTime.Now ? _range.end : DateTime.Now;
-        var events = end > _range.start ? S.Events(_range.start, end) : new List<ActivityEvent>();
+        // Time away from the computer (sleep, prayer, food… added in «وش سويت؟») is not time on the device.
+        var events = end > _range.start ? S.Events(_range.start, end).Where(e => e.BundleId != ActivityLabels.ManualBundle).ToList() : new List<ActivityEvent>();
         var total = Stats.Total(events);
         if (_embedded) return total == 0 ? new Panel() : Dashboard(events, total, end);
         var top = Ui.Bar(new Control[] { Ui.ScreenTitle(L.T("الإحصائيات")) },

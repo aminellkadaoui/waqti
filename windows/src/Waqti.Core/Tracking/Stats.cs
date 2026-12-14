@@ -19,9 +19,8 @@ public static class Stats
     /// <summary>Calendar days touched by [start, end) (at least 1).</summary>
     public static int DayCount(DateTime start, DateTime end)
     {
-        var s = start.Date;
-        var lastInstant = end > start ? end.AddMilliseconds(-1) : start;
-        return Math.Max(1, (int)(lastInstant.Date - s).TotalDays + 1);
+        var l = WorkDay.Labels(start, end);
+        return Math.Max(1, (int)Math.Round((l.to - l.from).TotalDays));
     }
 
     public static DateTime BucketStart(DateTime d, BucketUnit unit) => unit switch
@@ -45,6 +44,8 @@ public static class Stats
     {
         var list = new List<(DateTime, double)>();
         if (e.End <= e.Start) return list;
+        // Days follow WorkDay (they begin after Fajr); the bucket of a day is its calendar date.
+        if (unit == BucketUnit.Day) return WorkDay.Slices(e.Start, e.End).Select(p => (p.label, (p.end - p.start).TotalSeconds)).ToList();
         var bucket = BucketStart(e.Start, unit);
         var cursor = e.Start;
         while (cursor < e.End)
@@ -168,7 +169,7 @@ public static class Report
 
     private static (string id, string title) Key(ActivityEvent e, ReportGroup k) => k switch
     {
-        ReportGroup.Day => (e.Start.Date.Ticks.ToString(), $"{Format.WeekdayDayMonth(e.Start.Date)} {e.Start.Year}"),
+        ReportGroup.Day => (WorkDay.Label(e.Start).Ticks.ToString(), $"{Format.WeekdayDayMonth(WorkDay.Label(e.Start))} {WorkDay.Label(e.Start).Year}"),
         ReportGroup.App => (e.BundleId, e.AppName),
         _ => (e.Domain ?? (e.Title.Length == 0 ? "—" : e.Title), e.Domain ?? (e.Title.Length == 0 ? "—" : e.Title)),
     };
@@ -240,11 +241,8 @@ public static class Report
 
     public static IEnumerable<ActivityEvent> SplitByDay(ActivityEvent e)
     {
-        foreach (var s in Stats.Slices(e, BucketUnit.Day))
-        {
-            var start = e.Start > s.bucket ? e.Start : s.bucket;
-            yield return e with { Start = start, End = start.AddSeconds(s.seconds) };
-        }
+        foreach (var p in WorkDay.Slices(e.Start, e.End))
+            yield return e with { Start = p.start, End = p.end };
     }
 
     public static double Total(IEnumerable<ReportNode> nodes) => nodes.Sum(n => n.Seconds);

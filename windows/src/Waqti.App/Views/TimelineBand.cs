@@ -22,7 +22,8 @@ public sealed class TimelineBand : Control
     public sealed record PickedActivity(ActivityEvent Event) : Picked;
     public sealed record PickedEvent(string Title, string Detail, DateTime Start, DateTime End) : Picked;
 
-    private readonly DateTime _day;
+    /// <summary>The day's real bounds (WorkDay: from Fajr to the next Fajr).</summary>
+    private readonly DateTime _day, _dayEnd;
     private readonly List<ActivityEvent> _events;
     private readonly List<Block> _calendar;
     private readonly List<(string name, DateTime at)> _prayers;
@@ -38,9 +39,9 @@ public sealed class TimelineBand : Control
     private Point? _pressAt;
     private double? _hoverX;
 
-    public TimelineBand(DateTime day, List<ActivityEvent> events, List<Block> calendar, List<(string, DateTime)> prayers, (DateTime, DateTime)? selection)
+    public TimelineBand(DateTime day, DateTime dayEnd, List<ActivityEvent> events, List<Block> calendar, List<(string, DateTime)> prayers, (DateTime, DateTime)? selection)
     {
-        _day = day; _events = events; _calendar = calendar; _prayers = prayers; Selection = selection;
+        _day = day; _dayEnd = dayEnd; _events = events; _calendar = calendar; _prayers = prayers; Selection = selection;
         // Overlapping calendar events get their own rows, so each one can be seen and clicked.
         var ends = new List<DateTime>();
         foreach (var b in calendar.OrderBy(b => b.Start))
@@ -67,10 +68,16 @@ public sealed class TimelineBand : Control
         {
             var all = _events.SelectMany(e => new[] { e.Start, e.End }).Concat(_calendar.SelectMany(b => new[] { b.Start, b.End }))
                 .Concat(_prayers.Select(p => p.at)).ToList();
-            var inDay = all.Where(d => d >= _day).ToList();
-            int first = Math.Min(6, inDay.Count > 0 ? inDay.Min().Hour : 6);
-            int last = Math.Max(22, all.Count > 0 ? (all.Max() >= _day.AddDays(1) ? 24 : all.Max().Hour + 1) : 22);
-            return (_day.AddHours(first), _day.AddHours(Math.Min(24, last)));
+            // From the hour the day begins (after Fajr, or midnight) to at least 22:00, and as late as the day's
+            // activity goes (past midnight when you stay up), never past the day's end.
+            static DateTime Floor(DateTime d) => new(d.Year, d.Month, d.Day, d.Hour, 0, 0, d.Kind);
+            static DateTime Ceil(DateTime d) { var f = Floor(d); return f == d ? d : f.AddHours(1); }
+            var inDay = all.Where(d => d >= _day && d <= _dayEnd).ToList();
+            var start = Floor(_day);
+            var minEnd = _day.Date.AddHours(22) < _dayEnd ? _day.Date.AddHours(22) : _dayEnd;
+            var latest = inDay.Count > 0 && inDay.Max() > minEnd ? inDay.Max() : minEnd;
+            var end = Ceil(latest) < Ceil(_dayEnd) ? Ceil(latest) : Ceil(_dayEnd);
+            return (start, end > start.AddHours(1) ? end : start.AddHours(1));
         }
     }
 
@@ -144,7 +151,7 @@ public sealed class TimelineBand : Control
             ctx.DrawText(t, new Point(px - t.Width / 2, BottomY + 17));
         }
         // Now: a red line like Calendar, showing where the day has reached.
-        if (_day.Date == DateTime.Today)
+        if (DateTime.Now >= _day && DateTime.Now < _dayEnd)
         {
             double nx = X(DateTime.Now);
             ctx.DrawLine(new Pen(Ui.Red, 1.5), new Point(nx, 14), new Point(nx, h));

@@ -237,9 +237,10 @@ struct MainView: View {
 
     /// Today's time per project for the sidebar badges.
     private func computeTotals() {
-        let day = Calendar.current.startOfDay(for: .now)
+        let today = WorkDay.interval(WorkDay.label(.now))   // the day begins after Fajr
+        let day = today.start
         guard let all = try? tracker.db?.events(from: day, to: .now) else { return }
-        let spans = projects.spans(calendar, from: day, to: day.addingTimeInterval(86_400))
+        let spans = projects.spans(calendar, from: day, to: today.end)
         var t: [String: TimeInterval] = ["__all__": ActivitySummary.total(all)]
         for p in projects.projects(calendar) { t[p.id] = ActivitySummary.total(ProjectModel.pieces(all, spans: spans, project: p.id)) }
         t[ProjectModel.unassigned] = ActivitySummary.total(ProjectModel.pieces(all, spans: spans, project: ProjectModel.unassigned))
@@ -308,6 +309,7 @@ struct SettingsView: View {
                     ForEach([2, 5, 10, 15], id: \.self) { Text("\($0) دقائق بدون حركة").tag(TimeInterval($0 * 60)) }
                 }
                 Toggle("اسألني عمّا فعلته عند عودتي", isOn: $tracker.askWhenBack)
+                DayBeginsPicker()
             }
             SwiftUI.Section("الأصوات") {
                 SoundSettings()
@@ -468,4 +470,17 @@ struct DayReportSettings: View {
 struct ServiceCardItem: Identifiable {
     let kind: ServiceCardLogic.Kind
     var id: Int { kind == .install ? 0 : 1 }
+}
+
+/// Where a day begins for the stats, reports and the activity timeline (WorkDay).
+struct DayBeginsPicker: View {
+    @State private var mode = WorkDay.mode
+    var body: some View {
+        Picker("يبدأ اليوم", selection: $mode) {
+            ForEach(WorkDay.Mode.allCases) { Text($0.title).tag($0) }
+        }
+        .onChange(of: mode) { WorkDay.mode = mode }
+        Text("بعد الفجر: السهر بعد منتصف الليل يُحسب من يومك، واليوم الجديد يبدأ مع الفجر.")
+            .font(.caption).foregroundStyle(.secondary)
+    }
 }

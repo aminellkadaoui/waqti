@@ -1421,4 +1421,9 @@ T = [
     ('تعديل الجلسة', 'Edit session', 'Modifier la session', 'Editar sesión'),
     ('حفظ التعديلات', 'Save changes', 'Enregistrer', 'Guardar cambios'),
     ('قائمة الحظر مقفلة: تقدر تزيد الحظر أو تمدّد الجلسة، لكن ما تقدر تخففه. ما يفتح محظورًا لن يُضاف كعمل.', 'The block list is locked: you can block more or extend the session, but not loosen it. Anything that would open something blocked won’t be added as work.', 'La liste de blocage est verrouillée : vous pouvez bloquer plus ou prolonger la session, mais pas l’assouplir. Ce qui ouvrirait un élément bloqué ne sera pas ajouté comme travail.', 'La lista de bloqueo está bloqueada: puedes bloquear más o alargar la sesión, pero no aflojarla. Lo que abriría algo bloqueado no se añadirá como trabajo.'),
+    ('نوم', 'Sleep', 'Sommeil', 'Dormir'),
+    ('بعد الفجر', 'After Fajr', 'Après Fajr', 'Después del Fajr'),
+    ('منتصف الليل', 'Midnight', 'Minuit', 'Medianoche'),
+    ('يبدأ اليوم', 'The day starts', 'La journée commence', 'El día empieza'),
+    ('بعد الفجر: السهر بعد منتصف الليل يُحسب من يومك، واليوم الجديد يبدأ مع الفجر.', 'After Fajr: staying up past midnight counts toward your day, and the new day starts at Fajr.', 'Après Fajr : veiller après minuit compte dans votre journée, et la nouvelle journée commence à Fajr.', 'Después del Fajr: trasnochar después de medianoche cuenta en tu día, y el nuevo día empieza con el Fajr.'),
 ]

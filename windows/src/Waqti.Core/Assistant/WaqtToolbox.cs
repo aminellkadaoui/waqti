@@ -433,7 +433,8 @@ public sealed class WaqtToolbox
     {
         var t = Now();
         bool week = a.Get("period").Str() == "week";
-        var from = week ? t.Date.AddDays(-6) : t.Date;
+        var today = WorkDay.Label(t);   // the day begins after Fajr (WorkDay), not at midnight
+        var from = WorkDay.Boundary(week ? today.AddDays(-6) : today);
         var evs = Events(from, t);
         double on = 0, off = 0;
         var sessions = Focus.Sessions.Where(s => s.Start >= from && s.Start < t).ToList();

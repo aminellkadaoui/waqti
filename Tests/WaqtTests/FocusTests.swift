@@ -13,6 +13,9 @@ final class FocusTests: XCTestCase {
         XCTAssertFalse(FocusRules.isOnTask(ev(0, 60, "pages", "other project.pages"), s))       // same app, other project
         XCTAssertTrue(FocusRules.isOnTask(ev(0, 60, "browser", "", url: "https://www.instagram.com/x"), s)) // research allowed
         XCTAssertFalse(FocusRules.isOnTask(ev(0, 60, "browser", "", url: "https://youtube.com/watch"), s))
+        // Another project in a work app is not this session's work, but it is not a distraction either.
+        XCTAssertFalse(FocusRules.isDistraction(ev(0, 60, "pages", "other project.pages"), s, labels: ActivityLabels(folder: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))))
+        XCTAssertTrue(FocusRules.isDistraction(ev(0, 60, "browser", "", url: "https://youtube.com/watch"), s, labels: ActivityLabels(folder: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))))
     }
 
     func testReportPercent() {

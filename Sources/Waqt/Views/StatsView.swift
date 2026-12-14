@@ -22,20 +22,22 @@ enum DateRangePreset: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Days begin after Fajr (WorkDay): «اليوم» at 02:00 is still yesterday's day, until Fajr.
     func range(now: Date = .now, calendar: Calendar = .current) -> DateInterval {
-        let today = calendar.startOfDay(for: now)
+        let today = WorkDay.label(now, calendar: calendar)
         func days(_ from: Int, _ count: Int) -> DateInterval {
             let s = calendar.date(byAdding: .day, value: from, to: today)!
-            return DateInterval(start: s, end: calendar.date(byAdding: .day, value: count, to: s)!)
+            return WorkDay.span(from: s, to: calendar.date(byAdding: .day, value: count, to: s)!, calendar: calendar)
         }
+        func whole(_ i: DateInterval) -> DateInterval { WorkDay.span(from: i.start, to: i.end, calendar: calendar) }
         switch self {
         case .today: return days(0, 1)
         case .yesterday: return days(-1, 1)
-        case .thisWeek: return calendar.dateInterval(of: .weekOfYear, for: now)!
+        case .thisWeek: return whole(calendar.dateInterval(of: .weekOfYear, for: today)!)
         case .lastWeek:
-            let w = calendar.dateInterval(of: .weekOfYear, for: now)!
-            return calendar.dateInterval(of: .weekOfYear, for: w.start.addingTimeInterval(-3600))!
-        case .thisMonth: return calendar.dateInterval(of: .month, for: now)!
+            let w = calendar.dateInterval(of: .weekOfYear, for: today)!
+            return whole(calendar.dateInterval(of: .weekOfYear, for: w.start.addingTimeInterval(-3600))!)
+        case .thisMonth: return whole(calendar.dateInterval(of: .month, for: today)!)
         case .last7: return days(-6, 7)
         case .last30: return days(-29, 30)
         }
@@ -45,14 +47,15 @@ enum DateRangePreset: String, CaseIterable, Identifiable {
     static func title(for range: DateInterval, now: Date = .now, calendar: Calendar = .current) -> String {
         if let p = allCases.first(where: { $0.range(now: now, calendar: calendar) == range }) { return p.title }
         let f = DateFormatter(); f.locale = AppLanguage.locale; f.calendar = calendar
-        let last = range.end.addingTimeInterval(-1)
-        if calendar.isDate(range.start, inSameDayAs: last) {
+        let l = WorkDay.labels(of: range, calendar: calendar)
+        let first = l.from, last = calendar.date(byAdding: .day, value: -1, to: l.to)!
+        if first == last {
             f.dateFormat = "EEEE d MMMM"
-            return f.string(from: range.start)
+            return f.string(from: first)
         }
-        let sameYear = calendar.component(.year, from: range.start) == calendar.component(.year, from: last)
+        let sameYear = calendar.component(.year, from: first) == calendar.component(.year, from: last)
         f.dateFormat = sameYear ? "d MMMM" : "d MMMM yyyy"
-        let a = f.string(from: range.start)
+        let a = f.string(from: first)
         f.dateFormat = "d MMMM yyyy"
         return "\(a) – \(f.string(from: last))"
     }
@@ -61,14 +64,16 @@ enum DateRangePreset: String, CaseIterable, Identifiable {
 extension DateInterval {
     /// Moves the range one step back (-1) or forward (+1): whole months move by a month, anything else by its own length in days.
     func shifted(_ direction: Int, calendar: Calendar = .current) -> DateInterval {
-        if let m = calendar.dateInterval(of: .month, for: start), m == self {
-            let s = calendar.date(byAdding: .month, value: direction, to: start)!
-            return calendar.dateInterval(of: .month, for: s)!
+        let l = WorkDay.labels(of: self, calendar: calendar)
+        if let m = calendar.dateInterval(of: .month, for: l.from), m.start == l.from, m.end == l.to {
+            let s = calendar.date(byAdding: .month, value: direction, to: l.from)!
+            let nm = calendar.dateInterval(of: .month, for: s)!
+            return WorkDay.span(from: nm.start, to: nm.end, calendar: calendar)
         }
         let n = Stats.dayCount(self, calendar: calendar)
-        let s = calendar.date(byAdding: .day, value: direction * n, to: start)!
-        let e = calendar.date(byAdding: .day, value: direction * n, to: end)!
-        return DateInterval(start: s, end: e)
+        let s = calendar.date(byAdding: .day, value: direction * n, to: l.from)!
+        let e = calendar.date(byAdding: .day, value: direction * n, to: l.to)!
+        return WorkDay.span(from: s, to: e, calendar: calendar)
     }
 }
 
@@ -98,16 +103,17 @@ private struct DateRangePopover: View {
     private let cal = Calendar.current
 
     private var from: Binding<Date> {
-        Binding(get: { range.start }, set: { v in
+        Binding(get: { WorkDay.labels(of: range).from }, set: { v in
             let s = cal.startOfDay(for: v)
-            range = DateInterval(start: s, end: max(range.end, cal.date(byAdding: .day, value: 1, to: s)!))
+            let to = WorkDay.labels(of: range).to
+            range = WorkDay.span(from: s, to: max(to, cal.date(byAdding: .day, value: 1, to: s)!))
         })
     }
 
     private var to: Binding<Date> {
-        Binding(get: { range.end.addingTimeInterval(-1) }, set: { v in
-            let e = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: v))!
-            range = DateInterval(start: min(range.start, cal.startOfDay(for: v)), end: e)
+        Binding(get: { cal.date(byAdding: .day, value: -1, to: WorkDay.labels(of: range).to)! }, set: { v in
+            let d = cal.startOfDay(for: v)
+            range = WorkDay.span(from: min(WorkDay.labels(of: range).from, d), to: cal.date(byAdding: .day, value: 1, to: d)!)
         })
     }
 
@@ -526,8 +532,9 @@ struct StatsView: View {
 
     private func dayLabel(_ d: Date) -> String {
         let c = Calendar.current
-        if c.isDateInToday(d) { return String(localized: "اليوم") }
-        if c.isDateInYesterday(d) { return String(localized: "أمس") }
+        let today = WorkDay.label(.now)
+        if c.startOfDay(for: d) == today { return String(localized: "اليوم") }
+        if c.startOfDay(for: d) == c.date(byAdding: .day, value: -1, to: today) { return String(localized: "أمس") }
         let f = DateFormatter(); f.locale = AppLanguage.locale; f.dateFormat = "EEEE d/M"
         return f.string(from: d)
     }
@@ -562,7 +569,9 @@ struct StatsData {
 
     init() {}
 
-    init(events: [ActivityEvent], range: DateInterval, planned: [DateInterval], calendarAuthorized: Bool, calendar: Calendar = .current) {
+    init(events all: [ActivityEvent], range: DateInterval, planned: [DateInterval], calendarAuthorized: Bool, calendar: Calendar = .current) {
+        // Time away from the computer (sleep, prayer, food… added in «وش سويت؟») is not time on the device.
+        let events = all.filter { $0.bundleID != ActivityLabels.manualBundle }
         self.range = range
         total = Stats.total(events)
         days = Stats.dayCount(range, calendar: calendar)

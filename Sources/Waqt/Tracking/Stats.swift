@@ -10,14 +10,14 @@ enum Stats {
 
     /// Calendar days touched by [start, end) (at least 1).
     static func dayCount(_ range: DateInterval, calendar: Calendar = .current) -> Int {
-        let s = calendar.startOfDay(for: range.start)
-        let lastInstant = range.end > range.start ? range.end.addingTimeInterval(-0.001) : range.start
-        let e = calendar.startOfDay(for: lastInstant)
-        return max(1, (calendar.dateComponents([.day], from: s, to: e).day ?? 0) + 1)
+        let l = WorkDay.labels(of: range, calendar: calendar)
+        return max(1, calendar.dateComponents([.day], from: l.from, to: l.to).day ?? 1)
     }
 
     /// Splits an event at every hour/day boundary, so each piece lies inside one bucket.
+    /// Days follow WorkDay (they begin after Fajr); the bucket of a day is its calendar date (midnight).
     static func slices(_ e: ActivityEvent, unit: Calendar.Component, calendar: Calendar = .current) -> [(bucket: Date, duration: TimeInterval)] {
+        if unit == .day { return daySlices(e.start, e.end, calendar: calendar).map { ($0.label, $0.piece.duration) } }
         guard e.end > e.start, let first = calendar.dateInterval(of: unit, for: e.start) else { return [] }
         var out: [(Date, TimeInterval)] = []
         var bucket = first
@@ -28,6 +28,22 @@ enum Stats {
             cursor = stop
             guard let next = calendar.dateInterval(of: unit, for: bucket.end) else { break }
             bucket = next
+        }
+        return out
+    }
+
+    /// [start, end) cut at every day boundary (WorkDay): each piece with the calendar date of its day.
+    static func daySlices(_ start: Date, _ end: Date, calendar: Calendar = .current) -> [(label: Date, piece: DateInterval)] {
+        guard end > start else { return [] }
+        var out: [(Date, DateInterval)] = []
+        var label = WorkDay.label(start, calendar: calendar)
+        var cursor = start
+        while cursor < end {
+            let day = WorkDay.interval(label, calendar: calendar)
+            let stop = min(end, max(day.end, cursor.addingTimeInterval(1)))
+            out.append((label, DateInterval(start: cursor, end: stop)))
+            cursor = stop
+            label = calendar.date(byAdding: .day, value: 1, to: label)!
         }
         return out
     }
@@ -205,7 +221,7 @@ enum Report {
     static func key(_ e: ActivityEvent, _ k: GroupKey, calendar: Calendar) -> (id: String, title: String) {
         switch k {
         case .day:
-            let d = calendar.startOfDay(for: e.start)
+            let d = WorkDay.label(e.start, calendar: calendar)
             return (String(Int(d.timeIntervalSince1970)), dayFormatter.string(from: d))
         case .app: return (e.bundleID, e.appName)
         case .item:
@@ -266,10 +282,10 @@ enum Report {
     }
 
     static func splitByDay(_ e: ActivityEvent, calendar: Calendar) -> [ActivityEvent] {
-        Stats.slices(e, unit: .day, calendar: calendar).map { s in
+        Stats.daySlices(e.start, e.end, calendar: calendar).map { s in
             var c = e
-            c.start = max(e.start, s.bucket)
-            c.end = c.start.addingTimeInterval(s.duration)
+            c.start = s.piece.start
+            c.end = s.piece.end
             return c
         }
     }

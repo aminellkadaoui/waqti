@@ -19,7 +19,9 @@ public sealed class ActivitiesView : Screen
 {
     private enum Mode { Unified, Category, Chronological }
 
-    private DateTime _day = DateTime.Today;
+    /// <summary>The day shown, by its calendar date. Its real bounds follow WorkDay (from Fajr to the next Fajr).</summary>
+    private DateTime _dayLabel = WorkDay.Today;
+    private DateTime _day => WorkDay.Boundary(_dayLabel);
     private Mode _mode = Mode.Unified;
     private List<ActivityEvent> _events = new();
     private (DateTime from, DateTime to)? _selection;
@@ -27,8 +29,8 @@ public sealed class ActivitiesView : Screen
     private readonly HashSet<string> _expanded = new();
     private double _max = 1;
 
-    private DateTime DayEnd => _day.AddDays(1);
-    private bool IsToday => _day == DateTime.Today;
+    private DateTime DayEnd => WorkDay.Interval(_dayLabel).end;
+    private bool IsToday => _dayLabel == WorkDay.Today;
 
     private List<ActivityEvent> Visible
     {
@@ -67,7 +69,7 @@ public sealed class ActivitiesView : Screen
         if (!OperatingSystem.IsWindows())
             top.Children.Add(Banner(L.T("معاينة على غير ويندوز: التتبع يعمل على ويندوز فقط.")));
         var calBlocks = CalendarBlocks();
-        var band = new TimelineBand(_day, _events, calBlocks, PrayerMarks(), _selection) { Margin = new Thickness(12, 8), IsDistraction = DistractionCheck() };
+        var band = new TimelineBand(_day, DayEnd, _events, calBlocks, PrayerMarks(), _selection) { Margin = new Thickness(12, 8), IsDistraction = DistractionCheck() };
         band.Changed += (sel, picked) => { _selection = sel; _picked = picked; if (picked is TimelineBand.PickedEvent && S.ProjectFilter != null) S.ProjectFilter = null; Render(); };
         top.Children.Add(band);
         top.Children.Add(TimelineBand.Legend());
@@ -94,7 +96,7 @@ public sealed class ActivitiesView : Screen
             if (plans.Count == 0) return false;
             var mid = ev.Start.AddSeconds((ev.End - ev.Start).TotalSeconds / 2);
             var inside = plans.Where(p => mid >= p.Start && mid < p.End).ToList();
-            return inside.Count > 0 && !inside.Any(p => FocusRules.IsOnTask(ev, p));
+            return inside.Count > 0 && inside.All(p => FocusRules.IsDistraction(ev, p));
         };
     }
 
@@ -111,7 +113,7 @@ public sealed class ActivitiesView : Screen
     {
         var nav = Ui.H(4,
             Ui.IconBtn("‹", () => Shift(-1), L.T("اليوم السابق"), 18),
-            Ui.Btn(DayTitle(), () => { _day = DateTime.Today; Reset(); }),
+            Ui.Btn(DayTitle(), () => { _dayLabel = WorkDay.Today; Reset(); }),
             IsToday ? null : Ui.IconBtn("›", () => Shift(1), L.T("اليوم التالي"), 18));
         nav.HorizontalAlignment = HorizontalAlignment.Center;
         bool on = S.Tracker.IsTracking;
@@ -126,14 +128,14 @@ public sealed class ActivitiesView : Screen
         return g;
     }
 
-    private void Shift(int d) { var n = _day.AddDays(d); if (n <= DateTime.Today) { _day = n; Reset(); } }
+    private void Shift(int d) { var n = _dayLabel.AddDays(d); if (n <= WorkDay.Today) { _dayLabel = n; Reset(); } }
     private void Reset() { _selection = null; _picked = null; Render(); }
 
     private string DayTitle()
     {
-        if (_day == DateTime.Today) return L.T("اليوم");
-        if (_day == DateTime.Today.AddDays(-1)) return L.T("أمس");
-        return Format.WeekdayDayMonth(_day);
+        if (_dayLabel == WorkDay.Today) return L.T("اليوم");
+        if (_dayLabel == WorkDay.Today.AddDays(-1)) return L.T("أمس");
+        return Format.WeekdayDayMonth(_dayLabel);
     }
 
     private string ProjectTitle()

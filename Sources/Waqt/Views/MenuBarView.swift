@@ -186,8 +186,8 @@ struct MenuBarView: View {
         .padding(16)
         .frame(width: 280)
         .onAppear {
-            let day = Calendar.current.startOfDay(for: .now)
-            todayTotal = ActivitySummary.total((try? tracker.db?.events(from: day, to: .now)) ?? [])
+            let day = WorkDay.boundary(WorkDay.label(.now))   // the day begins after Fajr
+            todayTotal = ActivitySummary.total(((try? tracker.db?.events(from: day, to: .now)) ?? []).filter { $0.bundleID != ActivityLabels.manualBundle })
         }
     }
 

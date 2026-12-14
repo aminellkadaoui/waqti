@@ -23,7 +23,10 @@ struct PrayerSettings: Codable, Hashable {
 /// Keeps imported months and prayer settings in ~/Library/Application Support/Waqt. Local only, no server.
 @Observable
 final class PrayerStore {
-    var months: [PrayerMonth] = []
+    var months: [PrayerMonth] = [] { didSet { if feedsWorkDay { feedWorkDay() } } }
+    /// Only the app's own store sets where the day begins (WorkDay); test and helper stores don't.
+    @ObservationIgnored var feedsWorkDay = false { didSet { if feedsWorkDay { feedWorkDay() } } }
+    func feedWorkDay() { WorkDay.setFajr(occurrences().filter { $0.prayer == .fajr }.map(\.date)) }
     var settings = PrayerSettings() { didSet { save() } }
     var lastError: String?
     /// Automatic refresh state (not saved): drives the red «times run out soon» banner.

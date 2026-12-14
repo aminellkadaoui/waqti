@@ -21,6 +21,7 @@ struct WaqtApp: App {
     init() {
         BrandFonts.register()
         let store = PrayerStore()
+        store.feedsWorkDay = true
         // `Waqt --import file.csv` imports a monthly sheet from the command line (handy for scripts and testing).
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--import"), i + 1 < args.count {

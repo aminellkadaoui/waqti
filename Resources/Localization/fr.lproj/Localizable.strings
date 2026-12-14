@@ -1407,3 +1407,8 @@
 "تعديل الجلسة" = "Modifier la session";
 "حفظ التعديلات" = "Enregistrer";
 "قائمة الحظر مقفلة: تقدر تزيد الحظر أو تمدّد الجلسة، لكن ما تقدر تخففه. ما يفتح محظورًا لن يُضاف كعمل." = "La liste de blocage est verrouillée : vous pouvez bloquer plus ou prolonger la session, mais pas l’assouplir. Ce qui ouvrirait un élément bloqué ne sera pas ajouté comme travail.";
+"نوم" = "Sommeil";
+"بعد الفجر" = "Après Fajr";
+"منتصف الليل" = "Minuit";
+"يبدأ اليوم" = "La journée commence";
+"بعد الفجر: السهر بعد منتصف الليل يُحسب من يومك، واليوم الجديد يبدأ مع الفجر." = "Après Fajr : veiller après minuit compte dans votre journée, et la nouvelle journée commence à Fajr.";
