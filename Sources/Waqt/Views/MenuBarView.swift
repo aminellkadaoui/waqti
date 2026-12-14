@@ -37,7 +37,7 @@ struct MenuBarLabel: View {
     @State private var now = Date()
     private static var openedAtLaunch = false
     // A TimelineView inside a MenuBarExtra label re-renders without end and freezes launch, so tick with a timer.
-    private let tick = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
+    private let tick = Timer.publish(every: 15, on: .main, in: .common).autoconnect()
 
     var body: some View {
         HStack(spacing: 4) {
@@ -92,7 +92,11 @@ struct MenuBarLabel: View {
     }()
 
     private var title: String {
-        if let s = focus.running { return (s.isPaused ? "⏸ " : "◉ ") + String(s.title.prefix(28)) }
+        // Running session: short name + time left (same as Windows), so the menu bar shows the countdown, not just text.
+        if let s = focus.running {
+            let name = String(s.title.prefix(14))
+            return s.isPaused ? "⏸ " + name : "◉ \(name) \(countdown(from: now, to: s.plannedEnd))"
+        }
         guard let next = prayers.next(after: now) else { return "" }
         return "\(next.prayer.localizedName) \(countdown(from: now, to: next.date))"
     }
