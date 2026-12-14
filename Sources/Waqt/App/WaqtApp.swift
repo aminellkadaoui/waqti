@@ -5,18 +5,18 @@ import SwiftUI
 struct WaqtApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var prayers: PrayerStore
-    @State private var calendar = CalendarSync()
-    @State private var tracker = ActivityTracker()
-    @State private var blocks = BlockEngine()
-    @State private var service = BlockerService()
-    @State private var projects = ProjectModel()
-    @State private var tasks = TaskStore()
-    @State private var focus = FocusStore()
-    @State private var prayerLog = PrayerLogStore()
-    @State private var eventWork = EventWorkStore()
-    @State private var workPresets = WorkPresetStore()
-    @State private var planSlips = PlanSlipStore()
-    @State private var sync = SyncFolder()
+    @State private var calendar: CalendarSync
+    @State private var tracker: ActivityTracker
+    @State private var blocks: BlockEngine
+    @State private var service: BlockerService
+    @State private var projects: ProjectModel
+    @State private var tasks: TaskStore
+    @State private var focus: FocusStore
+    @State private var prayerLog: PrayerLogStore
+    @State private var eventWork: EventWorkStore
+    @State private var workPresets: WorkPresetStore
+    @State private var planSlips: PlanSlipStore
+    @State private var sync: SyncFolder
 
     init() {
         BrandFonts.register()
@@ -28,6 +28,21 @@ struct WaqtApp: App {
             catch { store.lastError = error.localizedDescription }
         }
         _prayers = State(initialValue: store)
+        let calendar = CalendarSync(); _calendar = State(initialValue: calendar)
+        let tracker = ActivityTracker(); _tracker = State(initialValue: tracker)
+        let blocks = BlockEngine(); _blocks = State(initialValue: blocks)
+        let service = BlockerService(); _service = State(initialValue: service)
+        let projects = ProjectModel(); _projects = State(initialValue: projects)
+        let tasks = TaskStore(); _tasks = State(initialValue: tasks)
+        let focus = FocusStore(); _focus = State(initialValue: focus)
+        let prayerLog = PrayerLogStore(); _prayerLog = State(initialValue: prayerLog)
+        let eventWork = EventWorkStore(); _eventWork = State(initialValue: eventWork)
+        let workPresets = WorkPresetStore(); _workPresets = State(initialValue: workPresets)
+        let planSlips = PlanSlipStore(); _planSlips = State(initialValue: planSlips)
+        let sync = SyncFolder(); _sync = State(initialValue: sync)
+        // Every popup, sheet and floating window gets all the stores attached directly (see PanelEnvironment),
+        // set here before any view exists.
+        PanelEnvironment.wrap = { v in AnyView(v.waqtEnvironment(store, calendar, tracker, blocks, service, projects, tasks, focus, prayerLog, eventWork, workPresets, planSlips, sync)) }
     }
 
     var body: some Scene {

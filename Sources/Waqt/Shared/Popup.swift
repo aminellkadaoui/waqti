@@ -27,6 +27,7 @@ private struct PopupFrame<Content: View>: View {
                 .opacity(shown ? 1 : 0)
                 .environment(\.closePopup, close)
                 .environment(\.layoutDirection, AppLanguage.direction)
+                .allStores()
         }
         .onAppear { withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) { shown = true } }
         .onExitCommand { if dismissable { close() } }

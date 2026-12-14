@@ -118,6 +118,7 @@ struct PeriodReportView: View {
             }
             .frame(width: 980, height: 640)
             .environment(\.layoutDirection, AppLanguage.direction)
+            .allStores()
         }
         .onAppear(perform: reload)
         .onChange(of: period) { reload() }

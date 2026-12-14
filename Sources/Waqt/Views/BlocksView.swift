@@ -63,7 +63,7 @@ struct BlocksView: View {
             }
         }
         .sheet(item: $sheet) { s in
-            sheetView(s).environment(engine).environment(\.layoutDirection, AppLanguage.direction)
+            sheetView(s).environment(engine).environment(\.layoutDirection, AppLanguage.direction).allStores()
         }
         .task {
             // Hidden, with --snapshot: `--demo-preset` sample lists, `--open-block-editor <name>` (+ `--editor-tab 0…3`:
@@ -632,6 +632,7 @@ struct BlockEditorSheet: View {
                     .popover(isPresented: $showRules) {
                         SiteRulesPane(draft: $draft).padding(14).frame(width: 580, height: 480)
                             .environment(\.layoutDirection, AppLanguage.direction)
+                            .allStores()
                     }
             }
             HStack(alignment: .top, spacing: 12) {

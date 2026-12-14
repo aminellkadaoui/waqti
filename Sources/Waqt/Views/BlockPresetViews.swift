@@ -134,7 +134,7 @@ struct ExtensionNotice: View {
         .font(.callout)
         .padding(10)
         .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
-        .sheet(isPresented: $showHelp) { ExtensionHelpSheet().environment(\.layoutDirection, AppLanguage.direction) }
+        .sheet(isPresented: $showHelp) { ExtensionHelpSheet().environment(\.layoutDirection, AppLanguage.direction).allStores() }
     }
 }
 

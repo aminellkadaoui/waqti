@@ -33,7 +33,7 @@ struct LockStep: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
         }
-        .sheet(isPresented: $showReasons) { ReasonsSheet().environment(\.layoutDirection, AppLanguage.direction) }
+        .sheet(isPresented: $showReasons) { ReasonsSheet().environment(\.layoutDirection, AppLanguage.direction).allStores() }
     }
 
     private func card(_ k: BlockLock.Kind) -> some View {
@@ -323,7 +323,7 @@ struct UnlockSheet: View {
         .padding(20)
         .frame(width: 560)
         .onAppear(perform: load)
-        .sheet(isPresented: $showReasons) { ReasonsSheet().environment(\.layoutDirection, AppLanguage.direction) }
+        .sheet(isPresented: $showReasons) { ReasonsSheet().environment(\.layoutDirection, AppLanguage.direction).allStores() }
     }
 
     private func load() {

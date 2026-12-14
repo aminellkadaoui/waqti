@@ -43,7 +43,7 @@ struct TasksView: View {
         .animation(.easeOut(duration: 0.18), value: opened)
         .onAppear { if viewID == nil { viewID = store.views.first?.id } }
         .onChange(of: expanded) { _, v in UserDefaults.standard.set(v.map(\.uuidString), forKey: "tasksExpanded") }
-        .sheet(item: $nesting) { r in ParentPicker(taskID: r.id).environment(store) }
+        .sheet(item: $nesting) { r in ParentPicker(taskID: r.id).environment(store).allStores() }
         .deleteTaskDialog($deleting) { id in if opened == id { opened = nil } }
     }
 
@@ -82,10 +82,10 @@ struct TasksView: View {
             Button { showFilter.toggle() } label: { Label("تصفية", systemImage: "line.3.horizontal.decrease") }
                 .buttonStyle(.borderless)
                 .foregroundStyle(filterActive ? Color.blue : Color.secondary)
-                .popover(isPresented: $showFilter, arrowEdge: .bottom) { FilterPopover(viewID: config.id).environment(store) }
+                .popover(isPresented: $showFilter, arrowEdge: .bottom) { FilterPopover(viewID: config.id).environment(store).allStores() }
             Button { showSort.toggle() } label: { Label("ترتيب", systemImage: "arrow.up.arrow.down") }
                 .buttonStyle(.borderless).foregroundStyle(.secondary)
-                .popover(isPresented: $showSort, arrowEdge: .bottom) { SortPopover(viewID: config.id).environment(store) }
+                .popover(isPresented: $showSort, arrowEdge: .bottom) { SortPopover(viewID: config.id).environment(store).allStores() }
             if searching {
                 TextField("بحث", text: $search).textFieldStyle(.roundedBorder).frame(width: 160)
                     .onExitCommand { search = ""; searching = false }
