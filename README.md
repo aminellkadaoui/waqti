@@ -24,7 +24,7 @@
 
 - **المهام**: قاعدة بيانات على طريقة Notion، بعرض قائمة أو جدول أو لوحة، مع تصفية وترتيب وبحث وقوالب، وصفحة جانبية لكل مهمة فيها نص وقائمة تحقق، واستيراد من ملف CSV صادر من Notion.
 - **التقويم**: تقاويمك الحقيقية من تقويم النظام في الاتجاهين (عرض أسبوعي، وإنشاء الأحداث وتعديلها وحذفها)، وفوقها الصلوات وأوقات الحظر.
-- **حظر دقيق للصفحات وقوائم حظر لكل جلسة:** احظر Reels والصفحة الرئيسية في Instagram أو Shorts في YouTube، واترك الحسابات والروابط المرسلة مفتوحة. اختر «قائمة الحظر» عند بدء كل جلسة، أو أنشئها بمساعدة أي ذكاء اصطناعي. يحتاج إلى [إضافة المتصفح](browser-extension/README.md) (Brave/Chrome/Edge: `brave://extensions` › Developer mode › Load unpacked).
+- **حظر دقيق للصفحات وقوائم حظر لكل جلسة:** احظر Reels والصفحة الرئيسية في Instagram أو Shorts في YouTube، واترك الحسابات والروابط المرسلة مفتوحة. اختر «قائمة الحظر» عند بدء كل جلسة، أو أنشئها بمساعدة أي ذكاء اصطناعي. يحتاج إلى [إضافة «وقتي» من متجر Chrome](https://chromewebstore.google.com/detail/ojjlhpaaahnjpphjfcnhdeabfklbakbd) (تعمل في Chrome وBrave وEdge).
 - **تتبّع الوقت تلقائيًا**: التطبيق الذي أمامك، وعنوان النافذة، والموقع في المتصفح مع أيقونته، وأوقات الابتعاد عن الجهاز. مع مشاريع من تقاويمك، وسؤال «ماذا فعلت؟» عند العودة، وإحصائيات وتقارير قابلة للتصدير (CSV وHTML).
 - **جلسات التركيز**: أنت تحدد ما يُعدّ عملًا في كل جلسة: تطبيقات، ومواقع، وأجزاء من المواقع (بحث إنستغرام عمل، وReels ليست عملًا)، وكلمات مشروعك. وفي النهاية مراجعة قصيرة. ويمكن ربط ذلك بأحداث التقويم.
 - **حظر المواقع والتطبيقات**: قوائم حظر تعمل دائمًا أو بجدول أسبوعي أو خلال أحداث التقويم، مع استراحات (بومودورو أو وقت مسموح)، وإيقاف وقت الصلاة، وستة أنواع من الأقفال، وتجميد الشاشة.
@@ -85,7 +85,7 @@ open build/Waqti.app
 
 ### خارطة الطريق
 
-تتحدد الأولويات بآراء المستخدمين. أرسل اقتراحك أو صوّت على البلاغات الموجودة في [Issues](https://github.com/aminellkadaoui/waqti/issues). ومن الأعمال الجارية: نسخة ويندوز، والتطبيق المرافق للآيفون، وإضافة للمتصفح لحظر أجزاء من المواقع.
+تتحدد الأولويات بآراء المستخدمين. أرسل اقتراحك أو صوّت على البلاغات الموجودة في [Issues](https://github.com/aminellkadaoui/waqti/issues). ومن الأعمال الجارية: نسخة ويندوز، والتطبيق المرافق للآيفون، وتطبيقات الجوال.
 
 ### المساهمة
 
@@ -111,7 +111,7 @@ Waqti («وقتي», “my time”) is a free, open-source (MIT) app that runs o
 
 - **Tasks**: a Notion-style database with list, table and board views, filters, sorting, search, templates, a side-peek page per task with notes and a checklist, and import from a Notion CSV export.
 - **Calendar**: your real calendars through the system calendar, both ways (week view; create, edit and delete events), with prayers and blocking times on top.
-- **Page-level blocking and per-session block lists:** block Instagram's feed and Reels tab or YouTube Shorts while profiles and links people send you stay open. Pick the «Block list» when you start each session, or make one with any AI. Needs the [browser extension](browser-extension/README.md) (Brave/Chrome/Edge: `brave://extensions` › Developer mode › Load unpacked).
+- **Page-level blocking and per-session block lists:** block Instagram's feed and Reels tab or YouTube Shorts while profiles and links people send you stay open. Pick the «Block list» when you start each session, or make one with any AI. Needs the [Waqti extension from the Chrome Web Store](https://chromewebstore.google.com/detail/ojjlhpaaahnjpphjfcnhdeabfklbakbd) (works in Chrome, Brave and Edge).
 - **Automatic time tracking**: the app in front of you, the window title, the browser site with its favicon, and time away from the computer. Projects from your calendars, a “What did you do?” prompt when you return, and stats and reports you can export (CSV and HTML).
 - **Focus sessions**: you define what counts as work in each session: apps, sites, parts of sites (Instagram search is work, Reels is not) and project keywords. A short review closes the session. Work definitions can be attached to calendar events.
 - **Website and app blocking**: block lists that run always, on a weekly schedule or during calendar events, with breaks (Pomodoro or a daily allowance), a pause at prayer time, six lock types and a freeze screen.
@@ -172,7 +172,7 @@ Arabic (source), English, French and Spanish.
 
 ### Roadmap
 
-Priorities are set by user feedback. Send ideas or upvote existing ones in [Issues](https://github.com/aminellkadaoui/waqti/issues). Work in progress: the Windows app, the iPhone companion, and a browser extension for blocking parts of sites.
+Priorities are set by user feedback. Send ideas or upvote existing ones in [Issues](https://github.com/aminellkadaoui/waqti/issues). Work in progress: the Windows app, the iPhone companion, and mobile apps.
 
 ### Contributing
 

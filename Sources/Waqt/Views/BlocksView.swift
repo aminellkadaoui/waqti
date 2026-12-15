@@ -38,7 +38,7 @@ struct BlocksView: View {
     var body: some View {
         VStack(spacing: 0) {
             if !service.installed { serviceBanner } else if service.needsUpdate { serviceUpdateBanner }
-            if needsExtension && tab == .blocks { extensionBanner }
+            if needsExtension && tab == .blocks && !showStartSteps { extensionBanner }
             switch tab {
             case .blocks: blockList
             case .templates:
@@ -90,18 +90,9 @@ struct BlocksView: View {
         TimelineView(.periodic(from: .now, by: 15)) { _ in
             ScrollView {
                 VStack(spacing: 10) {
+                    if showStartSteps { startSteps }
                     statsStrip
-                    if engine.blocks.isEmpty {
-                        // Not ContentUnavailableView: inside a ScrollView it can make a layout cycle that freezes the app.
-                        VStack(spacing: 8) {
-                            Image(systemName: "hand.raised").font(.system(size: 34, weight: .light)).foregroundStyle(.secondary)
-                            Text("لا يوجد لديك أي حظر").font(.title3.weight(.semibold))
-                            Text("أنشئ أول حظر: ضع فيه المواقع والتطبيقات التي تشتّتك، وحدّد متى يعمل.")
-                                .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                            Button("حظر جديد") { addBlock() }.buttonStyle(.borderedProminent)
-                        }
-                        .frame(maxWidth: .infinity).padding(.top, 30)
-                    } else {
+                    if !engine.blocks.isEmpty {
                         Text("كل قائمة تصلح أيضًا «قائمة حظر» لجلسة تركيز: اخترها عند بدء الجلسة، فتعمل طوال الجلسة فقط، حتى لو كانت مطفأة هنا.")
                             .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
                             .fixedSize(horizontal: false, vertical: true)
@@ -322,6 +313,61 @@ struct BlocksView: View {
             Button("تحديث الخدمة") { service.install() }.fixedSize()
         }
         .font(.callout).padding(10).background(.orange.opacity(0.12))
+    }
+
+    // MARK: Getting started
+
+    /// First the browser extension (from the Chrome Web Store), then the first block. Shown until both are done.
+    /// `--fake-start-steps` (hidden, with --snapshot): show the card as if the extension were not installed yet.
+    private var extensionOn: Bool { bridge.installed && !CommandLine.arguments.contains("--fake-start-steps") }
+    private var showStartSteps: Bool { !extensionOn || engine.blocks.isEmpty }
+
+    private var startSteps: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("ابدأ الحظر في خطوتين").font(Typo.heading(18))
+            startStep(1, done: extensionOn,
+                      title: String(localized: "ثبّت إضافة «وقتي» في المتصفح"),
+                      detail: String(localized: "مجانية من متجر Chrome، وتعمل في Chrome وBrave وEdge. بها يُحظر المحتوى داخل المواقع (مثل Reels وShorts)، وتعمل على هذا الجهاز فقط.")) {
+                HStack(spacing: 8) {
+                    if let store = ExtensionBridge.storeURL {
+                        Button { NSWorkspace.shared.open(store) } label: { Label("تثبيت الإضافة من متجر Chrome", systemImage: "puzzlepiece.extension") }
+                            .buttonStyle(.borderedProminent)
+                    }
+                    Button("طريقة التثبيت") { sheet = .extensionHelp }
+                }
+            }
+            startStep(2, done: !engine.blocks.isEmpty,
+                      title: String(localized: "أنشئ حظرًا جديدًا"),
+                      detail: String(localized: "ضع فيه المواقع والتطبيقات التي تشتّتك، وحدّد متى يعمل.")) {
+                HStack(spacing: 8) {
+                    Button { addBlock() } label: { Label("حظر جديد", systemImage: "plus") }
+                        .buttonStyle(.borderedProminent).disabled(!engine.blocks.isEmpty)
+                    Button { sheet = .wizard } label: { Label("أنشئ قائمة بمساعدة الذكاء الاصطناعي", systemImage: "sparkles") }
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.accentColor.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor.opacity(0.2)))
+    }
+
+    private func startStep<C: View>(_ n: Int, done: Bool, title: String, detail: String, @ViewBuilder _ actions: () -> C) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            ZStack {
+                Circle().fill(done ? Color.green.opacity(0.2) : Color.accentColor.opacity(0.2)).frame(width: 26, height: 26)
+                if done { Image(systemName: "checkmark").font(.callout.bold()).foregroundStyle(.green) }
+                else { Text(verbatim: "\(n)").font(.callout.bold()) }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text(verbatim: title).font(.headline).foregroundStyle(done ? .secondary : .primary)
+                if !done {
+                    Text(verbatim: detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    actions()
+                }
+            }
+            Spacer(minLength: 0)
+        }
     }
 
     private var extensionBanner: some View {

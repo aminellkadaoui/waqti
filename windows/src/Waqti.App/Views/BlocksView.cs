@@ -60,7 +60,7 @@ public sealed class BlocksView : Screen
         var top = Ui.V(0, header, tabs);
         if (_alert != null) top.Children.Add(Notice(_alert, Ui.Accent, "info", Ui.Btn(L.T("حسنًا"), () => { _alert = null; Render(); }, small: true)));
         if (S.ServiceHealth != ServiceHealth.Working && _page == 0) top.Children.Add(ServiceNotice());
-        if (_page == 0 && NeedsExtension)
+        if (_page == 0 && NeedsExtension && !ShowStartSteps)
             top.Children.Add(Notice(L.T("في قوائمك قواعد صفحات (مثل Reels)، وهي تحتاج إلى إضافة «وقتي» في المتصفح. بدونها لا تُحظر هذه الأقسام."),
                 Ui.Orange, "puzzle", Ui.Btn(L.T("طريقة التثبيت"), () => Main.ShowPopup(new ExtensionHelp(), 600), small: true)));
         DockPanel.SetDock(top, Dock.Top);
@@ -101,11 +101,10 @@ public sealed class BlocksView : Screen
 
     private Control BlocksPage()
     {
-        var v = Ui.V(10, StatsStrip());
-        if (Engine.Blocks.Count == 0)
-            v.Children.Add(Ui.Empty(L.T("لا يوجد لديك أي حظر"), L.T("أنشئ أول حظر: ضع فيه المواقع والتطبيقات التي تشتّتك، وحدّد متى يعمل."), "hand",
-                Ui.Btn(L.T("حظر جديد"), AddBlock, prominent: true)));
-        else
+        var v = Ui.V(10);
+        if (ShowStartSteps) v.Children.Add(StartSteps());
+        v.Children.Add(StatsStrip());
+        if (Engine.Blocks.Count > 0)
             v.Children.Add(Ui.Sec(L.T("كل قائمة تصلح أيضًا «قائمة حظر» لجلسة تركيز: اخترها عند بدء الجلسة، فتعمل طوال الجلسة فقط، حتى لو كانت مطفأة هنا."), 13, wrap: true));
         foreach (var b in Engine.Blocks.OrderBy(b => b.Enabled ? 0 : 1).ThenBy(b => b.Name, StringComparer.CurrentCulture)) v.Children.Add(Card(b));
         if (Engine.Blocks.Count > 0)
@@ -116,6 +115,44 @@ public sealed class BlocksView : Screen
         }
         v.Margin = new Thickness(24, 0, 24, 16);
         return Ui.Scroll(v);
+    }
+
+    /// <summary>First the browser extension (from the Chrome Web Store), then the first block. Shown until both are done.</summary>
+    private bool ShowStartSteps => !ExtensionBridge.Installed(S.Settings) || Engine.Blocks.Count == 0;
+
+    private Control StartSteps()
+    {
+        bool extOn = ExtensionBridge.Installed(S.Settings), hasBlock = Engine.Blocks.Count > 0;
+        Control Step(int n, bool done, string title, string detail, Control actions)
+        {
+            var num = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Background = Ui.Tint(done ? Ui.Green : Ui.Accent, 0.2),
+                VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 12, 0),
+                Child = done ? Ui.Glyph("checkmark", 13, Ui.Green)
+                    : new TextBlock { Text = n.ToString(), FontSize = 13, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Ui.Primary } };
+            var row = new DockPanel();
+            DockPanel.SetDock(num, Dock.Left);
+            row.Children.Add(num);
+            row.Children.Add(done ? Ui.T(title, 14, FontWeight.SemiBold, Ui.Secondary)
+                : Ui.V(6, Ui.T(title, 14, FontWeight.SemiBold), Ui.Sec(detail, 13, wrap: true), actions));
+            return row;
+        }
+        var ext = Ui.H(8);
+        if (Waqti.Core.Blocking.ExtensionBridgeProtocol.StoreUrl is string store)
+            ext.Children.Add(Ui.Btn(L.T("تثبيت الإضافة من متجر Chrome"), () => PrayerView.OpenUrl(store), prominent: true, small: true));
+        ext.Children.Add(Ui.Btn(L.T("طريقة التثبيت"), () => Main.ShowPopup(new ExtensionHelp(), 600), small: true));
+        var block = Ui.H(8,
+            Ui.Btn(L.T("حظر جديد"), AddBlock, prominent: true, small: true),
+            Ui.Btn(L.T("أنشئ قائمة بمساعدة الذكاء الاصطناعي"), () => Main.ShowPopup(new BlockListWizard(id => OpenEditor(id, 0, false)), 640), small: true));
+        return new Border
+        {
+            Background = Ui.Tint(Ui.Accent, Ui.IsDark ? 0.10 : 0.07), BorderBrush = Ui.Tint(Ui.Accent, 0.22), BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12), Padding = new Thickness(16),
+            Child = Ui.V(12,
+                Ui.Heading(L.T("ابدأ الحظر في خطوتين"), 18),
+                Step(1, extOn, L.T("ثبّت إضافة «وقتي» في المتصفح"),
+                    L.T("مجانية من متجر Chrome، وتعمل في Chrome وBrave وEdge. بها يُحظر المحتوى داخل المواقع (مثل Reels وShorts)، وتعمل على هذا الجهاز فقط."), ext),
+                Step(2, hasBlock, L.T("أنشئ حظرًا جديدًا"), L.T("ضع فيه المواقع والتطبيقات التي تشتّتك، وحدّد متى يعمل."), block)),
+        };
     }
 
     private Control StatsStrip()

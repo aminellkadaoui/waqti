@@ -217,7 +217,7 @@ public static class ExtensionBridgeProtocol
     /// <summary>The extension's id on the Chrome Web Store. Empty until the store approves it: then the install help
     /// shows the store link instead of the developer-mode steps. Fill this one constant (and the Mac's
     /// `ExtensionBridge.storeID`) after approval.</summary>
-    public const string StoreId = "";
+    public const string StoreId = "ojjlhpaaahnjpphjfcnhdeabfklbakbd";
     public static string? StoreUrl => StoreId.Length == 0 ? null : "https://chromewebstore.google.com/detail/" + StoreId;
 
     /// <summary>Who may read the rules: the extension (any `chrome-extension://` id, so the store build, an unpacked copy

@@ -9,9 +9,10 @@ Blocks **parts** of websites during Waqti focus sessions — Instagram's feed, R
 
 ## Install from the Chrome Web Store
 
-Once the store approves it, the app's «طريقة التثبيت» shows the store link (`https://chromewebstore.google.com/detail/<id>`):
-fill the id in **one constant per app** — `ExtensionBridge.storeID` (`Sources/Waqt/Blocking/ExtensionBridge.swift`) and
-`ExtensionBridgeProtocol.StoreId` (`windows/src/Waqti.Core/Blocking/BlockListFile.cs`). Empty = the developer-mode steps below.
+**https://chromewebstore.google.com/detail/ojjlhpaaahnjpphjfcnhdeabfklbakbd** — works in Chrome, Brave and Edge.
+In the app, **الحظر** starts with «ابدأ الحظر في خطوتين»: 1) install this extension, 2) create a block.
+The id lives in one constant per app — `ExtensionBridge.storeID` (`Sources/Waqt/Blocking/ExtensionBridge.swift`) and
+`ExtensionBridgeProtocol.StoreId` (`windows/src/Waqti.Core/Blocking/BlockListFile.cs`).
 The app's listener accepts any `chrome-extension://` origin (read-only, loopback only), so the store build, an unpacked
 copy and Edge/Brave all connect without pairing.
 
@@ -22,7 +23,7 @@ cd browser-extension && zip -r -X ../waqti-extension-$(node -p "require('./manif
   manifest.json background.js content.js rules.js blocked.html blocked.js popup.html popup.js page.css icons _locales
 ```
 
-## Install (unpacked, developer mode)
+## Install (unpacked, developer mode — for development)
 
 1. In Waqti: **الحظر › طريقة التثبيت › أظهر مجلد الإضافة** (the folder is `~/Library/Application Support/Waqt/browser-extension`; you can also use the `Waqti-browser-extension.zip` of a release, unzipped).
 2. Open `brave://extensions` (Chrome: `chrome://extensions`, Edge: `edge://extensions`).

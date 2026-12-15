@@ -1412,3 +1412,9 @@
 "منتصف الليل" = "Minuit";
 "يبدأ اليوم" = "La journée commence";
 "بعد الفجر: السهر بعد منتصف الليل يُحسب من يومك، واليوم الجديد يبدأ مع الفجر." = "Après Fajr : veiller après minuit compte dans votre journée, et la nouvelle journée commence à Fajr.";
+"ابدأ الحظر في خطوتين" = "Commencez à bloquer en deux étapes";
+"ثبّت إضافة «وقتي» في المتصفح" = "Installez l’extension Waqti dans le navigateur";
+"مجانية من متجر Chrome، وتعمل في Chrome وBrave وEdge. بها يُحظر المحتوى داخل المواقع (مثل Reels وShorts)، وتعمل على هذا الجهاز فقط." = "Gratuite sur le Chrome Web Store, elle fonctionne dans Chrome, Brave et Edge. Elle bloque le contenu à l’intérieur des sites (comme Reels et Shorts), et fonctionne uniquement sur cet appareil.";
+"تثبيت الإضافة من متجر Chrome" = "Installer depuis le Chrome Web Store";
+"أنشئ حظرًا جديدًا" = "Créez un nouveau blocage";
+"ضع فيه المواقع والتطبيقات التي تشتّتك، وحدّد متى يعمل." = "Mettez-y les sites et les applications qui vous distraient, et choisissez quand il s’active.";

@@ -18,7 +18,7 @@ final class ExtensionBridge {
     /// The extension's id on the Chrome Web Store. Empty until the store approves it: then the install help
     /// shows the store link instead of the developer-mode steps. Fill this one constant (and Windows'
     /// `ExtensionBridge.StoreId`) after approval.
-    static let storeID = ""
+    static let storeID = "ojjlhpaaahnjpphjfcnhdeabfklbakbd"
     static var storeURL: URL? { storeID.isEmpty ? nil : URL(string: "https://chromewebstore.google.com/detail/\(storeID)") }
 
     /// Who may read the rules: the extension (any `chrome-extension://` id, so the store build, an unpacked

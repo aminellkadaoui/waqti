@@ -1426,4 +1426,10 @@ T = [
     ('منتصف الليل', 'Midnight', 'Minuit', 'Medianoche'),
     ('يبدأ اليوم', 'The day starts', 'La journée commence', 'El día empieza'),
     ('بعد الفجر: السهر بعد منتصف الليل يُحسب من يومك، واليوم الجديد يبدأ مع الفجر.', 'After Fajr: staying up past midnight counts toward your day, and the new day starts at Fajr.', 'Après Fajr : veiller après minuit compte dans votre journée, et la nouvelle journée commence à Fajr.', 'Después del Fajr: trasnochar después de medianoche cuenta en tu día, y el nuevo día empieza con el Fajr.'),
+    ('ابدأ الحظر في خطوتين', 'Start blocking in two steps', 'Commencez à bloquer en deux étapes', 'Empieza a bloquear en dos pasos'),
+    ('ثبّت إضافة «وقتي» في المتصفح', 'Install the Waqti browser extension', 'Installez l’extension Waqti dans le navigateur', 'Instala la extensión de Waqti en el navegador'),
+    ('مجانية من متجر Chrome، وتعمل في Chrome وBrave وEdge. بها يُحظر المحتوى داخل المواقع (مثل Reels وShorts)، وتعمل على هذا الجهاز فقط.', 'Free on the Chrome Web Store, and works in Chrome, Brave and Edge. It blocks content inside sites (like Reels and Shorts), and works on this device only.', 'Gratuite sur le Chrome Web Store, elle fonctionne dans Chrome, Brave et Edge. Elle bloque le contenu à l’intérieur des sites (comme Reels et Shorts), et fonctionne uniquement sur cet appareil.', 'Gratis en Chrome Web Store, funciona en Chrome, Brave y Edge. Bloquea contenido dentro de los sitios (como Reels y Shorts) y funciona solo en este dispositivo.'),
+    ('تثبيت الإضافة من متجر Chrome', 'Install from the Chrome Web Store', 'Installer depuis le Chrome Web Store', 'Instalar desde Chrome Web Store'),
+    ('أنشئ حظرًا جديدًا', 'Create a new block', 'Créez un nouveau blocage', 'Crea un bloqueo nuevo'),
+    ('ضع فيه المواقع والتطبيقات التي تشتّتك، وحدّد متى يعمل.', 'Put in it the sites and apps that distract you, and choose when it runs.', 'Mettez-y les sites et les applications qui vous distraient, et choisissez quand il s’active.', 'Pon en él los sitios y apps que te distraen, y elige cuándo funciona.'),
 ]
